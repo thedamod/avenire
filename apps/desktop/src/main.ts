@@ -1,4 +1,9 @@
 import { homedir } from "node:os";
+import {
+  AVA_OVERLAY_TITLE,
+  applyHyprlandOverlayStyle,
+  hyprlandFocusFollowsMouse,
+} from "./hyprland-overlay.ts";
 import { HyprlandShortcuts } from "./hyprland-shortcuts.ts";
 import type {
   DesktopShortcutSetupStatus,
@@ -73,6 +78,7 @@ import {
   captureConfigHome,
   linuxAppImage,
   isWayland,
+  isHyprland,
 } from "./config.ts";
 import { instantCapture, setCaptureDeviceId, collectSnapshot } from "./capture/collect.ts";
 import { applyPolicy } from "@avenire/capture/policy";
@@ -104,6 +110,7 @@ let captureShortcut: string | undefined;
 let captureRunning = false;
 let promptWindow: BrowserWindow | undefined;
 let promptBusy = false;
+let promptFollowsMouse = false;
 let nativeOverlayConfig: NativeOverlayConfig;
 let nativeOverlay: NativeOverlay | undefined;
 let promptGeneration = 0;
@@ -245,6 +252,7 @@ else {
           { label: "Desktop", submenu: [{ label: "Desktop setup…", click: showSetup }] },
         ]),
       );
+      await refreshOverlayStyle();
       if (pendingPromptShortcut) {
         pendingPromptShortcut = false;
         togglePrompt();
@@ -595,15 +603,21 @@ function ensureNativePrompt(display: Electron.Rectangle): Promise<void> {
     if (generation === promptGeneration) nativePromptStarting = undefined;
   }));
 }
-/** Preload the authenticated prompt without showing it or starting Qt. */
-function ensurePromptWindow(): void {
+async function refreshOverlayStyle(): Promise<void> {
+  if (!isHyprland) return;
+  await applyHyprlandOverlayStyle().catch((error) =>
+    captureLog("hyprland-overlay-style-error", captureError(error)),
+  );
+}
+
+/** Load the authenticated prompt without starting Qt. */
+function ensurePromptWindow(bounds: Electron.Rectangle): void {
   if (!window || window.isDestroyed() || quitting) return;
   if (!promptWindow) {
     promptWindow = new BrowserWindow({
       icon: chromeOptions.icon,
-      title: "Avenire Ask Ava",
-      width: 520,
-      height: 420,
+      title: AVA_OVERLAY_TITLE,
+      ...bounds,
       show: false,
       frame: false,
       transparent: true,
@@ -622,6 +636,7 @@ function ensurePromptWindow(): void {
         nodeIntegration: false,
       },
     });
+    promptWindow.setMenu(null);
     promptWindow.on("page-title-updated", (event) => event.preventDefault());
     promptWindow.setAlwaysOnTop(true, "floating");
     if (process.platform === "darwin") {
@@ -638,13 +653,12 @@ function ensurePromptWindow(): void {
       promptHadFocus = true;
     });
     promptWindow.on("blur", () => {
-      if (
-        !(process.platform === "linux" && isWayland) &&
-        promptHadFocus &&
-        !promptBusy &&
-        Date.now() - promptShownAt > 750
-      )
+      if (!promptHadFocus) return;
+      if (process.platform === "linux") {
+        if (!promptFollowsMouse) hidePrompt();
+      } else if (!promptBusy && Date.now() - promptShownAt > 750) {
         hidePrompt();
+      }
     });
     promptWindow.on("hide", () => {
       promptHadFocus = false;
@@ -690,22 +704,24 @@ async function showPrompt(): Promise<void> {
   endNativePrompt();
   const generation = promptGeneration;
   promptOpening = true;
+  const followsMouse = isHyprland ? await hyprlandFocusFollowsMouse().catch(() => false) : false;
   if (generation !== promptGeneration || quitting) return;
   promptOpening = false;
+  promptFollowsMouse = followsMouse;
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const margin = 12;
+  const width = Math.min(400, Math.max(1, area.width - margin * 2));
+  const height = Math.min(420, Math.max(1, area.height - margin * 2));
+  const bounds = {
+    x: area.x + area.width - width - margin,
+    y: area.y + area.height - height - margin,
+    width,
+    height,
+  };
   if (!window || window.isDestroyed()) createWindow(false);
-  ensurePromptWindow();
+  ensurePromptWindow(bounds);
   if (!promptWindow) return;
-  const { x, y, width, height } = screen.getDisplayNearestPoint(
-    screen.getCursorScreenPoint(),
-  ).workArea;
-  const promptWidth = Math.min(400, width);
-  const promptHeight = Math.min(420, height);
-  promptWindow.setBounds({
-    x: x + width - promptWidth - 12,
-    y: y + height - promptHeight - 12,
-    width: promptWidth,
-    height: promptHeight,
-  });
+  promptWindow.setBounds(bounds);
   promptWindow.show();
   promptWindow.focus();
   promptWindow.webContents.send("avenire:prompt-shown");
@@ -1412,7 +1428,9 @@ function updateShortcutChoices(
     const previous = { choices: requestedShortcuts, enabled: setupHotkeys };
     if (enabled && next.capture === next.prompt)
       throw new Error("Capture and Ask Ava need different shortcuts.");
-    if (apply && compositorShortcuts) await compositorShortcuts.apply(next, enabled);
+    if (apply && compositorShortcuts) {
+      await compositorShortcuts.apply(next, enabled).finally(refreshOverlayStyle);
+    }
     requestedShortcuts = next;
     if (apply && !compositorShortcuts) {
       try {
@@ -1429,7 +1447,9 @@ function updateShortcutChoices(
       if (apply) {
         try {
           if (compositorShortcuts)
-            await compositorShortcuts.apply(previous.choices, previous.enabled);
+            await compositorShortcuts
+              .apply(previous.choices, previous.enabled)
+              .finally(refreshOverlayStyle);
           else setNativeHotkeysEnabled(previous.enabled);
         } catch (rollback) {
           throw new AggregateError(

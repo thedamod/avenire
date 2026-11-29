@@ -3,6 +3,7 @@ import { BrowserWindow, screen } from "electron";
 import { pathToFileURL } from "node:url";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { CAPTURE_OVERLAY_TITLE } from "./hyprland-overlay.ts";
 import { CAPTURE_TOAST_VISIBLE_MS } from "./bridge.ts";
 import type {
   CaptureOverlayState,
@@ -22,6 +23,8 @@ export function captureOverlayAssetsAvailable(directory: string): boolean {
 const PANEL_WIDTH = 380;
 const GUTTER = 12;
 const MARGIN = 16 - GUTTER;
+const PROGRESS_VISIBLE_MS = 5000;
+const EXIT_GRACE_MS = 250;
 export function overlayBounds(area: Electron.Rectangle, height: number) {
   const width = Math.max(1, Math.min(PANEL_WIDTH + GUTTER * 2, area.width - MARGIN * 2));
   const boundedHeight = Math.max(
@@ -54,8 +57,11 @@ export class CaptureOverlay {
     this.window = new BrowserWindow({
       ...overlayBounds(this.area, 180),
       show: false,
+      title: CAPTURE_OVERLAY_TITLE,
+      ...(process.platform === "linux" ? { type: "notification" } : {}),
       frame: false,
       transparent: true,
+      backgroundColor: "#00000000",
       alwaysOnTop: true,
       skipTaskbar: true,
       focusable: false,
@@ -73,6 +79,7 @@ export class CaptureOverlay {
         backgroundThrottling: false,
       },
     });
+    this.window.on("page-title-updated", (event) => event.preventDefault());
     this.window.on("hide", () => this.stopHoverPoll());
     this.window.on("closed", () => this.stopHoverPoll());
     this.window.setMenu(null);
@@ -117,7 +124,7 @@ export class CaptureOverlay {
     this.timer = undefined;
   }
   private push() {
-    if (this.state && !this.window.isDestroyed())
+    if (this.state && this.dismissedCaptureId !== this.state.id && !this.window.isDestroyed())
       this.window.webContents.send("avenire:overlay-state", this.state);
   }
   sendState() {
@@ -125,7 +132,7 @@ export class CaptureOverlay {
   }
   begin(owner: string, started: CaptureStarted, shortcut?: string) {
     this.cancelTimer();
-    this.expires = 0;
+    this.expires = Date.now() + PROGRESS_VISIBLE_MS;
     this.hovered = false;
     this.owner = owner;
     this.dismissedCaptureId = undefined;
@@ -142,6 +149,7 @@ export class CaptureOverlay {
     this.push();
     this.window.showInactive();
     this.startHoverPoll();
+    this.arm();
   }
   progress(owner: string, event: CaptureProgress) {
     if (owner !== this.owner || event.id !== this.state?.id || this.state.phase !== "collecting")
@@ -158,12 +166,10 @@ export class CaptureOverlay {
   }
   submitting(owner: string, id: string) {
     if (owner !== this.owner || id !== this.state?.id) return;
-    this.cancelTimer();
-    this.expires = 0;
     const { error: _error, receipt: _receipt, ...state } = this.state;
-    this.state = { ...state, phase: "submitting", closing: false };
+    this.state = { ...state, phase: "submitting" };
     this.push();
-    if (this.dismissedCaptureId !== id) this.window.showInactive();
+    this.arm();
   }
   receipt(owner: string, id: string, receipt: CaptureReceiptSummary) {
     if (owner !== this.owner || id !== this.state?.id || this.state.phase !== "submitting") return;
@@ -183,19 +189,25 @@ export class CaptureOverlay {
     this.finish();
   }
   private finish() {
-    this.expires =
-      this.dismissedCaptureId === this.state?.id ? 0 : Date.now() + CAPTURE_TOAST_VISIBLE_MS;
+    if (!this.state || this.state.closing || this.dismissedCaptureId === this.state.id) return;
+    this.expires = Date.now() + CAPTURE_TOAST_VISIBLE_MS;
     this.push();
     this.arm();
   }
   private arm() {
+    const state = this.state;
+    if (!state || state.closing) return;
     this.cancelTimer();
-    if (!this.expires || this.hovered) return;
+    if (!this.expires || (this.hovered && (state.phase === "done" || state.phase === "failed")))
+      return;
     this.timer = setTimeout(
       () => {
-        if (!this.state || this.hovered) return;
+        if (this.state?.id !== state.id) return;
         this.state = { ...this.state, closing: true };
         this.push();
+        // A suspended or failed renderer may never acknowledge the exit animation.
+        this.timer = setTimeout(() => this.dismissed(state.id), EXIT_GRACE_MS);
+        this.timer.unref?.();
       },
       Math.max(0, this.expires - Date.now()),
     );
@@ -216,21 +228,18 @@ export class CaptureOverlay {
       const point = screen.getCursorScreenPoint();
       const bounds = this.window.getBounds();
       const hovered =
-        point.x >= bounds.x &&
-        point.x < bounds.x + bounds.width &&
-        point.y >= bounds.y &&
-        point.y < bounds.y + bounds.height;
+        point.x >= bounds.x + GUTTER &&
+        point.x < bounds.x + bounds.width - GUTTER &&
+        point.y >= bounds.y + GUTTER &&
+        point.y < bounds.y + bounds.height - GUTTER;
       if (hovered !== this.hovered) this.setHovered(hovered);
     }, 100);
     this.hoverPoll.unref?.();
   }
   setHovered(hovered: boolean) {
+    if (!this.state || this.state.closing || this.dismissedCaptureId === this.state.id) return;
     this.hovered = hovered;
     this.window.setIgnoreMouseEvents(!hovered, hovered ? {} : { forward: true });
-    if (hovered && this.state?.closing) {
-      this.state = { ...this.state, closing: false };
-      this.push();
-    }
     this.arm();
   }
   dismissed(id?: string) {
@@ -240,9 +249,11 @@ export class CaptureOverlay {
       this.cancelTimer();
       this.expires = 0;
       this.hovered = false;
-      this.window.setIgnoreMouseEvents(true, { forward: true });
       this.stopHoverPoll();
-      this.window.hide();
+      if (!this.window.isDestroyed()) {
+        this.window.setIgnoreMouseEvents(true, { forward: true });
+        this.window.hide();
+      }
     }
   }
   removeFile(owner: string, id: string, fileId: string) {

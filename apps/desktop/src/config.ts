@@ -21,6 +21,7 @@ const config = Effect.runSync(
     url: Config.String("AVENIRE_APP_URL").pipe(Config.withDefault(buildAppUrl())),
     promptShortcut: Config.String("AVENIRE_PROMPT_SHORTCUT").pipe(Config.withDefault("Alt+Space")),
     sessionType: Config.String("XDG_SESSION_TYPE").pipe(Config.withDefault("")),
+    hyprlandInstance: Config.String("HYPRLAND_INSTANCE_SIGNATURE").pipe(Config.withDefault("")),
     waylandDisplay: Config.String("WAYLAND_DISPLAY").pipe(Config.withDefault("")),
     powerShellOneShot: Config.String("AVENIRE_PS_ONESHOT").pipe(Config.withDefault("")),
     captureAppData: Config.String("APPDATA").pipe(Config.withDefault("")),
@@ -35,6 +36,7 @@ export const defaultPromptShortcut = config.promptShortcut;
 export const fallbackPromptShortcut = "Alt+Shift+Space";
 export const extensionReceiverPort = 17842;
 export const isWayland = usesWayland(process.platform, config.sessionType, config.waylandDisplay);
+export const isHyprland = isWayland && config.hyprlandInstance.length > 0;
 export const powerShellOneShot = config.powerShellOneShot.length > 0;
 export const captureAppData = config.captureAppData;
 export const captureConfigHome = config.captureConfigHome;

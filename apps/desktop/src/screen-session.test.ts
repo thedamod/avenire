@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => {
     })),
     startupErrors: [] as string[],
     wayland: false,
+    hyprland: false,
     command: vi.fn(async (command: string, _args?: unknown, _options?: unknown) => ({
       stdout: command === "hyprctl" ? JSON.stringify(monitors) : Buffer.from("screen-png"),
       stderr: "",
@@ -75,6 +76,9 @@ vi.mock("./config.ts", () => ({
   fallbackPromptShortcut: "Alt+Shift+Space",
   captureConfigHome: "",
   linuxAppImage: "",
+  get isHyprland() {
+    return mocks.hyprland;
+  },
   get isWayland() {
     return mocks.wayland;
   },
@@ -208,6 +212,7 @@ vi.mock("electron", () => ({
     focus = vi.fn();
     setBounds = vi.fn();
     setAlwaysOnTop = vi.fn();
+    setMenu = vi.fn();
     setVisibleOnAllWorkspaces = vi.fn();
     destroy = vi.fn();
     close = vi.fn();
@@ -521,5 +526,35 @@ it.runIf(process.platform === "linux")(
       hotkeysEnabled: false,
       shortcuts: choices,
     });
+  },
+);
+
+it.runIf(process.platform === "linux").each([0, 1])(
+  "anchors Ask Ava and handles focus loss with Hyprland follow_mouse = %i",
+  async (followMouse) => {
+    vi.resetModules();
+    mocks.windows.length = 0;
+    mocks.shortcuts.clear();
+    mocks.setupCompleted = true;
+    mocks.wayland = true;
+    mocks.hyprland = true;
+    mocks.pointer = { x: -100, y: 100 };
+    mocks.command.mockImplementation(async (_command, args) => ({
+      stdout:
+        Array.isArray(args) && args.includes("getoption")
+          ? JSON.stringify({ int: followMouse })
+          : "ok",
+      stderr: "",
+    }));
+    await import("./main.ts");
+    await vi.waitFor(() => expect(mocks.windows.length).toBeGreaterThan(0));
+    mocks.appEvents.get("second-instance")!(undefined, ["avenire", "--avenire-prompt"]);
+    await vi.waitFor(() => expect(mocks.windows.at(-1)?.options.title).toBe("Avenire Ask Ava"));
+    const prompt = mocks.windows.at(-1)!;
+    expect(prompt.setBounds).toHaveBeenCalledWith({ x: -412, y: 608, width: 400, height: 420 });
+    prompt.events.get("show")!();
+    prompt.events.get("focus")!();
+    prompt.events.get("blur")!();
+    expect(prompt.destroy).toHaveBeenCalledTimes(followMouse === 1 ? 0 : 1);
   },
 );
