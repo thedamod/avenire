@@ -71,3 +71,12 @@ it("gives a visible receipt its own timeout and lets the user interact on hover"
   expect(overlay.window.hide).toHaveBeenCalledTimes(1);
   overlay.dispose();
 });
+
+it.runIf(process.platform === "linux")("takes pointer input immediately on Linux", () => {
+  const overlay = new CaptureOverlay("/overlay.html", "/preload.cjs");
+  overlay.begin("owner", { id: "capture", items: [] });
+  overlay.setHovered(true);
+  overlay.setHovered(false);
+  expect(overlay.window.setIgnoreMouseEvents).not.toHaveBeenCalled();
+  overlay.dispose();
+});

@@ -47,7 +47,6 @@ export class CaptureOverlay {
   owner: string | undefined;
   private hovered = false;
   private dismissedCaptureId: string | undefined;
-  private hoverPoll: ReturnType<typeof setInterval> | undefined;
   private expires = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private area: Electron.Rectangle;
@@ -58,7 +57,6 @@ export class CaptureOverlay {
       ...overlayBounds(this.area, 180),
       show: false,
       title: CAPTURE_OVERLAY_TITLE,
-      ...(process.platform === "linux" ? { type: "notification" } : {}),
       frame: false,
       transparent: true,
       backgroundColor: "#00000000",
@@ -80,12 +78,10 @@ export class CaptureOverlay {
       },
     });
     this.window.on("page-title-updated", (event) => event.preventDefault());
-    this.window.on("hide", () => this.stopHoverPoll());
-    this.window.on("closed", () => this.stopHoverPoll());
     this.window.setMenu(null);
     this.window.setAlwaysOnTop(true, process.platform === "darwin" ? "screen-saver" : "floating");
     this.window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    this.window.setIgnoreMouseEvents(true, { forward: true });
+    this.setClickThrough(true);
     this.window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     this.window.webContents.on("will-navigate", (event) => event.preventDefault());
     this.window.webContents.on("will-redirect", (event) => event.preventDefault());
@@ -145,10 +141,9 @@ export class CaptureOverlay {
       ...(shortcut ? { shortcut } : {}),
     };
     this.resize(this.window.getBounds().height);
-    this.window.setIgnoreMouseEvents(true, { forward: true });
+    this.setClickThrough(true);
     this.push();
     this.window.showInactive();
-    this.startHoverPoll();
     this.arm();
   }
   progress(owner: string, event: CaptureProgress) {
@@ -213,33 +208,16 @@ export class CaptureOverlay {
     );
     this.timer.unref?.();
   }
-  private stopHoverPoll() {
-    clearInterval(this.hoverPoll);
-    this.hoverPoll = undefined;
-  }
-  private startHoverPoll() {
-    this.stopHoverPoll();
-    if (process.platform !== "linux") return;
-    this.hoverPoll = setInterval(() => {
-      if (this.window.isDestroyed()) {
-        this.stopHoverPoll();
-        return;
-      }
-      const point = screen.getCursorScreenPoint();
-      const bounds = this.window.getBounds();
-      const hovered =
-        point.x >= bounds.x + GUTTER &&
-        point.x < bounds.x + bounds.width - GUTTER &&
-        point.y >= bounds.y + GUTTER &&
-        point.y < bounds.y + bounds.height - GUTTER;
-      if (hovered !== this.hovered) this.setHovered(hovered);
-    }, 100);
-    this.hoverPoll.unref?.();
+  private setClickThrough(ignore: boolean) {
+    // Linux cannot forward pointer movement through a click-through window.
+    // The tightly sized, non-focusable panel should receive clicks immediately.
+    if (process.platform !== "linux")
+      this.window.setIgnoreMouseEvents(ignore, ignore ? { forward: true } : {});
   }
   setHovered(hovered: boolean) {
     if (!this.state || this.state.closing || this.dismissedCaptureId === this.state.id) return;
     this.hovered = hovered;
-    this.window.setIgnoreMouseEvents(!hovered, hovered ? {} : { forward: true });
+    this.setClickThrough(!hovered);
     this.arm();
   }
   dismissed(id?: string) {
@@ -249,9 +227,8 @@ export class CaptureOverlay {
       this.cancelTimer();
       this.expires = 0;
       this.hovered = false;
-      this.stopHoverPoll();
       if (!this.window.isDestroyed()) {
-        this.window.setIgnoreMouseEvents(true, { forward: true });
+        this.setClickThrough(true);
         this.window.hide();
       }
     }
@@ -277,7 +254,6 @@ export class CaptureOverlay {
     if (!this.window.isDestroyed()) this.window.setBounds(overlayBounds(this.area, height));
   }
   clear() {
-    this.stopHoverPoll();
     this.cancelTimer();
     this.owner = undefined;
     this.state = undefined;

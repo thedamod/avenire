@@ -48,13 +48,23 @@ describe.runIf(process.platform === "linux")("linux collectors (live, never thro
       const notes: string[] = [];
       const ctx = createCaptureContext(notes);
       const app = {
-        bundleIdOrExe: "x",
-        appName: "x",
+        bundleIdOrExe: "org.gnome.Evince",
+        appName: "org.gnome.Evince",
         windowTitle: "essay.pdf",
         processId: process.pid,
         isPrivateWindow: false,
       };
-      expect(await resolveDocumentPathLinux(app, notes, ctx)).toBe(f);
+      const path = await resolveDocumentPathLinux(app, notes, ctx);
+      expect(path).toBe(f);
+      for (const id of [
+        "org.gnome.Evince",
+        "org.gnome.Papers",
+        "org.kde.okular",
+        "org.pwmt.zathura",
+      ]) {
+        expect(nativeFile(id, path)).toBe(f);
+      }
+      expect(nativeFile("com.example.Evince", path)).toBeUndefined();
       expect(await resolveDocumentPathLinux(app, notes, ctx)).toBe(f);
       expect(notes.filter((n) => n.startsWith("linux:proc:fds="))).toHaveLength(1); // second call is memoized
     } finally {
