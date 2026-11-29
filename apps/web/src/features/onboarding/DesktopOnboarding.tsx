@@ -95,6 +95,7 @@ export function DesktopOnboarding({ bridge }: { bridge: AvenireSetupBridge }) {
   const initialized = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const mac = status?.platform === "darwin";
+  const linux = status?.platform === "linux";
   const count = capture?.sources.length ?? 0;
 
   const refresh = useCallback(async () => {
@@ -157,9 +158,17 @@ export function DesktopOnboarding({ bridge }: { bridge: AvenireSetupBridge }) {
     setError("");
     setStep(steps[Math.min(steps.indexOf(step) + 1, steps.length - 1)]!);
   };
+  const configureHotkeys = (enabled: boolean, advance: () => void) =>
+    void run(async () => {
+      const current = await bridge.allowHotkeys(enabled);
+      setStatus(current);
+      setHotkeys(current.hotkeysEnabled ?? false);
+      advance();
+    });
   const updateShortcuts = async (value: DesktopShortcuts) => {
-    setShortcuts(value);
-    setStatus(await bridge.setShortcuts(value));
+    const current = await bridge.setShortcuts(value);
+    setShortcuts(current.requestedShortcuts ?? value);
+    setStatus(current);
   };
   const recordKey = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (!recording) return;
@@ -170,7 +179,8 @@ export function DesktopOnboarding({ bridge }: { bridge: AvenireSetupBridge }) {
     }
     if (["Alt", "Control", "Shift", "Meta"].includes(event.key)) return;
     const modifiers = [
-      event.metaKey ? "CommandOrControl" : event.ctrlKey ? "Control" : "",
+      event.metaKey ? (mac ? "Command" : "Super") : "",
+      event.ctrlKey ? "Control" : "",
       event.altKey ? "Alt" : "",
       event.shiftKey ? "Shift" : "",
     ].filter(Boolean);
@@ -305,10 +315,11 @@ export function DesktopOnboarding({ bridge }: { bridge: AvenireSetupBridge }) {
       {step === "shortcuts" ? (
         <>
           {title("Shortcuts")}
+          <p className="text-sm text-muted-foreground">{status?.shortcutSetup?.note}</p>
           <div className="onboarding-shortcut-table">
             {(["capture", "prompt"] as const).map((kind) => (
               <div key={kind} className="onboarding-shortcut-row">
-                <span>{kind === "capture" ? "Capture" : "Ask Ruth"}</span>
+                <span>{kind === "capture" ? "Capture" : "Ask Ava"}</span>
                 <ShortcutKeys
                   value={shortcuts[kind]}
                   mac={mac}
@@ -350,34 +361,59 @@ export function DesktopOnboarding({ bridge }: { bridge: AvenireSetupBridge }) {
               </p>
             ) : null}
           </div>
-          <div className="onboarding-actions">
-            {primary(
-              "Continue",
-              next,
-              Boolean(status?.shortcutConflicts?.capture || status?.shortcutConflicts?.prompt),
-            )}
-          </div>
+          {linux ? (
+            <div className="onboarding-permission-actions">
+              <p className="onboarding-description">
+                {status?.shortcutSetup?.backend === "unsupported"
+                  ? status.shortcutSetup.note
+                  : status?.shortcutSetup?.backend === "hyprland"
+                    ? "Set up these shortcuts in Hyprland. Avenire preserves existing bindings."
+                    : "Register these shortcuts with your desktop. It may ask you to approve them."}
+              </p>
+              {primary(
+                "Set up shortcuts",
+                () => configureHotkeys(true, () => setStep("windows")),
+                status?.shortcutSetup?.backend === "unsupported",
+              )}
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => configureHotkeys(false, () => setStep("windows"))}
+              >
+                Continue without shortcuts
+              </Button>
+            </div>
+          ) : (
+            <div className="onboarding-actions">{primary()}</div>
+          )}
         </>
       ) : null}
       {step === "hotkeys"
         ? permission(
             Keyboard,
             "Global hotkeys",
-            "So your shortcuts work in any app, not just Avenire.",
-            () =>
-              void run(async () => {
-                setStatus(await bridge.allowHotkeys(true));
-                setHotkeys(true);
-                next();
-              }),
-            () =>
-              void run(async () => {
-                setStatus(await bridge.allowHotkeys(false));
-                setHotkeys(false);
-                next();
-              }),
+            status?.shortcutSetup?.backend === "unsupported"
+              ? status.shortcutSetup.note
+              : status?.shortcutSetup?.backend === "hyprland"
+                ? "Allow Avenire to install and verify your shortcuts in the Hyprland configuration. Existing desktop bindings will be preserved. You can continue without hotkeys."
+                : "So your shortcuts work in any app, not just Avenire.",
+            () => configureHotkeys(true, next),
+            () => configureHotkeys(false, next),
           )
         : null}
+      {step === "hotkeys" ? (
+        <Button
+          variant="ghost"
+          disabled={busy}
+          onClick={() => {
+            setError("");
+            setStep("shortcuts");
+            void refresh();
+          }}
+        >
+          Change shortcuts
+        </Button>
+      ) : null}
       {step === "windows"
         ? permission(
             AppWindow,

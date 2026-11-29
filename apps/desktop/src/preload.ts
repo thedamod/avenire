@@ -1,6 +1,48 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { AvenireDesktopBridge, CapturePayload } from "./bridge.ts";
 
+// In the desktop overlay, fit the native window to the actual composer and response.
+if (process.argv?.includes("--avenire-prompt-window") && location.pathname === "/prompt") {
+  window.addEventListener(
+    "DOMContentLoaded",
+    () => {
+      const selector = '[role="dialog"][aria-label="Ask Ava"]';
+      const style = document.createElement("style");
+      style.textContent = `
+      main:has(${selector}) { min-height: 0; padding: 0; }
+      main:has(${selector}) > div { max-width: none; }
+      ${selector} {
+        box-sizing: border-box; padding: 12px; border-radius: 10px;
+        max-height: ${window.innerHeight}px; overflow: auto;
+        border: 1px solid var(--sheet-border);
+        background: color-mix(in srgb, var(--background) 79%, transparent);
+        text-shadow: none;
+      }
+      ${selector} input::placeholder { color: color-mix(in srgb, var(--foreground) 63%, transparent); }
+      ${selector} [class~="max-h-[45vh]"] { max-height: 190px; }
+    `;
+      document.head.append(style);
+      let panel: HTMLElement | null = null;
+      const resize = new ResizeObserver(() => {
+        if (panel)
+          void ipcRenderer
+            .invoke("avenire:prompt-fit", Math.ceil(panel.getBoundingClientRect().height))
+            .catch(() => {});
+      });
+      const observePanel = () => {
+        const next = document.querySelector<HTMLElement>(selector);
+        if (next === panel) return;
+        resize.disconnect();
+        panel = next;
+        if (panel) resize.observe(panel);
+      };
+      new MutationObserver(observePanel).observe(document.body, { childList: true, subtree: true });
+      observePanel();
+    },
+    { once: true },
+  );
+}
+
 ipcRenderer.on("avenire:capture-diagnostic", (_event, diagnostic: unknown) => {
   console.info("[capture]", diagnostic);
 });
@@ -58,7 +100,31 @@ const bridge: AvenireDesktopBridge = {
   getOnboardingPreferences: () => ipcRenderer.invoke("avenire:onboarding-preferences"),
   acknowledgeOnboardingPreferences: () =>
     ipcRenderer.invoke("avenire:onboarding-preferences-ack").then(() => undefined),
+  getPromptCaptureContext: () => ipcRenderer.invoke("avenire:prompt-capture-context"),
+  nativeOverlayAvailable: () => ipcRenderer.invoke("avenire:native-overlay-available"),
+  readScreen: (id) => ipcRenderer.invoke("avenire:read-screen", id),
+  onScreenInvalidated(callback) {
+    const listener = (_event: Electron.IpcRendererEvent, id: number) => callback(id);
+    ipcRenderer.on("avenire:screen-invalidated", listener);
+    return () => ipcRenderer.removeListener("avenire:screen-invalidated", listener);
+  },
+  getNativeObservation: (id) => ipcRenderer.invoke("avenire:native-observation", id),
+  setNativeOverlayState: (id, state) =>
+    ipcRenderer.invoke("avenire:native-overlay-state", id, state).then(() => undefined),
+  annotateNativeOverlay: (id, items) =>
+    ipcRenderer.invoke("avenire:native-overlay-annotate", id, items).then(() => undefined),
+  clearNativeOverlay: (id) =>
+    ipcRenderer.invoke("avenire:native-overlay-clear", id).then(() => undefined),
+  visualizeNativeOverlay: (id, visible, interactive, scene, diagram) =>
+    ipcRenderer
+      .invoke("avenire:native-overlay-visualize", id, visible, interactive, scene, diagram)
+      .then(() => undefined),
   hidePrompt: () => ipcRenderer.invoke("avenire:hide-prompt").then(() => undefined),
+  onPromptHidden(callback) {
+    const listener = () => callback();
+    ipcRenderer.on("avenire:prompt-hidden", listener);
+    return () => ipcRenderer.removeListener("avenire:prompt-hidden", listener);
+  },
   onPromptShown(callback) {
     const listener = () => callback();
     ipcRenderer.on("avenire:prompt-shown", listener);

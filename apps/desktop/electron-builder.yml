@@ -1,8 +1,14 @@
 appId: space.avenire.desktop
 productName: Avenire
+executableName: avenire
 directories:
   app: dist
   output: release
+extraResources:
+  - from: native-dist
+    to: native-overlay
+    filter:
+      - "**/*"
 asar: true
 npmRebuild: false
 compression: normal
@@ -15,6 +21,7 @@ files:
   - capture-overlay.html
   - capture-overlay.css
   - desktop-config.json
+  - "*.ico"
   - "*.png"
   - "*.svg"
   - "*.woff2"
@@ -33,6 +40,7 @@ win:
   icon: dist/icon.ico
   target: nsis
 linux:
+  syncDesktopName: true
   icon: dist/icon.png
   target: AppImage
   category: Education
