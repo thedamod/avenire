@@ -393,6 +393,7 @@ it.runIf(process.platform === "linux")(
     mocks.shortcuts.clear();
     mocks.ipc.clear();
     mocks.wayland = true;
+    mocks.hyprland = true;
     mocks.nativeEnabled = true;
     mocks.pointer = { x: -100, y: 100 };
     mocks.nativeCapture.mockClear();
@@ -415,6 +416,7 @@ it.runIf(process.platform === "linux")(
       "wayland-owner",
     );
     mocks.appEvents.get("second-instance")!(undefined, ["avenire", "--avenire-prompt"]);
+    await vi.waitFor(() => expect(mocks.windows.at(-1)?.options.title).toBe("Avenire Ask Ava"));
     const prompt = mocks.windows.at(-1)!;
     prompt.webContents.mainFrame.url = "https://app.avenire.space/prompt";
     prompt.getOpacity = () => 1;
@@ -485,6 +487,7 @@ it.runIf(process.platform === "linux")(
     mocks.shortcuts.clear();
     mocks.startupErrors.length = 0;
     mocks.wayland = true;
+    mocks.hyprland = true;
     mocks.setupCompleted = false;
     mocks.shortcutApply.mockClear();
     await import("./main.ts");
@@ -552,6 +555,19 @@ it.runIf(process.platform === "linux").each([0, 1])(
     await vi.waitFor(() => expect(mocks.windows.at(-1)?.options.title).toBe("Avenire Ask Ava"));
     const prompt = mocks.windows.at(-1)!;
     expect(prompt.setBounds).toHaveBeenCalledWith({ x: -412, y: 608, width: 400, height: 420 });
+    const main = mocks.windows[0]!;
+    mocks.ipc.get("avenire:capture-ready")!(
+      { sender: main.webContents, senderFrame: main.webContents.mainFrame },
+      true,
+      "initial-owner",
+    );
+    expect(prompt.destroy).not.toHaveBeenCalled();
+    prompt.webContents.mainFrame.url = "https://app.avenire.space/prompt";
+    mocks.ipc.get("avenire:prompt-fit")!(
+      { sender: prompt.webContents, senderFrame: prompt.webContents.mainFrame },
+      50,
+    );
+    expect(prompt.setBounds).toHaveBeenLastCalledWith({ x: -412, y: 978, width: 400, height: 50 });
     prompt.events.get("show")!();
     prompt.events.get("focus")!();
     prompt.events.get("blur")!();

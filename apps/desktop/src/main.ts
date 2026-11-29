@@ -111,6 +111,7 @@ let captureRunning = false;
 let promptWindow: BrowserWindow | undefined;
 let promptBusy = false;
 let promptFollowsMouse = false;
+let promptAnchor: Electron.Rectangle | undefined;
 let nativeOverlayConfig: NativeOverlayConfig;
 let nativeOverlay: NativeOverlay | undefined;
 let promptGeneration = 0;
@@ -223,7 +224,7 @@ else {
       await Promise.all([registry.load(), pairing.load()]);
       setup = new DesktopSetup(Path.join(app.getPath("userData"), "desktop-setup.json"));
       await setup.load();
-      if (process.platform === "linux" && isWayland) {
+      if (isHyprland) {
         const executable = app.isPackaged ? linuxAppImage || process.execPath : process.execPath;
         compositorShortcuts = new HyprlandShortcuts({
           configDirectory: Path.join(captureConfigHome || Path.join(homedir(), ".config"), "hypr"),
@@ -622,6 +623,8 @@ function ensurePromptWindow(bounds: Electron.Rectangle): void {
       frame: false,
       transparent: true,
       backgroundColor: "#00000000",
+      ...(process.platform === "darwin" ? { vibrancy: "popover" as const } : {}),
+      ...(process.platform === "win32" ? { backgroundMaterial: "acrylic" as const } : {}),
       hasShadow: false,
       skipTaskbar: true,
       resizable: false,
@@ -629,6 +632,7 @@ function ensurePromptWindow(bounds: Electron.Rectangle): void {
       maximizable: false,
       fullscreenable: false,
       webPreferences: {
+        additionalArguments: ["--avenire-prompt-window"],
         session: window!.webContents.session,
         preload: Path.join(__dirname, "preload.cjs"),
         contextIsolation: true,
@@ -679,7 +683,11 @@ function ensurePromptWindow(bounds: Electron.Rectangle): void {
     });
     promptWindow.webContents.on("did-finish-load", () => {
       promptLoaded = true;
-      if (new URL(promptWindow!.webContents.getURL()).pathname !== "/prompt") endNativePrompt();
+      if (new URL(promptWindow!.webContents.getURL()).pathname !== "/prompt") {
+        hidePrompt();
+        showMain();
+        return;
+      }
       promptBusy = false;
       if (promptWindow?.isFocused()) promptWindow.webContents.send("avenire:prompt-shown");
     });
@@ -721,10 +729,8 @@ async function showPrompt(): Promise<void> {
   if (!window || window.isDestroyed()) createWindow(false);
   ensurePromptWindow(bounds);
   if (!promptWindow) return;
+  promptAnchor = bounds;
   promptWindow.setBounds(bounds);
-  promptWindow.show();
-  promptWindow.focus();
-  promptWindow.webContents.send("avenire:prompt-shown");
 }
 
 /** Asset requests use the main window's cookie jar, including download redirects. */
@@ -1070,6 +1076,7 @@ ipcMain.handle(
     if (!trustedSender(event) || typeof ready !== "boolean") return;
     captureReady = ready && typeof userId === "string" && userId.length > 0 && userId.length <= 200;
     const nextOwner = captureReady ? (userId as string) : undefined;
+    const hadOwner = lastOwner !== undefined;
     if (nextOwner && lastOwner !== nextOwner) {
       activeCapture?.controller.abort();
       activeCapture = undefined;
@@ -1080,9 +1087,9 @@ ipcMain.handle(
       lastOwner = nextOwner;
     }
     if (captureOwner !== nextOwner) {
-      // Hidden preloaded documents must not retain another signed-in user's state.
-      endNativePrompt();
-      promptWindow?.destroy();
+      // Initial readiness belongs to the same session the cold-start prompt is loading.
+      // After any prior owner, tear down the prompt to discard that account's state.
+      if (hadOwner) hidePrompt();
       captureOverlay?.clear();
       clearNativeCache();
       resetTabsOwner();
@@ -1927,6 +1934,28 @@ ipcMain.handle(
   },
 );
 
+ipcMain.handle("avenire:prompt-fit", (event, measured: unknown) => {
+  if (
+    !trustedPrompt(event) ||
+    !promptWindow ||
+    !promptAnchor ||
+    typeof measured !== "number" ||
+    !Number.isSafeInteger(measured) ||
+    measured <= 0
+  )
+    return;
+  const height = Math.min(measured, promptAnchor.height);
+  promptWindow.setBounds({
+    ...promptAnchor,
+    y: promptAnchor.y + promptAnchor.height - height,
+    height,
+  });
+  if (!promptWindow.isVisible()) {
+    promptWindow.show();
+    promptWindow.focus();
+    promptWindow.webContents.send("avenire:prompt-shown");
+  }
+});
 ipcMain.handle("avenire:hide-prompt", (event) => {
   if (!trustedPrompt(event)) throw new Error("Untrusted desktop IPC sender");
   hidePrompt();

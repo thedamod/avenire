@@ -9,7 +9,13 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 const choices = { capture: "Control+Shift+C", prompt: "Alt+Space" };
-type Active = { modmask: number; key: string; dispatcher: string; arg: string };
+type Active = {
+  modmask: number;
+  key: string;
+  dispatcher: string;
+  arg: string;
+  description?: string;
+};
 function parseKey(keys: string): Pick<Active, "modmask" | "key"> {
   const parts = keys.split(/\s*\+\s*/);
   const key = parts.pop()!;
@@ -52,14 +58,15 @@ async function fixture(lua: boolean) {
       for (const line of block.split("\n")) {
         if (lua) {
           const found =
-            /^hl\.bind\(("(?:[^"\\]|\\.)*"), hl\.dsp\.exec_cmd\(("(?:[^"\\]|\\.)*")\)\)$/.exec(
+            /^hl\.bind\(("(?:[^"\\]|\\.)*"), hl\.dsp\.exec_cmd\(("(?:[^"\\]|\\.)*")\), \{ description = ("(?:[^"\\]|\\.)*") \}\)$/.exec(
               line,
             );
           if (found)
             active.push({
               ...parseKey(JSON.parse(found[1]!)),
-              dispatcher: "exec",
-              arg: JSON.parse(found[2]!),
+              dispatcher: "__lua",
+              arg: "123",
+              description: JSON.parse(found[3]!),
             });
         } else {
           const found = /^bind = (.*?), (.*?), exec, (.*)$/.exec(line);
@@ -122,9 +129,9 @@ it.each([true, false])(
     expect((await h.manager.inspect(choices)).state).toBe("ready");
     expect(h.active()).toHaveLength(3);
     expect(h.active()[0]).toEqual(h.external[0]);
-    expect(h.active().some((b) => b.arg.includes("--avenire-capture"))).toBe(true);
-    expect(h.active().some((b) => b.arg.includes("--avenire-prompt"))).toBe(true);
     const installed = await readFile(h.path, "utf8");
+    expect(installed).toContain("--avenire-capture");
+    expect(installed).toContain("--avenire-prompt");
     const afterRestart = new HyprlandShortcuts(h.options);
     await afterRestart.apply(choices, true);
     expect(await readFile(h.path, "utf8")).toBe(installed);

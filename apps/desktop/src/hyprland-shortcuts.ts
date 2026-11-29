@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile, writeFile, mkdir, rename, rm, realpath, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { DesktopShortcuts, DesktopShortcutSetupStatus } from "@avenire/contracts";
@@ -71,6 +71,21 @@ function keys(binding: Binding, separator: string): string {
 }
 function sameKey(a: { modmask: number; key: string }, b: { modmask: number; key: string }) {
   return a.modmask === b.modmask && a.key.toLowerCase() === b.key.toLowerCase();
+}
+function luaDescription(binding: Binding): string {
+  const action = binding.command.endsWith("--avenire-capture") ? "Capture" : "Ask Ava";
+  const id = createHash("sha256").update(binding.command).digest("hex").slice(0, 12);
+  return `Avenire: ${action} [${id}]`;
+}
+function matchesBinding(
+  actual: { modmask: number; key: string; dispatcher: string; arg: string; description?: string },
+  wanted: Binding,
+): boolean {
+  return (
+    sameKey(actual, wanted) &&
+    ((actual.dispatcher === "exec" && actual.arg === wanted.command) ||
+      (actual.dispatcher === "__lua" && actual.description === luaDescription(wanted)))
+  );
 }
 async function optional(path: string): Promise<string | undefined> {
   try {
@@ -198,6 +213,7 @@ export class HyprlandShortcuts {
       keycode?: number;
       dispatcher: string;
       arg: string;
+      description?: string;
     }>;
   }
   private conflicts(
@@ -210,7 +226,7 @@ export class HyprlandShortcuts {
         (b) =>
           b.modmask === wanted.modmask &&
           (sameKey(b, wanted) || (b.keycode ?? 0) > 0) &&
-          !owned.some((own) => sameKey(own, b) && b.dispatcher === "exec" && b.arg === own.command),
+          !owned.some((own) => matchesBinding(b, own)),
       ),
     );
     return { capture: conflicts[0] ?? false, prompt: conflicts[1] ?? false };
@@ -230,9 +246,7 @@ export class HyprlandShortcuts {
         };
       const installed =
         !!snapshot.manifest &&
-        bindings.every((b) =>
-          active.some((a) => sameKey(a, b) && a.dispatcher === "exec" && a.arg === b.command),
-        ) &&
+        bindings.every((b) => active.some((a) => matchesBinding(a, b))) &&
         JSON.stringify(bindings) === JSON.stringify(snapshot.manifest.bindings);
       return {
         backend: "hyprland",
@@ -280,7 +294,7 @@ export class HyprlandShortcuts {
     const comment = snapshot.lua ? "--" : "#";
     const lines = bindings.map((b) =>
       snapshot.lua
-        ? `hl.bind(${JSON.stringify(`${keys(b, " + ")} + ${b.key}`)}, hl.dsp.exec_cmd(${JSON.stringify(b.command)}))`
+        ? `hl.bind(${JSON.stringify(`${keys(b, " + ")} + ${b.key}`)}, hl.dsp.exec_cmd(${JSON.stringify(b.command)}), { description = ${JSON.stringify(luaDescription(b))} })`
         : `bind = ${keys(b, " ")}, ${b.key}, exec, ${b.command}`,
     );
     const block = enabled
@@ -312,12 +326,8 @@ export class HyprlandShortcuts {
         appliedConflicts.capture ||
         appliedConflicts.prompt ||
         (enabled
-          ? !bindings.every((b) =>
-              active.some((a) => sameKey(a, b) && a.dispatcher === "exec" && a.arg === b.command),
-            )
-          : snapshot.manifest!.bindings.some((b) =>
-              active.some((a) => sameKey(a, b) && a.dispatcher === "exec" && a.arg === b.command),
-            ))
+          ? !bindings.every((b) => active.some((a) => matchesBinding(a, b)))
+          : snapshot.manifest!.bindings.some((b) => active.some((a) => matchesBinding(a, b))))
       )
         throw new Error(
           "Hyprland did not apply the requested shortcuts. The previous configuration will be restored.",

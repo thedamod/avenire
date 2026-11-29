@@ -1,6 +1,48 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { AvenireDesktopBridge, CapturePayload } from "./bridge.ts";
 
+// In the desktop overlay, fit the native window to the actual composer and response.
+if (process.argv?.includes("--avenire-prompt-window") && location.pathname === "/prompt") {
+  window.addEventListener(
+    "DOMContentLoaded",
+    () => {
+      const selector = '[role="dialog"][aria-label="Ask Ava"]';
+      const style = document.createElement("style");
+      style.textContent = `
+      main:has(${selector}) { min-height: 0; padding: 0; }
+      main:has(${selector}) > div { max-width: none; }
+      ${selector} {
+        box-sizing: border-box; padding: 12px; border-radius: 10px;
+        max-height: ${window.innerHeight}px; overflow: auto;
+        border: 1px solid var(--sheet-border);
+        background: color-mix(in srgb, var(--background) 79%, transparent);
+        text-shadow: none;
+      }
+      ${selector} input::placeholder { color: color-mix(in srgb, var(--foreground) 63%, transparent); }
+      ${selector} [class~="max-h-[45vh]"] { max-height: 190px; }
+    `;
+      document.head.append(style);
+      let panel: HTMLElement | null = null;
+      const resize = new ResizeObserver(() => {
+        if (panel)
+          void ipcRenderer
+            .invoke("avenire:prompt-fit", Math.ceil(panel.getBoundingClientRect().height))
+            .catch(() => {});
+      });
+      const observePanel = () => {
+        const next = document.querySelector<HTMLElement>(selector);
+        if (next === panel) return;
+        resize.disconnect();
+        panel = next;
+        if (panel) resize.observe(panel);
+      };
+      new MutationObserver(observePanel).observe(document.body, { childList: true, subtree: true });
+      observePanel();
+    },
+    { once: true },
+  );
+}
+
 ipcRenderer.on("avenire:capture-diagnostic", (_event, diagnostic: unknown) => {
   console.info("[capture]", diagnostic);
 });

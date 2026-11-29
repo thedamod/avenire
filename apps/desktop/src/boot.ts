@@ -8,7 +8,8 @@ import * as Effect from "effect/Effect";
 import { usesWayland } from "./display-selection.ts";
 
 // Chromium can choose Ozone before this entry point runs. Pass the XWayland
-// choice on the first process command line that will open windows. The actual
+// choice on the first process command line that will open Hyprland windows.
+// Other Wayland desktops keep their native shortcut portal. The actual
 // session type stays intact for capture and shortcuts.
 async function relaunchForOverlayPlacement(): Promise<boolean> {
   if (
@@ -21,12 +22,17 @@ async function relaunchForOverlayPlacement(): Promise<boolean> {
     Config.all({
       session: Config.String("XDG_SESSION_TYPE").pipe(Config.withDefault("")),
       wayland: Config.String("WAYLAND_DISPLAY").pipe(Config.withDefault("")),
+      hyprland: Config.String("HYPRLAND_INSTANCE_SIGNATURE").pipe(Config.withDefault("")),
       x11: Config.String("DISPLAY").pipe(Config.withDefault("")),
       appImage: Config.String("APPIMAGE").pipe(Config.withDefault("")),
       appDir: Config.String("APPDIR").pipe(Config.withDefault("")),
     }),
   );
-  if (!usesWayland(process.platform, display.session, display.wayland) || !display.x11)
+  if (
+    !usesWayland(process.platform, display.session, display.wayland) ||
+    !display.hyprland ||
+    !display.x11
+  )
     return false;
   // A development launch can inherit APPIMAGE from an unrelated parent app.
   const fromAppImage =
