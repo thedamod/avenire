@@ -2,11 +2,33 @@ import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
+import { parseHyprlandWindows } from "./background-windows-linux.ts";
 import { getBackgroundMediaLinux } from "./background-media-linux.ts";
 import { resolveDocumentPathLinux } from "./document-path-linux.ts";
 import { createCaptureContext } from "./capture-context.ts";
 import { nativeFile } from "../native-file.ts";
 import { formats } from "../upload.ts";
+
+it("discovers open Wayland PDF viewers even on an inactive workspace", () => {
+  const viewer = {
+    class: "org.gnome.Evince",
+    pid: 12,
+    title: "Notes.pdf",
+    mapped: true,
+    hidden: false,
+    visible: false,
+  };
+  expect(
+    parseHyprlandWindows(
+      JSON.stringify([
+        viewer,
+        { ...viewer, pid: 13, mapped: false },
+        { ...viewer, pid: 14, title: "Private Window" },
+        { ...viewer, pid: 15, class: "zen" },
+      ]),
+    ),
+  ).toEqual([{ appName: "org.gnome.Evince", pid: 12, title: "Notes.pdf" }]);
+});
 
 describe.runIf(process.platform === "linux")("linux collectors (live, never throw)", () => {
   it.each([

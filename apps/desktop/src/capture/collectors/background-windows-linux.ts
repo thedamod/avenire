@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { isBrowserApp, isMediaApp } from "../support/app-catalog.ts";
+import { isBrowserApp, isLocalFileApp, isMediaApp } from "../support/app-catalog.ts";
 import { isAutoCapturableFile } from "../support/scannable-files.ts";
 import type { BackgroundWindow } from "../support/types.ts";
 import {
@@ -9,6 +9,7 @@ import {
   listOpenWindows,
   listProcesses,
   type CaptureContext,
+  type OpenWindow,
 } from "./capture-context.ts";
 import { describeExecError } from "./exec-note.ts";
 
@@ -33,10 +34,44 @@ export function parseWmctrl(stdout: string): { pid: number; title: string }[] {
   return out;
 }
 
-// Linux: visible windows via get-windows (native, shared per snapshot) with
-// wmctrl (X11; usually absent on Wayland → []) as the fallback. Background
-// windows get the same /proc fd scans as foreground (gated to target apps);
-// media players are owned by background-media.
+export function parseHyprlandWindows(stdout: string): OpenWindow[] {
+  const value: unknown = JSON.parse(stdout);
+  if (!Array.isArray(value)) throw new Error("Invalid Hyprland window inventory");
+  return value.flatMap((window: unknown) => {
+    if (typeof window !== "object" || !window) return [];
+    const { mapped, hidden, pid, class: appName, title } = window as Record<string, unknown>;
+    if (
+      mapped !== true ||
+      hidden === true ||
+      typeof pid !== "number" ||
+      !Number.isSafeInteger(pid) ||
+      pid <= 0 ||
+      typeof appName !== "string" ||
+      typeof title !== "string" ||
+      !isLocalFileApp(appName) ||
+      /incognito|inprivate|private browsing|private window/i.test(title)
+    )
+      return [];
+    return [{ appName, pid, title }];
+  });
+}
+
+async function listLinuxWindows(ctx: CaptureContext): Promise<OpenWindow[] | undefined> {
+  // EWMH only sees XWayland clients on Hyprland.
+  if ((await import("../../config.ts").catch(() => undefined))?.isHyprland) {
+    try {
+      const { stdout } = await execFileAsync("hyprctl", ["-j", "clients"], {
+        timeout: collectorTimeout(ctx, 1200),
+        maxBuffer: 1024 * 1024,
+      });
+      return parseHyprlandWindows(stdout);
+    } catch (error) {
+      ctx.notes.push(`linux:bgwin:hyprland-unavailable:${describeExecError(error)}`);
+    }
+  }
+  return listOpenWindows(ctx);
+}
+
 export async function getBackgroundWindowsLinux(
   fgPid: number | undefined,
   notes: string[] = [],
@@ -47,7 +82,7 @@ export async function getBackgroundWindowsLinux(
     if (!appName || !title || pid === fgPid || isBrowserApp(appName)) return;
     if (out.length < MAX_WINDOWS) out.push({ item: { appName, windowTitle: title }, pid });
   };
-  const native = await listOpenWindows(ctx);
+  const native = await listLinuxWindows(ctx);
   if (native) {
     for (const w of native) add(w.appName, w.title.trim(), w.pid);
     notes.push(`linux:bgwin:native=${native.length}`);
@@ -88,7 +123,6 @@ export async function getBackgroundWindowsLinux(
       }
     }
   }
-  const { isLocalFileApp } = await import("../support/app-catalog.ts");
   const routeForApp = (app: { appName: string; [key: string]: unknown }) =>
     isLocalFileApp(app.appName);
   const { resolveDocumentPathLinux } = await import("./document-path-linux.ts");
