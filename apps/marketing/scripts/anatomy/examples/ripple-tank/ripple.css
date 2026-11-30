@@ -113,3 +113,7 @@ html, body { margin: 0; overflow: hidden; }
 .rt .iso-plate-corner { font-size: clamp(8px, 1.6vw, 10.5px); }
 .rt .iso-plate-corner[data-corner="hint"] { bottom: 20px; }
 .rt .iso-plate-corner[data-corner="readout"] { left: 0; right: auto; bottom: 0; }
+
+/* Match the host page, including its original grain, inside the isolated frame. */
+body { background-image: __MARKETING_GRAIN__; background-size: 256px 256px; }
+.rt .iso-plate { background: transparent; }

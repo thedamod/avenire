@@ -13,7 +13,7 @@ export function Files() {
             {files.copy}
           </p>
         </div>
-        <Frame data-reveal="" className="app-preview min-w-0 flex-1 bg-background">
+        <Frame data-reveal="" className="app-preview min-w-0 flex-1 bg-transparent">
           <LibraryPreview />
         </Frame>
       </Column>

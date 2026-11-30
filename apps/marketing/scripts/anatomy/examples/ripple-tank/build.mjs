@@ -550,7 +550,9 @@ const body = `<div class="rt">${k.plateHtml({
 })}</div>`;
 
 const MODEL = readFileSync(join(HERE, "model.mjs"), "utf8").replace(/^export /gm, "");
-const CSS = readFileSync(join(HERE, "ripple.css"), "utf8");
+const appTokens = readFileSync(join(HERE, "../../../../../../packages/ui/src/styles/globals.css"), "utf8");
+const grain = appTokens.match(/--surface-grain:\s*(url\("[^"]*"\));/)[1];
+const CSS = readFileSync(join(HERE, "ripple.css"), "utf8").replace("__MARKETING_GRAIN__", grain);
 const LIVE = readFileSync(join(HERE, "live.js"), "utf8").replace("__DATA__", JSON.stringify(DATA));
 const page = k.pageHtml({ title: "Ripple tank", theme, body: `<style>${CSS}</style>${body}`, script: kitScript() + glScript() + MODEL + LIVE, width: 760 });
 const name = theme === "light" ? "ripple-tank-light.html" : "ripple-tank.html";

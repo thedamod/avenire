@@ -26,7 +26,7 @@ export function Hero({ art }: { art?: ReactNode }) {
       <Column className="relative flow-root">
         <div
           data-reveal=""
-          className="max-w-window border-input bg-background shadow-window mx-auto -mb-7.5 overflow-clip rounded-sm border"
+          className="max-w-window border-input bg-transparent shadow-window mx-auto -mb-7.5 overflow-clip rounded-sm border"
         >
           <div className="hero-library flex flex-col gap-5 pt-6 text-left md:pt-14">
             <LibraryComposerPreview />
