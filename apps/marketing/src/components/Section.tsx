@@ -50,7 +50,7 @@ export function Frame({ className, ...props }: ComponentProps<"div">) {
     <div
       {...props}
       className={cn(
-        "border-input bg-surface-2 relative overflow-clip rounded-sm border",
+        "border-input bg-background relative overflow-clip rounded-sm border",
         className,
       )}
     />

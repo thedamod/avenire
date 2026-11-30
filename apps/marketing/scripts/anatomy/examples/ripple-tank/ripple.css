@@ -113,3 +113,6 @@ html, body { margin: 0; overflow: hidden; }
 .rt .iso-plate-corner { font-size: clamp(8px, 1.6vw, 10.5px); }
 .rt .iso-plate-corner[data-corner="hint"] { bottom: 20px; }
 .rt .iso-plate-corner[data-corner="readout"] { left: 0; right: auto; bottom: 0; }
+
+/* The embedded plate shares the surrounding app-chrome ground. */
+.rt .iso-plate { background: var(--anatomy-page); }
