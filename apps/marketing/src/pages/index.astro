@@ -1,22 +1,20 @@
 ---
-import cartpolePoster from "../assets/poster-cartpole.webp";
 import reportPoster from "../assets/poster-ruth-cloud.webp";
+import { Ava } from "../components/Ava.tsx";
+import { BroughtToYou } from "../components/BroughtToYou.tsx";
 import { Capture } from "../components/Capture.tsx";
 import CtaGlow from "../components/CtaGlow.tsx";
-import { FinalCta } from "../components/FinalCta.tsx";
 import { Files } from "../components/Files.tsx";
+import { FinalCta } from "../components/FinalCta.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { Hero } from "../components/Hero.tsx";
 import HeroArt from "../components/HeroArt.tsx";
-import { BroughtToYou } from "../components/BroughtToYou.tsx";
-import { Ruth } from "../components/Ruth.tsx";
-import { Statement } from "../components/Statement.tsx";
 import { Trust } from "../components/Trust.tsx";
+import ScreenReadingDemo from "../components/ScreenReadingDemo.tsx";
+import QuizPreview from "../components/QuizPreview.tsx";
 import VideoFrame from "../components/VideoFrame.tsx";
-import { broughtToYou, hero, ruth } from "../content.ts";
+import { ava, broughtToYou, hero } from "../content.ts";
 import Base from "../layouts/Base.astro";
-
-const explainer = ruth.answers[2];
 ---
 
 <Base title="Avenire · Your study material, organized and brought to you" description={hero.lead}>
@@ -24,7 +22,6 @@ const explainer = ruth.answers[2];
     <HeroArt slot="art" client:load />
   </Hero>
   <main>
-    <Statement />
     <Capture />
     <BroughtToYou>
       <VideoFrame
@@ -35,19 +32,17 @@ const explainer = ruth.answers[2];
         alt={broughtToYou.video.alt}
       />
     </BroughtToYou>
-    <Ruth>
-      {
-        explainer?.video && (
-          <VideoFrame
-            slot="explainer"
-            client:visible
-            src={explainer.video.src}
-            poster={cartpolePoster.src}
-            alt={explainer.alt}
-          />
-        )
-      }
-    </Ruth>
+    <Ava>
+      <iframe
+        slot="explainer"
+        class="ava-demo ripple-preview"
+        src="/widgets/ripple-tank.html"
+        title="Interactive ripple tank: change wave frequency and dipper spacing with the pointer or arrow keys"
+        loading="lazy"
+      ></iframe>
+      <QuizPreview slot="quizDemo" client:visible />
+      <ScreenReadingDemo slot="screenDemo" className="ava-demo" alt={ava.screen.alt} client:visible />
+    </Ava>
     <Files />
     <Trust />
     <FinalCta>

@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@avenire/ui/lib/utils";
-import { Eyebrow, TwoTone } from "./Type.tsx";
+import { TwoTone } from "./Type.tsx";
 
 /** The page column (`max-w-page`) with its responsive gutter. */
 export function Column({ children, className }: { children: ReactNode; className?: string }) {
@@ -24,24 +24,19 @@ export function Section({
   );
 }
 
-/** Eyebrow and two-tone headline on the left, a short intro bottom-aligned on the right. */
+/** Two-tone headline and a short intro. */
 export function SectionHeader({
-  eyebrow,
   dim,
   bright,
   aside,
 }: {
-  eyebrow: string;
   dim: string;
   bright: string;
   aside: string;
 }) {
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-      <div className="max-w-heading flex flex-col gap-5">
-        <Eyebrow>{eyebrow}</Eyebrow>
-        <TwoTone dim={dim} bright={bright} size="headline" />
-      </div>
+      <TwoTone dim={dim} bright={bright} size="headline" className="max-w-heading" />
       <p data-reveal="" className="text-foreground-soft max-w-aside text-body-lg shrink-0">
         {aside}
       </p>
@@ -55,7 +50,7 @@ export function Frame({ className, ...props }: ComponentProps<"div">) {
     <div
       {...props}
       className={cn(
-        "border-input bg-surface-2 relative overflow-clip rounded-sm border",
+        "border-input bg-transparent relative overflow-clip rounded-sm border",
         className,
       )}
     />

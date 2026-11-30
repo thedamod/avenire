@@ -1,17 +1,13 @@
 import { trust } from "../content.ts";
 import { Column, Feature, Section } from "./Section.tsx";
-import { Eyebrow } from "./Type.tsx";
 
 export function Trust() {
   return (
     <Section className="pt-30">
       <Column className="flex flex-col gap-14">
-        <div className="flex flex-col gap-5">
-          <Eyebrow>{trust.eyebrow}</Eyebrow>
-          <h2 data-reveal="" className="text-foreground text-headline text-balance">
-            {trust.heading}
-          </h2>
-        </div>
+        <h2 data-reveal="" className="text-foreground text-headline text-balance">
+          {trust.heading}
+        </h2>
         <div className="border-border grid border-t md:grid-cols-3">
           {trust.points.map((point) => (
             <Feature

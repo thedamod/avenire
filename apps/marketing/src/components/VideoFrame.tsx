@@ -17,16 +17,30 @@ export default function VideoFrame({ src, poster, alt, className }: VideoFramePr
 
   useEffect(() => {
     const video = ref.current;
-    if (!video || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // React doesn't reflect `muted` from server HTML; browsers only autoplay muted video.
+    if (!video) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let visible = false;
+    // Browsers require a muted media element for automatic playback.
     video.muted = true;
+    const sync = () => {
+      if (visible && !document.hidden && !reduced.matches) {
+        // A pause can interrupt a pending play request; the poster remains the fallback.
+        void video.play().catch(() => {});
+      } else video.pause();
+    };
     const observer = new IntersectionObserver(([entry]) => {
-      // play() rejects when a pause interrupts it, which is expected here.
-      if (entry?.isIntersecting) video.play().catch(() => {});
-      else video.pause();
+      visible = entry?.isIntersecting ?? false;
+      sync();
     });
     observer.observe(video);
-    return () => observer.disconnect();
+    document.addEventListener("visibilitychange", sync);
+    reduced.addEventListener("change", sync);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+      reduced.removeEventListener("change", sync);
+      video.pause();
+    };
   }, []);
 
   return (

@@ -4,11 +4,12 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev --port 4321",
-    "build": "astro build && pnpm run build:api",
+    "build": "pnpm figures:generate && astro build && pnpm run build:api",
     "preview": "astro preview",
     "typecheck": "astro sync && tsc --noEmit",
     "check:design": "node scripts/check-design.mjs",
-    "build:api": "esbuild src/server/waitlist.ts --bundle --platform=node --format=esm --banner:js='import { createRequire } from \"node:module\"; const require = createRequire(import.meta.url);' --outfile=api/waitlist.js"
+    "build:api": "esbuild src/server/waitlist.ts --bundle --platform=node --format=esm --banner:js='import { createRequire } from \"node:module\"; const require = createRequire(import.meta.url);' --outfile=api/waitlist.js",
+    "figures:generate": "node scripts/anatomy/examples/ripple-tank/build.mjs"
   },
   "dependencies": {
     "@astrojs/react": "7.1.1",

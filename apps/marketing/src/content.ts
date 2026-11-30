@@ -6,7 +6,7 @@ export const nav = {
   links: [
     { label: "Capture", href: "#capture" },
     { label: "Brought to you", href: "#brought-to-you" },
-    { label: "Ruth", href: "#ruth" },
+    { label: "Ava", href: "#ava" },
     { label: "Your files", href: "#files" },
   ],
   signIn: { label: "Sign in", href: `${appUrl}/sign-in` },
@@ -22,113 +22,125 @@ export const emailCta = {
 export const hero = {
   dim: ["Stop searching", "for your notes."],
   bright: "They come to you.",
-  lead: "Everything you study, filed and handed back to you.",
-  screenshotAlt:
-    "Avenire home: your notebooks, recent notes and what Ruth has ready for you, in one place.",
-};
-
-export const statement = {
-  dim: "Studying shouldn’t mean searching.",
-  bright: "Avenire keeps your material in order and puts the right part in front of you.",
+  lead: "Save what you study. Ava organizes it and brings it back when you need it.",
+  screenshotAlt: "Avenire notebooks, chats and tasks.",
 };
 
 export const capture = {
   id: "capture",
-  eyebrow: "01 · Capture",
   dim: "One key.",
-  bright: "Everything you have open, saved.",
-  aside:
-    "Tabs, PDFs, papers and videos in one press. A toast lets you undo for a few seconds, then it’s in your library.",
-  screenshotAlt: "A paper being captured from the browser, with the capture toast in the corner.",
+  bright: "Save what’s open.",
+  aside: "Capture PDFs, tabs and videos with a single shortcut.",
+  screenshotAlt: "Avenire’s Sources tab showing two calculus PDFs being captured.",
   sources: {
-    title: "Takes in what you actually study from",
-    copy: "arXiv, YouTube, web pages, PDFs, docx, audio and Markdown.",
+    title: "Web, PDFs, video and more",
+    copy: "Includes arXiv, YouTube, Word, audio and Markdown.",
   },
   features: [
-    {
-      title: "Files itself into notebooks",
-      copy: "Related captures cluster together. You never make a folder.",
-    },
-    {
-      title: "Picks up where you left off",
-      copy: "Reopen a notebook and the apps you had it in come back.",
-    },
+    { title: "Automatic filing", copy: "Related sources go into notebooks." },
+    { title: "Pick up where you left off", copy: "Reopen sources in their original apps." },
   ],
 };
 
 export const broughtToYou = {
   id: "brought-to-you",
-  eyebrow: "02 · Brought to you",
-  dim: "You don’t go looking for it.",
-  bright: "Ruth brings it to you.",
-  aside:
-    "Ruth turns your sources into notes, summaries and quizzes and puts them where you’ll see them. You approve every change.",
+  dim: "While you’re away,",
+  bright: "Ava prepares what’s next.",
+  aside: "Wake up to notes, summaries and quizzes from your sources.",
   video: {
     src: "/media/ruth-cloud.mp4",
-    alt: "Ruth turning four papers on a CartPole controller into a cited report, with the sources beside it.",
+    alt: "Ava Cloud’s CartPole report alongside its study materials.",
   },
 };
 
-export const ruth = {
-  id: "ruth",
-  eyebrow: "03 · Ruth",
-  dim: "Ask about your own material.",
-  bright: "Ruth picks how to answer.",
-  aside: "Summon it with ⌥ Space. Answers come from your own notes.",
-  shortcut: "⌥ Space",
-  answers: [
-    {
-      question: "Why can’t any engine beat Carnot?",
-      title: "A cited answer, a sentence at a time",
-      alt: "Ruth answering with citations from your thermodynamics notes.",
-    },
-    {
-      question: "Fit my lab 4 cooling readings.",
-      title: "Python on your data, with a live chart",
-      alt: "An exponential cooling fit plotted over lab readings.",
-    },
-    {
-      question: "Why does the PID wobble at 10°?",
-      title: "A short explainer video",
-      alt: "A generated video of a cart balancing a pole.",
-      video: { src: "/media/cartpole.mp4" },
-    },
-  ],
+export const ava = {
+  id: "ava",
+  dim: "Ask about your material.",
+  bright: "Learn with Ava.",
+  aside: "Press ⌥ Space to ask from anywhere on desktop.",
+  cited: {
+    question: "Why does the membrane need aquaporins?",
+    status: "reading Cell transport and your lab notes",
+    previous: "Water moves toward the side with more dissolved solute.",
+    current: "Aquaporins give water a fast, selective path through the membrane.",
+    title: "Answers from your sources",
+    copy: "See where an answer came from in your notes and readings.",
+  },
+  quiz: {
+    question: "Quiz me on wave interference.",
+    title: "A quiz from your material",
+    copy: "Check what stuck, with explanations tied to your sources.",
+  },
+  explainer: {
+    question: "Why do these ripples make dark lines?",
+    title: "See the idea in motion",
+    copy: "Explore wave interference in a ripple tank. Change the frequency and watch the pattern shift.",
+  },
+  screen: {
+    question: "What are these dark rings around the axon?",
+    title: "Ask about your screen",
+    copy: "Enable screen sharing to let Ava read and annotate your desktop.",
+    alt: "Ava points to the myelin sheath in an electron micrograph beside a medical illustration of a neuron.",
+  },
 };
 
 export const files = {
   id: "files",
-  eyebrow: "04 · Your files",
-  dim: "One library,",
-  bright: "right in your file explorer.",
-  copy: "Your notebooks show up in your file explorer, on laptop and phone.",
-  path: ["Avenire", "Thermodynamics"],
-  columns: ["Name", "Kind", "Modified"],
+  dim: "Your library.",
+  bright: "Everywhere.",
+  copy: "Your captures, notes and sources are ready on desktop, web and phone.",
   rows: [
-    { icon: "doc", name: "Entropy and the second law.md", kind: "Note", modified: "Today" },
-    { icon: "doc", name: "Carnot cycle, step by step.md", kind: "Note", modified: "Yesterday" },
-    { icon: "pdf", name: "Lecture 8 · Heat engines.pdf", kind: "Source", modified: "Yesterday" },
-    { icon: "youtube", name: "MIT 5.60 L9 · Entropy", kind: "Source", modified: "Mon" },
-    { icon: "doc", name: "Quiz · Clausius inequality.md", kind: "Note", modified: "Today" },
+    {
+      kind: "pdf",
+      name: "OpenStax · Calculus Volume 1",
+      meta: "openstax.org · PDF",
+      suggestion: "New notebook “Calculus”",
+      time: "Just now",
+    },
+    {
+      kind: "pdf",
+      name: "MIT OpenCourseWare · Single Variable Calculus",
+      meta: "ocw.mit.edu · PDF",
+      suggestion: "New notebook “Calculus”",
+      time: "Just now",
+    },
+    {
+      kind: "web-page",
+      name: "Entropy",
+      meta: "en.wikipedia.org",
+      notebook: { name: "Thermodynamics", color: "pink" },
+      time: "2w ago",
+    },
+    {
+      kind: "pdf",
+      name: "OpenStax · University Physics Volume 2",
+      meta: "openstax.org · PDF",
+      notebook: { name: "Physics", color: "blue" },
+      time: "Oct 27",
+    },
+    {
+      kind: "image",
+      name: "Membrane transport diagram",
+      meta: "Image",
+      notebook: { name: "Cell biology", color: "teal" },
+      time: "Oct 26",
+    },
+    {
+      kind: "video",
+      name: "Khan Academy · Gibbs free energy",
+      meta: "khanacademy.org · Video",
+      notebook: { name: "Thermodynamics", color: "pink" },
+      time: "Oct 26",
+    },
   ],
 } as const;
 
 export const trust = {
-  eyebrow: "05 · You stay in charge",
-  heading: "Nothing changes until you say so.",
+  heading: "You stay in charge.",
   points: [
-    {
-      title: "Approvals first",
-      copy: "Ruth proposes. Every new, moved or edited file waits for your Accept or Skip.",
-    },
-    {
-      title: "30 days to change your mind",
-      copy: "Deleted notes and notebooks stay in Trash for 30 days before they’re gone.",
-    },
-    {
-      title: "Your logins stay yours",
-      copy: "Pages behind a sign-in are only captured if you turn that on.",
-    },
+    { title: "Approvals by default", copy: "Review Ava’s edits, moves and deletes." },
+    { title: "30-day Trash", copy: "Restore deleted files for up to 30 days." },
+    { title: "Signed-in pages are opt-in", copy: "Turn on capture for pages behind a login." },
   ],
 };
 
@@ -146,7 +158,7 @@ export const footer = {
       links: [
         { label: "Capture", href: "#capture" },
         { label: "Brought to you", href: "#brought-to-you" },
-        { label: "Ruth", href: "#ruth" },
+        { label: "Ava", href: "#ava" },
         { label: "Your files", href: "#files" },
       ],
     },
@@ -155,6 +167,7 @@ export const footer = {
       links: [
         { label: "Sign in", href: `${appUrl}/sign-in` },
         { label: "Get early access", href: "#early-access" },
+        { label: "Image credits", href: "/image-credits.html" },
         { label: "Contact", href: "mailto:hello@avenire.space" },
       ],
     },
