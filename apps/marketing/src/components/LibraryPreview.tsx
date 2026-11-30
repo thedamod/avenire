@@ -71,7 +71,7 @@ export function LibraryPreview() {
           </Chip>
         ))}
       </div>
-      <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-background">
+      <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
         {files.rows.map((row) => (
           <li key={row.name} className="library-preview-row">
             <span className="flex size-6 items-center justify-center">
