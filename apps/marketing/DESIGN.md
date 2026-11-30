@@ -22,7 +22,7 @@ text selection. No cards inside cards: sections are separated by hairlines, list
 
 The page sells two things: Avenire **keeps your material in order** (capture, notebooks
 that file themselves, one library), and it **brings you the part you need** so you don't
-go searching for it. Lead with those. Ruth's background work is how that happens, not the
+go searching for it. Lead with those. Ava's background work is how that happens, not the
 pitch: don't frame the product around overnight runs, mornings or "while you're away".
 Plain, concrete sentences; name real things (PDFs, lectures, notebooks), not abstractions.
 
@@ -32,9 +32,7 @@ Plain, concrete sentences; name real things (PDFs, lectures, notebooks), not abs
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Button`, `buttonVariants`                         | Every call to action. `shape="pill"`; `size="default"` in the nav, `size="xl"` in the email field. Links use `buttonVariants()` on an `<a>`. |
 | `InputGroup`, `InputGroupInput`, `InputGroupAddon` | The email field with its button inside (`size="lg" shape="pill"`).                                                                           |
-| `Kbd`                                              | The ⌥ Space keycap.                                                                                                                          |
-| `Breadcrumb…`                                      | The path bar of the file-explorer block.                                                                                                     |
-| `Table…`                                           | The file-explorer block.                                                                                                                     |
+| `Kbd`, `Chip`                                      | Keycaps, source filters, and the Ask Ava button in the library preview.                                                                      |
 | `Separator`                                        | Not used; section rules are borders on the section itself.                                                                                   |
 
 `Breadcrumb`, `Table`, `InputGroup` and the `shape` variant on `Button` were added to
@@ -64,8 +62,7 @@ Marketing additions:
 | `ghost`             | white 7%                    | Footer watermark only                          |
 | `dawn-1…3`          | #ABC4FF → #7A6CF0 → #B05BE0 | The liquid (hero exhaust, CTA glow), selection |
 
-Rules: text never uses `dawn` or `ruth`. A two-tone headline is always
-`muted-foreground` then `foreground`.
+A two-tone headline uses `muted-foreground` then `foreground`. Product previews use the app’s original status and notebook colors.
 
 ## Type
 
@@ -92,8 +89,8 @@ Type tokens carry their own weight and tracking; don't override them.
 - The app's 4px spacing scale (`gap-5` = 20px).
 - Page column: `mx-auto max-w-page px-6 md:px-10` → a 1216px column at 1440.
 - Section: `border-t border-border pt-24 pb-30` (96 / 120). Header to media: `gap-14` (56).
-- Eyebrow to heading: `gap-5`. Feature rows: `py-6`, `gap-2` inside.
-- Widths: `field` 440, `lead` 600, `aside` 360, `heading` 780, `statement` 1040, `window` 1120.
+- Ava features alternate copy and demo on wide screens and stack on phones.
+- Widths: `field` 440, `lead` 600, `aside` 360, `heading` 780, `window` 1120.
 - Breakpoints: the app's `md` (768) and `lg` (1024). Below `lg`, two-column rows stack.
 
 ## Shape and depth
@@ -132,9 +129,11 @@ marketing tokens in `marketing.css`: `--duration-reveal` (700ms) and `--reveal-d
   `cta-glow.webp`) and a resting rocket. Below `lg` the hero has no art.
 - **Reduced motion.** Gentler, not zero: reveals keep the fade and drop the travel; the
   liquid renders one still frame (the full stream, the rocket at rest) and ignores the pointer;
-  videos stay on their poster.
+  the report video stays on its poster and native demos show a still.
 - **Video.** `VideoFrame` is a muted loop with no controls. It loads and plays only while
-  on screen and pauses offscreen.
+  on screen and pauses offscreen. The ripple tank runs automatically and pauses offscreen and in background tabs.
+- **Screen annotation.** A cursor approaches the neuron label, then Ava’s explanation types character by character. The sequence begins in view and pauses when hidden; reduced motion shows the complete answer.
+- **Framing.** All four Ava demos use 4:3; SVGs fit within the title and footer. Product previews inherit shared app and figure tokens.
 - **Hover.** Colour transitions only.
 
 The liquid's palette lives in the shader. It is night only (ice, periwinkle, indigo,
@@ -142,12 +141,12 @@ violet, purple, with no warm or orange stops), built from `dawn-1…3`. It is il
 
 ## Components
 
-React, in `src/components`, rendered to static HTML by Astro. Three islands hydrate:
-`HeroArt` (`client:load`), `CtaGlow` and `VideoFrame` (`client:visible`). Copy and links live in
-`src/content.ts`.
+Astro renders the React sections to static HTML. `HeroArt` hydrates on load. `CtaGlow`, `VideoFrame`, `QuizPreview` and `ScreenReadingDemo` hydrate when visible. The ripple tank loads in an isolated, lazy iframe. Page copy and links live in `src/content.ts`.
 
 ## Rules the checker enforces (in `src/`)
 
 1. No arbitrary values in class names (`w-[…]`, `text-[#…]`, `p-[13px]`).
 2. No hex, `rgb()` or `px` values outside `src/styles/marketing.css`.
 3. No `style=` props.
+
+The ripple tank is generated from the local Anatomy source in `scripts/anatomy` with `pnpm figures:generate`. Keep its decorative figure labels hidden; keyboard instructions remain in its accessible name. Image attribution lives on `/image-credits.html`, outside the demos.

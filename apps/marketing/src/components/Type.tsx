@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@avenire/ui/lib/utils";
 
-/** Mono caps label above a heading: "01 · CAPTURE". Floats in unless its parent does. */
+/** Small label used for page metadata. Floats in unless its parent does. */
 export function Eyebrow({
   children,
   className,

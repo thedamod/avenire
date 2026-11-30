@@ -4,6 +4,8 @@
 @import "@fontsource/geist-mono/400.css";
 @import "@avenire/ui/globals.css";
 @source "../**/*.{ts,tsx,astro}";
+@source "../../../web/src/components/app/FileKindIcon.tsx";
+@source "../../../web/src/components/app/NotebookSwatch.tsx";
 
 /*
  * Marketing layer on top of the app's design system (@avenire/ui, dark theme).
@@ -62,12 +64,12 @@
   --container-lead: 600px;
   --container-aside: 360px;
   --container-heading: 780px;
-  --container-statement: 1040px;
+  /* Reading width for blog posts and legal pages. */
+  --container-reading: 680px;
   --container-window: 1120px;
   /* 1216px column plus the 40px gutter on each side. */
   --container-page: 1296px;
 
-  /* The Ruth Cloud recording (1280×684). */
   --aspect-report: 1280 / 684;
 
   --shadow-window: 0 0 0 6px rgb(255 255 255 / 0.025);
@@ -131,4 +133,337 @@
   .js [data-reveal]:not([data-revealed]) {
     translate: none;
   }
+}
+
+/* Read-only snapshots of the desktop home composer and Sources tab. */
+.hero-library {
+  margin-inline: auto;
+  width: min(80%, 780px);
+}
+
+.library-preview {
+  display: grid;
+  gap: 14px;
+  padding: clamp(12px, 3vw, 32px);
+  container-type: inline-size;
+}
+
+.library-preview-composer {
+  display: grid;
+  gap: 12px;
+}
+
+.library-preview-composer > p {
+  font-size: clamp(14px, 1.8vw, 22px);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.library-preview-tabs > span {
+  padding-block: 8px;
+  font-size: 13.5px;
+}
+
+.library-preview [data-current] {
+  margin-bottom: -1px;
+  border-bottom: 1px solid var(--color-foreground);
+  color: var(--color-foreground);
+  font-weight: 600;
+}
+
+.library-preview small {
+  margin-inline-start: 3px;
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.library-preview-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  min-height: 54px;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+.library-preview-row p + p,
+.library-preview-notebook {
+  font-size: 12.5px;
+  line-height: 16px;
+}
+
+.library-preview-notebook {
+  display: none;
+  align-items: center;
+  min-width: 0;
+  min-height: 24px;
+}
+
+@container (min-width: 500px) {
+  .library-preview-row {
+    grid-template-columns: 24px minmax(0, 1fr) minmax(128px, 24%) 54px;
+    gap: 14px;
+    padding-inline: 16px;
+  }
+
+  .library-preview-notebook {
+    display: flex;
+  }
+}
+
+.prompt-preview-question {
+  color: var(--color-foreground-soft);
+  font-size: 13.5px;
+}
+
+/* Product previews inherit the app's shared dark tokens without local overrides. */
+.app-preview {
+  container-type: inline-size;
+}
+
+.ava-demo {
+  aspect-ratio: 4 / 3;
+  min-height: 0;
+  width: 100%;
+}
+
+.screen-reading-demo {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--color-input);
+  background: var(--color-background);
+  font-size: clamp(10px, 2.2cqw, 13px);
+}
+
+.screen-document-title {
+  position: absolute;
+  top: 3%;
+  left: 5%;
+  color: var(--color-foreground-soft);
+  font-size: 11px;
+}
+.screen-source-images {
+  position: absolute;
+  inset: 29% 5% 5%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.screen-source-images figure {
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.screen-source-images figcaption {
+  font-size: clamp(8px, 1.8cqw, 11px);
+  color: var(--color-foreground-soft);
+}
+.screen-source-images img {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  object-fit: contain;
+  object-position: top;
+}
+.screen-leader {
+  fill: none;
+  stroke: var(--color-foreground);
+  stroke-width: 1px;
+}
+
+.screen-target {
+  fill: var(--color-background);
+  stroke: var(--color-foreground);
+  stroke-width: 2px;
+}
+
+.screen-annotation {
+  position: absolute;
+  top: 8%;
+  right: 8%;
+  width: 48%;
+  border: 1px solid var(--color-input);
+  background: var(--color-card);
+  padding: clamp(5px, 1.5cqw, 10px);
+  color: var(--color-foreground);
+  line-height: 1.35;
+  opacity: 0;
+  transform: translateY(4px);
+  animation: annotation-arrive 500ms var(--ease-out) 1.8s both;
+  animation-play-state: paused;
+}
+
+.screen-annotation p + p {
+  margin-top: 4px;
+  color: var(--color-foreground-soft);
+}
+
+.screen-typed {
+  min-height: 2em;
+}
+
+.screen-cursor-track {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: cursor-read 1.5s var(--ease-in-out) 300ms both;
+  animation-play-state: paused;
+}
+
+.screen-cursor {
+  position: absolute;
+  left: 6%;
+  top: 66%;
+  width: 18px;
+}
+
+.screen-reading-demo[data-running="true"] .screen-cursor-track,
+.screen-reading-demo[data-running="true"] .screen-annotation {
+  animation-play-state: running;
+}
+
+/* A complete still is available without JavaScript. */
+.screen-reading-demo:not([data-running]) .screen-annotation {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes annotation-arrive {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cursor-read {
+  to {
+    transform: translate(55%, -5%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-annotation {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+
+  .screen-typed {
+    clip-path: none;
+    animation: none;
+  }
+
+  .screen-cursor-track {
+    transform: translate(55%, -5%);
+    animation: none;
+  }
+}
+
+/* Larger plates leave the actual app type readable on a phone. */
+.ripple-preview {
+  display: block;
+  border: 1px solid var(--color-input);
+  background: var(--figure-card);
+}
+.ephemeral-preview {
+  display: flex;
+  align-items: center;
+  padding: clamp(12px, 4cqw, 28px);
+}
+.ephemeral-preview-content {
+  text-shadow:
+    0 0 14px var(--color-background),
+    0 0 4px var(--color-background);
+}
+.ephemeral-answer {
+  font-size: 15px;
+  line-height: 24px;
+}
+.ephemeral-answer strong {
+  font-weight: 600;
+}
+.ephemeral-actions {
+  font-size: 13px;
+}
+@container (max-width: 380px) {
+  .ephemeral-actions {
+    gap: 10px;
+    font-size: 11px;
+  }
+}
+.quiz-preview {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2.5cqw, 16px);
+  padding: clamp(14px, 4cqw, 28px);
+  overflow-y: auto;
+  border: 1px solid var(--color-input);
+  background: var(--color-background);
+}
+.quiz-question {
+  font-size: clamp(16px, 3cqw, 18px);
+  line-height: 1.5;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.quiz-choice {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--color-input);
+  border-radius: var(--radius-lg);
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  transition: background-color var(--duration-fast) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .quiz-choice-open:hover {
+    background: var(--color-hover);
+  }
+}
+.quiz-choice:focus-visible,
+.quiz-explanation button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 3px;
+}
+.quiz-choice-correct {
+  border-color: color-mix(in srgb, var(--color-success) 50%, transparent);
+  background: color-mix(in srgb, var(--color-success) 7%, transparent);
+}
+.quiz-choice-wrong {
+  border-color: color-mix(in srgb, var(--color-destructive) 50%, transparent);
+  background: color-mix(in srgb, var(--color-destructive) 8%, transparent);
+}
+.quiz-explanation {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-input);
+  border-radius: var(--radius-lg);
+  font-size: 13px;
+  line-height: 21px;
+}
+
+.prompt-shortcut {
+  display: inline-flex;
+  height: 24px;
+  flex-shrink: 0;
+  align-items: center;
+  border: 1px solid var(--color-input);
+  border-radius: var(--radius-md);
+  padding-inline: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-muted-foreground);
 }
