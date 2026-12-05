@@ -339,6 +339,7 @@ export const CloudTasksLive = Layer.effect(
             id,
             userId,
             taskId,
+            botId: task.botId,
             status: "scheduled",
             scheduledFor: now,
             attempt: 1,

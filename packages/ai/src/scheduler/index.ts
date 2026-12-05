@@ -2,9 +2,9 @@
 import { CloudRunId } from "@avenire/contracts";
 import { prettyWorkerCause } from "@avenire/shared/error-cause";
 import { Database } from "@avenire/database/client";
-import { cloudRun, cloudTask, user } from "@avenire/database/schema";
+import { cloudRun, cloudTask } from "@avenire/database/schema";
 import { newId } from "@avenire/shared/id";
-import { and, asc, eq, inArray, isNull, lte, sql, ne } from "drizzle-orm";
+import { and, asc, eq, isNull, lte, sql, ne } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
@@ -19,6 +19,12 @@ import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 import { type CloudClaim, RuthCloud, RuthCloudError } from "../agents/cloud.ts";
+import {
+  botHasChat,
+  chatQueuedBefore,
+  cloudOwnsWorkspace,
+  lockUser,
+} from "../orchestration/admission.ts";
 import { nextOccurrence } from "./occurrence.ts";
 
 export { nextOccurrence, validateSchedule } from "./occurrence.ts";
@@ -114,17 +120,24 @@ export const claimRun = Effect.fn("CloudScheduler.claimRun")(function* (
 ) {
   const database = yield* Database;
   const rows = yield* database.useTransaction(async (tx) => {
-    await tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("no key update");
+    await lockUser(tx, userId);
     const [candidate] = await tx
       .select()
       .from(cloudRun)
       .where(and(eq(cloudRun.id, runId), eq(cloudRun.userId, userId)))
       .for("update");
     if (!candidate) return [];
+    if (await botHasChat(tx, userId, candidate.botId)) return [];
     const cleanupOnly = ["succeeded", "failed", "cancelled"].includes(candidate.status);
     if (cleanupOnly && (!candidate.leasedBy || candidate.usage.cleanupComplete)) return [];
     const date = DateTime.toDateUtc(now);
-    if (candidate.status === "scheduled" && candidate.notBefore > date) return [];
+    if (
+      candidate.status === "scheduled" &&
+      (candidate.notBefore > date ||
+        ((!candidate.leasedBy || candidate.usage.cleanupComplete) &&
+          (await chatQueuedBefore(tx, userId, candidate.botId, candidate.notBefore))))
+    )
+      return [];
     if (candidate.status !== "scheduled" && !leaseExpired(candidate.leaseExpiresAt ?? null, date))
       return [];
     // Eligibility needs one existence decision, independent of the user's message history.
@@ -191,6 +204,7 @@ export const schedulerTick = Effect.fn("CloudScheduler.tick")(function* () {
           id,
           userId: current.userId,
           taskId: current.id,
+          botId: current.botId,
           status: "scheduled",
           attempt: 1,
           scheduledFor: current.nextRunAt,
@@ -241,11 +255,14 @@ export const schedulerTick = Effect.fn("CloudScheduler.tick")(function* () {
 });
 
 /** A running executor or an unfinished terminal cleanup owns the user's persistent box. */
-const blocksUser = sql`(${cloudRun.status} in ('provisioning', 'running')
-  or (${cloudRun.leasedBy} is not null and coalesce(${cloudRun.usage}->>'cleanupComplete', 'false') <> 'true'))`;
+const blocksUser = cloudOwnsWorkspace;
 
 /** A queued run no other run of its user blocks; the web process enqueues these (ad-hoc runs). */
 const claimableQueued = sql`${cloudRun.status} = 'scheduled' and ${cloudRun.notBefore} <= now()
+  and not exists (select 1 from bot_run active where active.user_id = ${cloudRun.userId}
+    and active.bot_id = ${cloudRun.botId} and (
+      active.status = 'running' or (active.status = 'queued' and active.queued_at < ${cloudRun.notBefore}
+        and (${cloudRun.leasedBy} is null or coalesce(${cloudRun.usage}->>'cleanupComplete', 'false') = 'true'))))
   and not exists (
     select 1 from cloud_run other
     where other.user_id = ${cloudRun.userId} and other.id <> ${cloudRun.id}

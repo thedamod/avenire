@@ -315,7 +315,7 @@ export function ChatView({
                   : "Ask Ruth, @ a source or note, or / for commands"
               }
               busy={busy && !question}
-              onStop={() => void entry.chat.stop()}
+              onStop={() => void entry.stop().catch(fail)}
               disabled={!chat.hydrated}
               autoFocus
               folderId={folderId}

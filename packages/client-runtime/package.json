@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./chat-run": {
+      "types": "./src/chat-run.ts",
+      "import": "./src/chat-run.ts"
+    },
     "./rpc": {
       "types": "./src/rpc.ts",
       "import": "./src/rpc.ts"

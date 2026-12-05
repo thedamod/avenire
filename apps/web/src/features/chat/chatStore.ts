@@ -14,6 +14,7 @@ import {
   type PageContext,
   type ThreadId,
 } from "@avenire/contracts";
+import { trackChatRun } from "@avenire/client-runtime/chat-run";
 import { call, invalidate, type ClientRuntime } from "@avenire/client-runtime/rpc";
 import {
   DefaultChatTransport,
@@ -49,6 +50,7 @@ export class ThreadChat {
   private lastStatus: string = "ready";
 
   private readonly api: ClientRuntime;
+  private readonly run = trackChatRun();
   readonly key: string;
   private readonly onThread: (entry: ThreadChat, id: ThreadId) => void;
 
@@ -65,6 +67,7 @@ export class ThreadChat {
     this.hydrated = threadId === undefined;
     const transport = new DefaultChatTransport<RuthUIMessage>({
       api: RUTH_CHAT_PATH,
+      fetch: this.run.fetch,
       // The server owns history; send only the latest message plus this turn's context.
       prepareSendMessagesRequest: ({ messages }) => ({
         body: {
@@ -92,6 +95,11 @@ export class ThreadChat {
     this.chat["~registerStatusCallback"](() => this.trackStatus());
     this.chat["~registerMessagesCallback"](() => this.trackStreaming());
   }
+
+  stop = async () => {
+    await this.run.cancel();
+    await this.chat.stop();
+  };
 
   /** Timings are client-side: the turn's start and end as this device saw them. */
   private trackStatus() {

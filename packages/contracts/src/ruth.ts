@@ -8,10 +8,13 @@
  */
 import * as Schema from "effect/Schema";
 
+import { BotRunId } from "./orchestration.ts";
 import { FileId, FolderId, MessageId, ThreadId } from "./ids.ts";
 
 /** Path the chat stream endpoint is mounted on, relative to the web server origin. */
 export const RUTH_CHAT_PATH = "/api/ruth/chat";
+export const RUTH_CHAT_RUN_HEADER = "x-ruth-chat-run-id";
+export const RuthChatStop = Schema.Struct({ runId: BotRunId });
 
 export const RuthThreadKind = Schema.Literals(["chat", "ruth-cloud"]);
 export type RuthThreadKind = typeof RuthThreadKind.Type;

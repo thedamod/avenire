@@ -9,6 +9,7 @@ import {
   type ThreadId,
 } from "@avenire/contracts";
 import { call, invalidateLibrary } from "@avenire/client-runtime/rpc";
+import { trackChatRun } from "@avenire/client-runtime/chat-run";
 import { DefaultChatTransport } from "ai";
 import { fetch as expoFetch } from "expo/fetch";
 import { useQuery } from "../../lib/useRpc";
@@ -78,11 +79,12 @@ export function useAskSession(
       creation.current?.abort();
     };
   }, []);
+  const run = useMemo(() => trackChatRun(expoFetch as unknown as typeof globalThis.fetch), []);
   const transport = useMemo(
     () =>
       new DefaultChatTransport<RuthUIMessage>({
         api: `${apiUrl.replace(/\/$/, "")}${RUTH_CHAT_PATH}`,
-        fetch: expoFetch as unknown as typeof globalThis.fetch,
+        fetch: run.fetch,
         credentials: "omit",
         headers: getCookieHeader,
         prepareSendMessagesRequest: ({ messages }) => ({
@@ -113,7 +115,7 @@ export function useAskSession(
           },
         }),
       }),
-    [],
+    [run],
   );
   const chat = useChat<RuthUIMessage>({
     transport,
@@ -189,7 +191,12 @@ export function useAskSession(
   const stop = async () => {
     cancelled.current = true;
     creation.current?.abort();
-    await chat.stop();
+    try {
+      await run.cancel();
+      await chat.stop();
+    } catch (cause) {
+      setError(cause);
+    }
     setFinishedAt(Date.now());
   };
   const retry = async (question: string) => {
