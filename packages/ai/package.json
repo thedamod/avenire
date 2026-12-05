@@ -35,6 +35,14 @@
       "types": "./src/agents/cloud.ts",
       "import": "./src/agents/cloud.ts"
     },
+    "./orchestration": {
+      "types": "./src/orchestration/store.ts",
+      "import": "./src/orchestration/store.ts"
+    },
+    "./orchestration/worker": {
+      "types": "./src/orchestration/worker.ts",
+      "import": "./src/orchestration/worker.ts"
+    },
     "./scheduler": {
       "types": "./src/scheduler/index.ts",
       "import": "./src/scheduler/index.ts"

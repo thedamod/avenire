@@ -1,3 +1,6 @@
+import { RuthLive } from "@avenire/ai/ruth";
+import { BotOrchestratorLive } from "@avenire/ai/orchestration";
+import { AvaExecutorLive, BotWorkerLive } from "@avenire/ai/orchestration/worker";
 import { RuthCloudLive } from "@avenire/ai/ruth-cloud";
 import { CloudRunsLive, CloudSchedulerLive } from "@avenire/ai/scheduler";
 import { ChatSandboxSweeperLive } from "@avenire/cloud/chat-sandbox";
@@ -43,6 +46,11 @@ const UploadCleanupLive = Layer.effectDiscard(cleanupUploads.pipe(Effect.forkSco
 export const WorkerLive = Layer.mergeAll(
   IngestionWorkerLive.pipe(Layer.provide(PipelineLive)),
   ArchivePurgeLive,
+  BotWorkerLive.pipe(
+    Layer.provide(AvaExecutorLive),
+    Layer.provide(RuthLive),
+    Layer.provide(BotOrchestratorLive),
+  ),
   CloudSchedulerLive.pipe(Layer.provideMerge(ExecutorLive)),
   ChatSandboxSweeperLive,
   UploadCleanupLive,

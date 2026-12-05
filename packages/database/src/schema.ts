@@ -1,4 +1,7 @@
 import type {
+  BotRunResult,
+  BotRunStatus,
+  RuthChatRequest,
   FolderColor,
   FolderCover,
   UserSettings,
@@ -530,6 +533,7 @@ export const ruthThread = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    botId: text("bot_id").notNull().default("ava"),
     kind: text("kind").$type<RuthThreadKind>().notNull().default("chat"),
     title: text("title").notNull(),
     /** Full access: Ruth applies file actions without asking for approval. */
@@ -577,6 +581,7 @@ export const cloudTask = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    botId: text("bot_id").notNull().default("ava"),
     title: text("title").notNull(),
     prompt: text("prompt").notNull(),
     model: text("model")
@@ -624,6 +629,7 @@ export const cloudRun = pgTable(
     taskId: text("task_id")
       .notNull()
       .references(() => cloudTask.id, { onDelete: "cascade" }),
+    botId: text("bot_id").notNull().default("ava"),
     folderId: text("folder_id").references(() => folder.id, { onDelete: "set null" }),
     scheduledFor: timestamptz("scheduled_for").notNull(),
     /** When a worker claimed the run; a run active long past this belongs to a dead worker. */
@@ -674,6 +680,71 @@ export const cloudRun = pgTable(
     uniqueIndex("cloud_run_task_scheduled_attempt_unique").on(t.taskId, t.scheduledFor, t.attempt),
   ],
 );
+
+export type BotRunInput =
+  | { kind: "chat"; request: RuthChatRequest }
+  | { kind: "delegation"; brief: string };
+
+export const botRun = pgTable(
+  "bot_run",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    botId: text("bot_id").notNull(),
+    threadId: text("thread_id")
+      .notNull()
+      .references(() => ruthThread.id, { onDelete: "cascade" }),
+    parentRunId: text("parent_run_id").references((): AnyPgColumn => botRun.id, {
+      onDelete: "cascade",
+    }),
+    commandId: text("command_id").notNull(),
+    input: jsonb("input").$type<BotRunInput>().notNull(),
+    status: text("status").$type<BotRunStatus>().notNull(),
+    results: jsonb("results").$type<BotRunResult[]>().notNull().default([]),
+    result: text("result"),
+    waitingForMessageId: text("waiting_for_message_id"),
+    cancelRequested: boolean("cancel_requested").notNull().default(false),
+    lease: text("lease"),
+    leaseExpiresAt: timestamptz("lease_expires_at"),
+    requestedAt: timestamptz("requested_at").notNull().defaultNow(),
+    queuedAt: timestamptz("queued_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("bot_run_command_idx").on(t.userId, t.commandId),
+    uniqueIndex("bot_run_active_bot_idx")
+      .on(t.userId, t.botId)
+      .where(sql`${t.status} = 'running'`),
+    index("bot_run_queue_idx").on(t.status, t.queuedAt, t.id),
+    index("bot_run_active_lease_idx")
+      .on(t.leaseExpiresAt)
+      .where(sql`${t.status} = 'running'`),
+    index("bot_run_bot_history_idx").on(t.userId, t.botId, t.requestedAt, t.id),
+    index("bot_run_parent_idx").on(t.parentRunId),
+  ],
+);
+
+export const botRunEvent = pgTable(
+  "bot_run_event",
+  {
+    runId: text("run_id")
+      .notNull()
+      .references(() => botRun.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    event: jsonb("event").$type<BotRunEventData>().notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.runId, t.seq] })],
+);
+
+export type BotRunEventData =
+  | { type: "status"; status: BotRunStatus }
+  | { type: "delegated"; childRunId: string; threadId: string; botId: string }
+  | { type: "child-result"; result: BotRunResult }
+  | { type: "chunk"; chunk: import("ai").UIMessageChunk };
+
+export type BotRunRow = typeof botRun.$inferSelect;
 
 /** Tool intents survive an interrupted model step; results are replayed by call id. */
 export const cloudToolCall = pgTable(

@@ -1,6 +1,7 @@
 import { Chat, useChat } from "@ai-sdk/react";
 import type { RuthUIMessage } from "@avenire/ai/message-types";
 import { CLOUD_RUN_PATH, RUTH_CHAT_PATH, type CloudRunId, type FolderId, type ThreadId } from "@avenire/contracts";
+import { trackChatRun } from "@avenire/client-runtime/chat-run";
 import { call, ConversationSession, conversationSession, invalidate, type ClientRuntime } from "@avenire/client-runtime/rpc";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses, lastAssistantMessageIsCompleteWithToolCalls, validateUIMessages } from "ai";
 import { fetch as expoFetch } from "expo/fetch";
@@ -56,11 +57,12 @@ export function createEntry(api: ClientRuntime, threadId: ThreadId) {
   session.threadId = threadId;
   const timing = { startedAt: null as number | null, turns: new Map<string, TurnTiming>() };
   let width = 350;
+  const run = trackChatRun(nativeFetch);
   const chat = new Chat<RuthUIMessage>({
     id: threadId,
     transport: new DefaultChatTransport({
       api: `${apiUrl}${RUTH_CHAT_PATH}`,
-      fetch: nativeFetch,
+      fetch: run.fetch,
       credentials: "omit",
       headers: getCookieHeader,
       prepareSendMessagesRequest: ({ messages }) => {
@@ -84,6 +86,7 @@ export function createEntry(api: ClientRuntime, threadId: ThreadId) {
   });
   return {
     chat, session, timing,
+    stop: async () => { await run.cancel(); await chat.stop(); },
     setFolderId: (value: FolderId | null | undefined) => { folderId = value; },
     setWidth: (value: number) => { width = Math.max(1, Math.round(value)); },
     hydrate: (refresh = false) => {
@@ -145,7 +148,7 @@ export function useThread(threadId: ThreadId, q?: string, runId?: CloudRunId) {
     if (!hydration.ready || !q?.trim()) return;
     void act(`initial:${runId ?? ""}:${q}`, () => send(q, runId ? { runId } : undefined)).catch(() => {});
   }, [act, hydration.ready, q, runId, send]);
-  return { ...chat, thread, folders, files, ready: hydration.ready, hydrationError: hydration.error, reload, send, act, pending, actionError, clearActionError: () => setActionError(undefined), entry };
+  return { ...chat, stop: entry.stop, thread, folders, files, ready: hydration.ready, hydrationError: hydration.error, reload, send, act, pending, actionError, clearActionError: () => setActionError(undefined), entry };
 }
 
 export function latestRunId(messages: readonly RuthUIMessage[]): CloudRunId | undefined {

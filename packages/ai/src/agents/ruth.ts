@@ -17,7 +17,7 @@ import {
   type ThreadId,
   type UserId,
 } from "@avenire/contracts";
-import { Database } from "@avenire/database/client";
+import { Database, type DatabaseTransaction } from "@avenire/database/client";
 import { cloudRun, ruthMessage, ruthThread } from "@avenire/database/schema";
 import { newId } from "@avenire/shared/id";
 import {
@@ -80,6 +80,14 @@ export interface ChatInput {
   readonly timeZone?: string | undefined;
 }
 
+export interface ChatExecution {
+  readonly signal: AbortSignal;
+  readonly write: (
+    action: (tx: DatabaseTransaction) => Promise<void>,
+  ) => Effect.Effect<void, unknown>;
+  readonly onResponse: (message: RuthUIMessage) => void;
+}
+
 export type RuthChatStream = ReadableStream<InferUIMessageChunk<RuthUIMessage>>;
 
 export class Ruth extends Context.Service<
@@ -90,7 +98,10 @@ export class Ruth extends Context.Service<
      * `createUIMessageStreamResponse`). Fails with NotFound when the thread is not
      * the user's, and with RuthError when the message is invalid.
      */
-    readonly chat: (input: ChatInput) => Effect.Effect<RuthChatStream, RuthError | NotFound>;
+    readonly chat: (
+      input: ChatInput,
+      execution?: ChatExecution,
+    ) => Effect.Effect<RuthChatStream, RuthError | NotFound>;
     readonly listThreads: (userId: UserId) => Effect.Effect<ReadonlyArray<RuthThread>, RuthError>;
     readonly createThread: (userId: UserId, title?: string) => Effect.Effect<RuthThread, RuthError>;
     readonly listMessages: (
@@ -249,47 +260,36 @@ const makeRuth = Effect.gen(function* () {
       ),
     );
 
-  /** Upserts messages by id, never touching a row of another user or thread. */
-  const saveMessages = (
+  /** Upserts a message by id within its owning thread. */
+  const saveMessage = (
     userId: UserId,
     threadId: ThreadId,
-    messages: ReadonlyArray<RuthUIMessage>,
+    message: RuthUIMessage,
+    execution?: ChatExecution,
   ) =>
-    Effect.forEach(
-      messages,
-      (message) =>
-        database.use((db) =>
-          db
-            .insert(ruthMessage)
-            .values({
-              id: message.id,
-              threadId,
-              userId,
-              role: message.role,
-              parts: message.parts,
-              metadata: message.metadata ?? null,
-            })
-            .onConflictDoUpdate({
-              target: ruthMessage.id,
-              set: { parts: message.parts, metadata: message.metadata ?? null },
-              setWhere: and(eq(ruthMessage.userId, userId), eq(ruthMessage.threadId, threadId))!,
-            }),
-        ),
-      { discard: true },
-    ).pipe(
-      Effect.andThen(
-        database.use((db) =>
-          db
-            .update(ruthThread)
-            .set({ updatedAt: sql`now()` })
-            .where(eq(ruthThread.id, threadId)),
-        ),
-      ),
-      Effect.asVoid,
-      Effect.mapError(fail("save the messages")),
-    );
+    (execution?.write ?? database.useTransaction)(async (tx) => {
+      await tx
+        .insert(ruthMessage)
+        .values({
+          id: message.id,
+          threadId,
+          userId,
+          role: message.role,
+          parts: message.parts,
+          metadata: message.metadata ?? null,
+        })
+        .onConflictDoUpdate({
+          target: ruthMessage.id,
+          set: { parts: message.parts, metadata: message.metadata ?? null },
+          setWhere: and(eq(ruthMessage.userId, userId), eq(ruthMessage.threadId, threadId))!,
+        });
+      await tx
+        .update(ruthThread)
+        .set({ updatedAt: sql`now()` })
+        .where(eq(ruthThread.id, threadId));
+    }).pipe(Effect.mapError(fail("save the message")));
 
-  const chat = Effect.fn("Ruth.chat")(function* (input: ChatInput) {
+  const chat = Effect.fn("Ruth.chat")(function* (input: ChatInput, execution?: ChatExecution) {
     const thread = yield* findThread(input.userId, input.threadId);
     const rows = yield* loadRows(input.userId, input.threadId);
     // safeValidateUIMessages rejects an empty array, and a new thread has no history yet.
@@ -324,7 +324,8 @@ const makeRuth = Effect.gen(function* () {
     const createdAt = DateTime.formatIso(yield* DateTime.now);
     const freshId = yield* makeId(MessageId);
     const conversation = appendIncoming(history, incoming, { freshId, createdAt });
-    yield* saveMessages(input.userId, input.threadId, conversation.slice(-1));
+    const last = conversation.at(-1)!;
+    yield* saveMessage(input.userId, input.threadId, last, execution);
 
     const agent = createRuthAgent({
       models,
@@ -349,15 +350,15 @@ const makeRuth = Effect.gen(function* () {
     });
     const responseId = yield* makeId(MessageId);
     // A continued reply keeps its original timestamp.
-    const last = conversation.at(-1);
     const replyMetadata =
-      last?.role === "assistant" && last.metadata
+      last.role === "assistant" && last.metadata
         ? last.metadata
-        : { createdAt, ...(last?.metadata?.runId ? { runId: last.metadata.runId } : {}) };
+        : { createdAt, ...(last.metadata?.runId ? { runId: last.metadata.runId } : {}) };
 
     const result = streamText({
       ...agent,
       messages: modelMessages,
+      ...(execution ? { abortSignal: execution.signal } : {}),
       experimental_toolApprovalSecret: Redacted.value(approvalSecret),
     });
 
@@ -381,7 +382,8 @@ const makeRuth = Effect.gen(function* () {
         !responseMessage.parts.some((part) => part.type !== "step-start")
           ? undefined
           : Effect.runPromiseWith(services)(
-              saveMessages(input.userId, input.threadId, [responseMessage]).pipe(
+              saveMessage(input.userId, input.threadId, responseMessage, execution).pipe(
+                Effect.tap(() => Effect.sync(() => execution?.onResponse(responseMessage))),
                 // Finish persistence before the clients invalidate their thread lists.
                 Effect.andThen(
                   thread.kind === "chat" &&
@@ -397,7 +399,11 @@ const makeRuth = Effect.gen(function* () {
                       })
                     : Effect.void,
                 ),
-                Effect.catchCause((cause) => Effect.logError("Could not save Ruth's reply", cause)),
+                Effect.catchCause((cause) =>
+                  execution
+                    ? Effect.failCause(cause)
+                    : Effect.logError("Could not save Ruth's reply", cause),
+                ),
               ),
             ),
     });
