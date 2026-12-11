@@ -1,0 +1,119 @@
+.rt .iso-plate {
+  overflow: hidden;
+}
+
+.rt {
+  --rt-sheet: #1d1d1d;
+  --rt-tape: #232323;
+}
+
+.iso[data-theme="light"] .rt,
+.rt[data-theme="light"] {
+  --rt-sheet: #ffffff;
+  --rt-tape: #f1f1ee;
+}
+
+.rt-stage {
+  position: relative;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+
+.rt-stage[data-gl] .rt-fallback {
+  display: none;
+}
+
+.rt-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.rt-stage:focus-visible {
+  outline: 1px solid var(--anatomy-muted);
+  outline-offset: 6px;
+}
+
+.rt-stage > svg,
+.rt-stage > canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.rt-stage > .rt-layer {
+  position: absolute;
+  inset: 0;
+  height: 100% !important;
+  pointer-events: none;
+}
+
+.iso:not([data-theme="light"]) .rt-paper-gl {
+  mix-blend-mode: screen;
+}
+
+.rt-sheet > .iso-fill {
+  fill: var(--rt-sheet);
+}
+
+.rt-tape > .iso-fill {
+  fill: var(--rt-tape);
+}
+
+.rt-water > .iso-fill {
+  fill: var(--anatomy-shade-2);
+  opacity: calc(0.7 * (1 - var(--rt-lamp, 0)));
+}
+
+.iso[data-theme="light"] .rt-stage[data-gl] .rt-water > .iso-fill,
+.rt[data-theme="light"] .rt-stage[data-gl] .rt-water > .iso-fill {
+  opacity: 0;
+}
+
+.rt-lever {
+  stroke-width: 1.4;
+}
+
+@media (max-width: 560px) {
+  .rt .iso-plate {
+    padding: 48px 6px 70px;
+  }
+}
+
+@media (max-width: 560px) {
+  .rt-stage {
+    width: 118%;
+    margin: -8% -9% -4%;
+  }
+
+  .rt-stage:focus-visible {
+    outline: none;
+  }
+
+  .rt .iso-plate:has(.rt-stage:focus-visible) {
+    outline: 1px solid var(--anatomy-muted);
+    outline-offset: 4px;
+  }
+}
+
+/* Embedded landing-page plate. Keep the drawing and shader at the same aspect ratio. */
+html, body { margin: 0; overflow: hidden; }
+.iso-page { width: 100%; margin: 0; }
+.iso-figure { margin: 0; }
+.rt .iso-plate { height: 100svh; box-sizing: border-box; padding: 40px 8px 58px; box-shadow: none; }
+.rt .iso-legend, .rt .iso-caption { display: none; }
+.rt .rt-stage { width: min(100%, calc((100svh - 98px) * 720 / 580)); margin: 0 auto; }
+.rt .iso-plate-corners { inset: 14px; }
+.rt .iso-plate-corner { font-size: clamp(8px, 1.6vw, 10.5px); }
+.rt .iso-plate-corner[data-corner="hint"] { bottom: 20px; }
+.rt .iso-plate-corner[data-corner="readout"] { left: 0; right: auto; bottom: 0; }
+
+/* Match the host page, including its original grain, inside the isolated frame. */
+body { background-image: __MARKETING_GRAIN__; background-size: 256px 256px; }
+.rt .iso-plate { background: transparent; }
