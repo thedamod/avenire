@@ -167,11 +167,11 @@ from release resource shrinking because the shared preview source resolves them 
 Screenshots are obtained by the opt-in accessibility service **before** opening Ava. Only
 an explicit opening click/hold acquires an image; no background screenshot polling or recording. Window/package metadata and the bounded browser-toolbar inspection are used only for policy and navigation invalidation.
 The hardware buffer is closed, a bounded-size preview is encoded off the main thread, and
-an app-private preview and original are retained for the active session. Secure windows and screenshot failures open a prompt
+only the app-private preview is retained for the active session. Browser capture queues the URL and any note without copying the preview into the outbox. Secure windows and screenshot failures open a prompt
 with an explicit unavailable-preview state. Holding again while Ava is visible reuses the
 preview instead of photographing Ava itself.
 
-## Ruth annotations
+## Ava annotations
 
 Send stays inside the overlay. An opt-in `AvaTaskService` runs authenticated Headless JS,
 using the same mobile RPC and AI SDK streaming transport without starting an Activity. A
@@ -190,9 +190,9 @@ before forwarding pixels. Opening/dismissing the preview never uploads it. Scree
 request-only model context, excluded from saved message/history parts; large images are
 scaled for the shared wire limit while the local preview retains its original resolution.
 
-Ruth can return the same `native_annotate` result used by desktop Qt: cursor/label bubbles,
+Ava can return the same `native_annotate` result used by desktop Qt: cursor/label bubbles,
 rectangles and arrows, at normalized screenshot coordinates. The current platform, viewport
-width and capture size are passed into Ruth’s prompt. Shared layout guidance allows labels
+width and capture size are passed into Ava’s prompt. Shared layout guidance allows labels
 away from targets with leader arrows. The mobile renderer sizes callouts to their content,
 keeps an 8 dp gap between boxes, reserves target points, and honors independent
 `labelPosition` hints. If no free position remains it omits that text box rather than
@@ -250,7 +250,7 @@ handlers restores their key behavior, including their original capture/recorder 
 Requires JDK 17+, Android SDK platform 36 and build-tools 36.0.0:
 
 ```sh
-node --test apps/mobile/plugins/with-essential-key.test.cjs
+pnpm exec vp test run apps/mobile/plugins/with-essential-key.test.mjs
 javac -d /tmp/avenire-key-tests \
   apps/mobile/native/essential-key/src/com/thedamod/avenire/essentialkey/KeyGesture.java \
   apps/mobile/native/essential-key/tests/KeyGestureTest.java

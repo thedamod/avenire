@@ -31,7 +31,13 @@ final class CaptureStore {
         return id;
     }
     static synchronized JSONObject stage(Context c, String owner, String session, InputStream input, String title, String mime, String kind, JSONObject origin) throws Exception {
-        if (owner.isEmpty()) throw new IllegalStateException("Sign in to Avenire before capturing.");
+        return stage(c, owner, session, input, title, mime, kind, origin, false);
+    }
+    private static JSONObject stage(Context c, String owner, String session, InputStream input, String title, String mime, String kind, JSONObject origin, boolean requireMedia) throws Exception {
+        if (owner.isEmpty() || !owner.equals(owner(c))) {
+            input.close();
+            throw new IllegalStateException("Sign in to Avenire before capturing.");
+        }
         JSONArray rows = read(c); long retained = 0; int pending = 0;
         for (int i=rows.length()-1; i>=0; i--) {
             JSONObject row = rows.getJSONObject(i);
@@ -56,6 +62,10 @@ final class CaptureStore {
         else if(origin.optString("_tag").equals("Web")) origin.put("captureId",id);
         else if(!origin.has("fileName")) origin.put("fileName",id+"."+(mime.equals("application/pdf")?"pdf":mime.equals("image/png")?"png":"bin"));
         JSONObject row=new JSONObject().put("id",id).put("owner",owner).put("session",session).put("title",title).put("mimeType",mime).put("kind",kind).put("sizeBytes",size).put("sha256",hash.toString()).put("origin",origin).put("phase","queued").put("created",System.currentTimeMillis()).put("nextAt",0).put("leaseUntil",0).put("undo",false).put("attempted",false);
+        // Commit acquisition metadata with the row so a restart cannot upload a URL placeholder.
+        if ("Web".equals(origin.optString("_tag"))) {
+            row.put("acquisitionUrl", origin.getString("url")).put("requireMedia", requireMedia);
+        }
         rows.put(row);
         try { write(c,rows); } catch(Exception error) { body.delete(); throw error; }
         return row;
@@ -87,13 +97,19 @@ final class CaptureStore {
         throw new IOException("Capture is no longer available.");
     }
     static synchronized JSONObject stageUrl(Context c,String owner,String session,String url) throws Exception {
-        return stageUrl(c,owner,session,url,false);
+        return stageUrl(c, owner, session, url, false, url, Instant.now().toString(), null);
     }
-    static synchronized JSONObject stageUrl(Context c,String owner,String session,String url,boolean requireMedia) throws Exception {
-        JSONObject origin=new JSONObject().put("_tag","Web").put("url",url).put("title",url.substring(0,Math.min(url.length(),200))).put("browser","other").put("capturedAt",Instant.now().toString());
-        JSONObject staged=stage(c,owner,session,new ByteArrayInputStream(url.getBytes(java.nio.charset.StandardCharsets.UTF_8)),url.substring(0,Math.min(url.length(),200)),"text/uri-list","web-page",origin);
-        JSONArray rows=read(c); for(int i=0;i<rows.length();i++) { JSONObject row=rows.getJSONObject(i); if(row.getString("id").equals(staged.getString("id"))) { row.put("acquisitionUrl",url).put("requireMedia",requireMedia); write(c,rows); return row; } }
-        throw new IOException("Could not queue original URL.");
+    static synchronized JSONObject stageUrl(Context c, String owner, String session, String url,
+            boolean requireMedia, String title, String capturedAt, String note) throws Exception {
+        if (url.length() > 8192 || !AndroidScreenPolicy.permitsUrl(url))
+            throw new IOException("This URL is excluded by capture policy.");
+        title = title.substring(0, Math.min(title.length(), 200));
+        JSONObject origin = new JSONObject().put("_tag", "Web").put("url", url)
+            .put("title", title).put("browser", "other").put("capturedAt", capturedAt);
+        if (note != null && !note.trim().isEmpty())
+            origin.put("note", note.trim().substring(0, Math.min(note.trim().length(), 5000)));
+        return stage(c, owner, session, new ByteArrayInputStream(url.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+            title, "text/uri-list", "web-page", origin, requireMedia);
     }
     static boolean terminal(String phase) { return phase.equals("paused") || phase.equals("ready") || phase.equals("partial") || phase.equals("undone") || phase.equals("failed"); }
     static synchronized JSONObject get(Context c,String id,String owner) throws Exception {

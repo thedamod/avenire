@@ -1,7 +1,7 @@
 ---
 title: Privacy policy
 description: What Avenire collects, why, who processes it, and how to get it deleted.
-updated: 2026-11-12
+updated: 2026-12-12
 ---
 
 Avenire is a study app: it saves what you study, files it into notebooks, and an assistant called Ava works on it with you. To do that, we have to hold your study material. This page explains what we collect, what we do with it, and what you can change. If anything here is unclear, email [hello@avenire.space](mailto:hello@avenire.space).
@@ -32,13 +32,17 @@ When saving sources, Avenire refuses to capture email, banking, messaging, passw
 
 ### Optional screen sharing with Ava
 
-**Share screen with Ava** in **Settings → Capture** is off by default and applies to your account. Enabling it authorizes Ava to request snapshots when your question needs screen context. Opening the prompt does not automatically take a screenshot, and there is no per-snapshot confirmation.
+**Share screen with Ava** in **Settings → Capture** is off by default and applies to your account. On desktop, enabling it lets Ava request a snapshot when your question needs screen context. Opening the desktop prompt does not take a screenshot. Ava can request a snapshot without asking you to confirm each one.
 
-A snapshot shows the entire selected display viewport, not the whole document. It can include personal or sensitive content in any visible window, including the apps and pages excluded from source saving above. Source-saving filters do not filter whole-display images. You control what is visible before asking for screen context. The prompt and Avenire presentation overlays are excluded where supported. Cursor coordinates and current presentation state may accompany the image.
+On Android, opening Ava with a screen shortcut can create a local preview even when sharing is off. With sharing enabled, sending a question from that preview can send the image along with it. Android checks the app and window before sharing. On Android 14 and later the preview targets the app window. On Android 12 and 13 it can include the entire display. The home-screen widget opens a text-only prompt.
+
+Saving a source on Android is a separate action. Avenire queues the web address or a file you grant access to, along with any note. The upload queue keeps files on your device while they are waiting to upload or retry. Saving a web page does not upload the screen preview.
+
+A desktop snapshot shows the entire selected display. It can include personal or sensitive content in any visible window, including the apps and pages excluded from source saving above. Source-saving filters do not filter whole-display images. You control what is visible before asking for screen context. The prompt and Avenire presentation overlays are excluded where supported. Cursor coordinates and current presentation state may accompany the image.
 
 The snapshot and accompanying context are sent through Avenire to the configured AI service and its model providers to answer your request. Raw screenshots are supplied for the request rather than persisted as canonical chat messages or library files. Derived answers and requested annotations or presentation descriptions may remain in your chat. Providers process requests under their own terms; we do not promise a particular provider retention period here.
 
-During an active screen explanation, the desktop companion may compare local screen fingerprints to detect changes and clear stale presentations. These samples are not saved or sent to AI providers. Turning sharing off blocks future snapshots; pending captures are checked again before delivery. Local retained screen context and presentations are cleared when revocation is detected. It does not remove answers already retained in chats or recall information already sent for processing.
+During an active screen explanation, the desktop companion may compare local screen fingerprints to detect changes and clear stale presentations. These samples are not saved or sent to AI providers. Turning sharing off blocks future sharing with Ava. Pending captures are checked again before delivery. Local retained screen context and presentations are cleared when revocation is detected. It does not remove answers already retained in chats or recall information already sent for processing.
 
 ### What you and Ava create
 

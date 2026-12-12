@@ -139,7 +139,19 @@ it("publishes once, tracks extraction and keeps paths out of server metadata", a
   expect(JSON.stringify(sent)).not.toContain("file://");
   expect(h.bridge.captureFinished).toHaveBeenCalledOnce();
 });
-it("records a server cancellation instead of uploading an undo request", async () => {
+it("keeps an undo before first submission local", async () => {
+  h.bridge.captureRead.mockImplementationOnce(async () => {
+    h.row.undo = true;
+    return JSON.stringify(h.row);
+  });
+  await runCaptureTask();
+  expect(h.row.phase).toBe("undone");
+  expect(h.fetch).not.toHaveBeenCalled();
+  expect(h.upload).not.toHaveBeenCalled();
+});
+
+it("recovers the server ticket for undo after an interrupted submission", async () => {
+  h.row.attempted = true;
   h.row.undo = true;
   h.row.phase = "undoing";
   await runCaptureTask();
@@ -181,40 +193,63 @@ it("keeps failed uploads queued with backoff and never reports ready", async () 
   expect(h.row.nextAt).toBeGreaterThan(Date.now());
   expect(h.row.fileId).toBeUndefined();
 });
-it("acquires a browser's full original before creating an upload ticket", async () => {
-  h.row.origin = { ...origin, url: "https://study.test/chapter" };
-  h.bridge.captureAcquire.mockImplementation(async () => {
-    Object.assign(h.row, {
+it.each(["preview", "url"])(
+  "acquires a browser original before submitting a %s entry",
+  async (kind) => {
+    const url = "https://study.test/chapter";
+    if (kind === "preview") h.row.origin = { ...origin, url };
+    else
+      Object.assign(h.row, {
+        acquisitionUrl: url,
+        mimeType: "text/uri-list",
+        kind: "web-page",
+        origin: {
+          _tag: "Web",
+          url,
+          title: "Chapter",
+          browser: "other",
+          capturedAt: origin.capturedAt,
+          platform: "android",
+          captureId: id,
+          note: origin.note,
+        },
+      });
+    h.bridge.captureAcquire.mockImplementation(async () => {
+      delete h.row.acquisitionUrl;
+      Object.assign(h.row, {
+        kind: "web-page",
+        mimeType: "text/html",
+        sizeBytes: 12000,
+        sha256: "b".repeat(64),
+        uri: "file:///private/original.html",
+        origin: {
+          _tag: "Web",
+          url: "https://study.test/chapter",
+          title: "Chapter",
+          browser: "other",
+          capturedAt: origin.capturedAt,
+          platform: "android",
+          captureId: id,
+          note: origin.note,
+        },
+      });
+      return JSON.stringify(h.row);
+    });
+    await runCaptureTask();
+    expect(h.bridge.captureAcquire).toHaveBeenCalledWith(id, "owner", "https://study.test/chapter");
+    const sent = JSON.parse(
+      h.fetch.mock.calls.find(([, init]) => init?.method === "POST")![1].body,
+    );
+    expect(sent).toMatchObject({
       kind: "web-page",
       mimeType: "text/html",
       sizeBytes: 12000,
       sha256: "b".repeat(64),
-      uri: "file:///private/original.html",
-      origin: {
-        _tag: "Web",
-        url: "https://study.test/chapter",
-        title: "Chapter",
-        browser: "other",
-        capturedAt: origin.capturedAt,
-        platform: "android",
-        captureId: id,
-        note: origin.note,
-      },
+      origin: { _tag: "Web", note: origin.note },
     });
-    return JSON.stringify(h.row);
-  });
-  await runCaptureTask();
-  expect(h.bridge.captureAcquire).toHaveBeenCalledWith(id, "owner", "https://study.test/chapter");
-  const sent = JSON.parse(h.fetch.mock.calls.find(([, init]) => init?.method === "POST")![1].body);
-  expect(sent).toMatchObject({
-    kind: "web-page",
-    mimeType: "text/html",
-    sizeBytes: 12000,
-    sha256: "b".repeat(64),
-    origin: { _tag: "Web" },
-  });
-  expect(h.upload.mock.calls[0]![1].uri).toBe("file:///private/original.html");
-});
+    expect(h.upload.mock.calls[0]![1].uri).toBe("file:///private/original.html");
+  },
+);
 it("never falls back to uploading screenshot bytes when original acquisition fails", async () => {
   h.row.origin = { ...origin, url: "https://study.test/private-document" };
   h.bridge.captureAcquire.mockRejectedValue(

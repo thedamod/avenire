@@ -137,6 +137,12 @@ async function drain() {
         });
         await update({ attempted: true });
         let row = await current();
+        // If Undo won before the first network attempt, there is no remote
+        // receipt to reconcile. A retry must still recover a lost POST response.
+        if (row.undo && !work.attempted && !work.ticket) {
+          await update({ phase: "undone", leaseUntil: 0 });
+          continue;
+        }
         let ticket: typeof SourceUploadTicket.Type;
         if (work.ticket) {
           const status = await json(

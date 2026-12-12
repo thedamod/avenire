@@ -4,6 +4,8 @@ import type { RuthUIMessage } from "@avenire/ai/message-types";
 import {
   DesktopScreenObservation,
   RUTH_CHAT_PATH,
+  ScreenSharingPermission,
+  ScreenSharingPermissionPath,
   ThreadId,
   type PageContext,
 } from "@avenire/contracts";
@@ -74,13 +76,32 @@ export async function runAvaTask(input: { session: string; question: string; thr
       role: "user",
       parts: [{ type: "text", text: input.question }],
     };
-    // Thread creation and auth can take time. Recheck the native policy at the send boundary.
-    if (capture && !(await bridge.canShareScreen(input.session))) capture = undefined;
+    // Bind delivery to the same credentials that passed the live permission check.
+    const headers = await getCookieHeader();
+    if (capture) {
+      const response = await fetch(`${apiUrl}${ScreenSharingPermissionPath}`, {
+        headers,
+        credentials: "omit",
+        redirect: "error",
+        cache: "no-store",
+        signal: abort.signal,
+      });
+      if (!response.ok) throw new Error("Could not verify screen-sharing permission.");
+      const permission = Schema.decodeUnknownSync(ScreenSharingPermission)(await response.json());
+      if (
+        permission.userId !== auth.data.user.id ||
+        !permission.sessionId ||
+        permission.sessionId !== auth.data.session.id
+      )
+        throw new Error("Your account changed. Open Ava again.");
+      if (!permission.enabled || !(await bridge.canShareScreen(input.session))) capture = undefined;
+      if (abort.signal.aborted || !(await bridge.isSessionActive(input.session))) return;
+    }
     const transport = new DefaultChatTransport<RuthUIMessage>({
       api: `${apiUrl}${RUTH_CHAT_PATH}`,
       fetch: expoFetch as unknown as typeof globalThis.fetch,
       credentials: "omit",
-      headers: getCookieHeader,
+      headers,
       prepareSendMessagesRequest: () => ({
         body: {
           threadId: ThreadId.make(threadId),

@@ -1,6 +1,6 @@
 import { RuthChatRequest } from "@avenire/contracts";
 import * as Schema from "effect/Schema";
-import { beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 const h = vi.hoisted(() => ({
   bridge: {
     bindOwner: vi.fn(),
@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
     presentAnnotations: vi.fn(),
   },
   auth: vi.fn(),
+  permission: vi.fn(),
   rpc: vi.fn(),
   dispose: vi.fn(),
   bodies: [] as Record<string, unknown>[],
@@ -55,10 +56,17 @@ vi.mock("ai", async (original) => ({
   },
 }));
 import { runAvaTask } from "./task";
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 beforeEach(() => {
   vi.resetAllMocks();
   h.bodies.length = 0;
-  h.auth.mockResolvedValue({ data: { user: { id: "owner" } } });
+  h.auth.mockResolvedValue({ data: { user: { id: "owner" }, session: { id: "session-id" } } });
+  vi.stubGlobal("fetch", h.permission);
+  h.permission.mockImplementation(async () =>
+    Response.json({ userId: "owner", sessionId: "session-id", enabled: true }),
+  );
   h.bridge.isSessionActive.mockResolvedValue(true);
   h.bridge.canShareScreen.mockResolvedValue(true);
   h.rpc
@@ -128,4 +136,29 @@ it("drops acquired pixels if the source becomes excluded before transport sends"
   await runAvaTask({ session: "capture", question: "Explain", threadId: "existing" });
   expect(h.bodies[0]).not.toHaveProperty("screenContext");
   expect(h.bodies[0]).not.toHaveProperty("nativeAnnotationAvailable");
+});
+
+it.each([
+  { userId: "owner", sessionId: "session-id", enabled: false },
+  { userId: "other", sessionId: "session-id", enabled: true },
+  { userId: "owner", sessionId: "replaced", enabled: true },
+])("rechecks permission before sending an acquired preview (%o)", async (permission) => {
+  h.rpc.mockReset().mockResolvedValue({ settings: { shareScreenWithAi: true } });
+  h.bridge.getScreenContext.mockResolvedValue({
+    mimeType: "image/png",
+    data: "aGVsbG8=",
+    width: 10,
+    height: 20,
+    screenId: "mobile:capture",
+    capturedAt: "now",
+  });
+  h.permission.mockImplementationOnce(async () => Response.json(permission));
+  await runAvaTask({ session: "capture", question: "Explain", threadId: "existing" });
+  expect(h.bridge.getScreenContext).toHaveBeenCalledOnce();
+  if (permission.enabled) expect(h.bodies).toHaveLength(0);
+  else {
+    expect(h.bodies).toHaveLength(1);
+    expect(h.bodies[0]).not.toHaveProperty("screenContext");
+    expect(h.bodies[0]).not.toHaveProperty("nativeAnnotationAvailable");
+  }
 });

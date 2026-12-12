@@ -122,9 +122,6 @@ public final class EssentialKeyService extends AccessibilityService {
                             if (hardware == null) throw new IOException("No preview bitmap");
                             copy = hardware.copy(Bitmap.Config.ARGB_8888, false);
                             if (copy == null) throw new IOException("No preview copy");
-                            try (FileOutputStream original = new FileOutputStream(new File(getCacheDir(), "ava-original-" + eventId + ".png"))) {
-                                if (!copy.compress(Bitmap.CompressFormat.PNG, 100, original)) throw new IOException("Could not preserve screenshot.");
-                            }
                             float factor = Math.min(1f, 1600f / Math.max(copy.getWidth(), copy.getHeight()));
                             scaled = Bitmap.createScaledBitmap(copy, Math.max(1, Math.round(copy.getWidth()*factor)), Math.max(1, Math.round(copy.getHeight()*factor)), true);
                             try (FileOutputStream output = new FileOutputStream(new File(getCacheDir(), "ava-preview-" + eventId + ".png"))) {
@@ -140,14 +137,13 @@ public final class EssentialKeyService extends AccessibilityService {
                         }
                         final boolean available = ready;
                         handler.post(() -> {
-                            File original = new File(getCacheDir(), "ava-original-" + eventId + ".png");
                             File temporary = new File(getCacheDir(), "ava-preview-" + eventId + ".png");
                             if (id == request) {
                                 boolean permitted = source.matches(ScreenSource.current(EssentialKeyService.this));
-                                boolean saved = available && permitted && original.renameTo(new File(getCacheDir(), "ava-original.png")) && temporary.renameTo(new File(getCacheDir(), "ava-preview.png"));
-                                if (!saved) { temporary.delete(); original.delete(); new File(getCacheDir(), "ava-original.png").delete(); }
+                                boolean saved = available && permitted && temporary.renameTo(new File(getCacheDir(), "ava-preview.png"));
+                                if (!saved) temporary.delete();
                                 launch(eventId, saved);
-                            } else { temporary.delete(); original.delete(); }
+                            } else temporary.delete();
                         });
                     });
                 }
@@ -201,11 +197,9 @@ public final class EssentialKeyService extends AccessibilityService {
         committing=true;
         images.execute(() -> {
             try {
-                org.json.JSONObject origin=new org.json.JSONObject().put("_tag","Screen").put("appPackage",source.packageName).put("appName",source.label).put("capturedAt",capturedAt);
-                if(source.url!=null) origin.put("url",source.url);
-                if(note!=null && !note.trim().isEmpty()) origin.put("note",note.trim().substring(0,Math.min(note.trim().length(),5000)));
                 String title=source.title.replaceAll("[\\p{Cntrl}]"," ").trim(); if(title.isEmpty()) title="Original from "+source.label;
-                org.json.JSONObject row=CaptureStore.stage(this,owner,session,new java.io.FileInputStream(new File(getCacheDir(),"ava-original.png")),title.substring(0,Math.min(title.length(),200)),"image/png","image",origin);
+                org.json.JSONObject row = CaptureStore.stageUrl(this, owner, session, source.url,
+                    false, title, capturedAt, note);
                 handler.post(() -> { committing=false; if(overlay!=null) overlay.dispose(); showCaptureReceipt(row); CaptureJobs.kick(this); });
             } catch(Exception error) { handler.post(() -> { committing=false; android.widget.Toast.makeText(this,error.getMessage(),android.widget.Toast.LENGTH_LONG).show(); }); }
         });

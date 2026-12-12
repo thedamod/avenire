@@ -59,11 +59,13 @@ final class AvaAssistSession extends VoiceInteractionSession {
         if(mime==null && content!=null && content.getClipData()!=null && content.getClipData().getDescription().getMimeTypeCount()>0) mime=content.getClipData().getDescription().getMimeType(0);
         String hint=mime;
         boolean requireMedia=service.captureMediaExpected() || (hint!=null && (hint.startsWith("audio/") || hint.startsWith("video/")));
+        String note = service.captureNote();
         Thread copy=new Thread(() -> {
             try {
                 JSONObject row;
-                if("content".equals(source.getScheme())) row=CaptureSources.stage(context,source,owner,request,service.captureNote(),hint);
-                else if("https".equals(source.getScheme()) || "http".equals(source.getScheme())) row=CaptureStore.stageUrl(context,owner,request,source.toString(),requireMedia);
+                if("content".equals(source.getScheme())) row=CaptureSources.stage(context,source,owner,request,note,hint);
+                else if("https".equals(source.getScheme()) || "http".equals(source.getScheme())) row=CaptureStore.stageUrl(context,owner,request,source.toString(), requireMedia,
+                    source.toString(), java.time.Instant.now().toString(), note);
                 else throw new java.io.IOException("The app provided a playback identifier, not a readable original.");
                 main.post(() -> { service.assistCaptureFinished(request,row,null); hide(); });
             } catch(Exception error) { android.util.Log.w("AvenireCapture","Assistant original copy failed: "+error.getClass().getSimpleName()); main.post(() -> fail(request,"Original unavailable: "+error.getMessage()+" Use Share → Avenire.")); }

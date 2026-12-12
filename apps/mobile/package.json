@@ -6,6 +6,7 @@
     "dev": "expo start",
     "ios": "expo run:ios",
     "android": "expo run:android",
+    "test": "pnpm -w exec vp test run --config vite.config.ts apps/mobile/src apps/mobile/plugins",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

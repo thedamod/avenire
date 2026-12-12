@@ -1,10 +1,10 @@
-const { test } = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs/promises");
-const path = require("node:path");
-const os = require("node:os");
-const plugin = require("./with-essential-key.cjs");
-const projectRoot = path.resolve(__dirname, "..");
+import { test } from "vite-plus/test";
+import assert from "node:assert/strict";
+import * as fs from "node:fs/promises";
+import path from "node:path";
+import os from "node:os";
+import plugin from "./with-essential-key.cjs";
+const projectRoot = path.resolve(import.meta.dirname, "..");
 
 async function manifest(enabled, app = { $: {} }) {
   const config = plugin({ name: "Avenire", slug: "avenire" }, { enabled });
@@ -62,7 +62,7 @@ test("turning flag off removes owned manifest entries and retains unrelated comp
 });
 test("incremental prebuild removes native sources/resources when disabled", async (t) => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), "avenire-key-test-"));
-  t.after(() => fs.rm(temp, { recursive: true, force: true }));
+  t.onTestFinished(() => fs.rm(temp, { recursive: true, force: true }));
   const main = path.join(temp, "app/src/main");
   await fs.mkdir(path.join(main, "res/values"), { recursive: true });
   await fs.writeFile(path.join(main, "res/values/strings.xml"), "unrelated");
