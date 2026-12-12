@@ -36,23 +36,17 @@
 .scroll h3 {
   color: var(--foreground-soft);
 }
-.panel,
 .picker {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 288px;
+  max-height: min(820px, var(--radix-popover-content-available-height));
+  padding: 12px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--popover);
   box-shadow: 0 16px 44px #0006;
-  padding: 16px;
-  width: 330px;
-  max-height: min(820px, var(--radix-popover-content-available-height));
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.picker {
-  width: 236px;
-  padding: 12px;
-  gap: 4px;
 }
 .picker h3,
 .scroll h3 {
@@ -389,9 +383,6 @@
   width: 100%;
   overflow-wrap: anywhere;
 }
-.picker {
-  width: 288px;
-}
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
@@ -557,9 +548,6 @@
   }
 }
 
-.panel .editor > .bar:first-child {
-  background: var(--popover);
-}
 .editor > .bar:first-child button {
   min-height: 40px;
   padding: 0 4px;
@@ -572,10 +560,10 @@
   padding: 0 14px;
 }
 @media (min-width: 768px) {
-  .editor:not(.panel *) {
+  .editor {
     gap: 11px;
   }
-  .editor:not(.panel *) textarea {
+  .editor textarea {
     height: 72px;
   }
 }

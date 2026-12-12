@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { errorMessage, useApi } from "~/lib/rpc";
 import { runHref, useActivityData, useCloudTasks } from "../tasks/activity";
@@ -72,7 +72,10 @@ export function BotMenu({ thread, folderId, mode }: Props) {
     }
     setOpen(show);
   };
-  const editor = mode === "desktop" && (page === "Edit bot" || page === "New bot");
+  const trigger = useRef<HTMLButtonElement>(null);
+  // Only the compact picker fits next to its trigger. Keep every detail step
+  // in one dialog so saving a profile never repositions it against the viewport.
+  const picker = page === "Bots";
   const body = (
     <BotPanel
       key={page}
@@ -92,8 +95,9 @@ export function BotMenu({ thread, folderId, mode }: Props) {
   return (
     <>
       {mode === "desktop" ? (
-        <Popover open={open && !editor} onOpenChange={change}>
+        <Popover open={open && picker} onOpenChange={change}>
           <PopoverTrigger
+            ref={trigger}
             className={styles.trigger}
             aria-label={thread ? `Choose a bot, currently ${active.name}` : "Browse bots"}
           >
@@ -109,14 +113,16 @@ export function BotMenu({ thread, folderId, mode }: Props) {
             )}
             <ChevronDown size={13} />
           </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            sideOffset={10}
-            aria-label={page}
-            className={page === "Bots" ? styles.picker : styles.panel}
-          >
-            {body}
-          </PopoverContent>
+          {picker && (
+            <PopoverContent
+              align={thread ? "end" : "start"}
+              sideOffset={10}
+              aria-label={page}
+              className={styles.picker}
+            >
+              {body}
+            </PopoverContent>
+          )}
         </Popover>
       ) : (
         <Dialog open={open} onOpenChange={change}>
@@ -163,12 +169,16 @@ export function BotMenu({ thread, folderId, mode }: Props) {
           </DialogContent>
         </Dialog>
       )}
-      {editor && (
+      {mode === "desktop" && !picker && (
         <Dialog open={open} onOpenChange={change}>
           <DialogContent
             aria-describedby={undefined}
             showCloseButton={false}
-            className="flex max-h-[90dvh] max-w-[464px] flex-col overflow-hidden bg-background p-5"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              trigger.current?.focus({ preventScroll: true });
+            }}
+            className={`${styles.panel} flex max-h-[90dvh] flex-col overflow-hidden bg-background p-5 sm:max-w-[464px]`}
           >
             <DialogTitle className="sr-only">{page}</DialogTitle>
             {body}
