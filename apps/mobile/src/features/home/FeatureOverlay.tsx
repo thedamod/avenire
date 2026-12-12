@@ -1,5 +1,4 @@
 import { BlurView } from "expo-blur";
-import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState, type PropsWithChildren } from "react";
 import { KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -105,11 +104,6 @@ export function FeatureOverlay({
             pointerEvents="none"
             intensity={76}
             tint="dark"
-            style={StyleSheet.absoluteFill}
-          />
-          <LinearGradient
-            pointerEvents="none"
-            colors={["#FFFFFF10", "#FFFFFF01"]}
             style={StyleSheet.absoluteFill}
           />
           {!menu ? (
