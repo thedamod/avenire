@@ -11,6 +11,7 @@ import { previewRepairPolicy } from "./preview-repair.ts";
 
 export const createAgent = (options: {
   kind: "ruth" | "ruth-cloud";
+  botId?: string | undefined;
   models: RuthModels["Service"];
   name?: RuthModelName;
   fullAccess?: boolean;
@@ -24,7 +25,7 @@ export const createAgent = (options: {
   const profile = capabilities.screenProfile ?? SCREEN_PROFILES[0];
   const images = createImageTransport(capabilities, options.models.maxImages);
   const bound = options.bindTools(images, profile);
-  const system = `${options.kind === "ruth" ? RUTH_PROMPT({ fullAccess: options.fullAccess }) : RUTH_CLOUD_PROMPT()}\n\n${coordinateContract(profile)}`;
+  const system = `${options.kind === "ruth" ? RUTH_PROMPT({ fullAccess: options.fullAccess, botId: options.botId }) : RUTH_CLOUD_PROMPT(options.botId)}\n\n${coordinateContract(profile)}`;
   const repair = previewRepairPolicy({
     tools: bound.tools,
     system,

@@ -61,6 +61,7 @@ for (const fullAccess of [false, true]) {
     // Creating a toolset does not execute services; all live providers remain absent.
     const services = Context.empty() as Context.Context<RuthToolServices>;
     const agent = createRuthAgent({
+      botId: "researcher",
       models: RuthModels.of({
         languageModel: () => new MockLanguageModelV4(),
         capabilities: () => ({ vision: true, toolResultImages: true }),
@@ -84,6 +85,7 @@ for (const fullAccess of [false, true]) {
         existingVisuals: [],
       },
     });
+    expect(agent.system).toContain("You are Researcher");
     for (const name of ["write_file", "move_file", "rename_file", "archive_file"]) {
       expect(agent.tools[name]?.needsApproval).toBe(!fullAccess);
       expect(agent.toolApproval[name]).toBe(fullAccess ? "approved" : undefined);

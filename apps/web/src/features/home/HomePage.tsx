@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import type { FileId, FolderId } from "@avenire/contracts";
+import { BotMenu } from "../bots/BotMenu";
 import { HeaderMenu, headerMenuButton } from "~/components/app/HeaderMenu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@avenire/ui/components/tabs";
 import { PageColumn, glassButton, plural } from "~/components/app";
@@ -136,6 +137,7 @@ export function HomePage() {
           </>
         ) : (
           <>
+            <BotMenu mode="drawer" />
             <span className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Avenire</span>
             <HomeMenu onSchedule={() => setScheduling(true)} />
           </>
@@ -146,10 +148,19 @@ export function HomePage() {
         <DesktopTitlebar
           slots={titlebar}
           start={<span className="truncate font-medium text-foreground-soft">Avenire</span>}
-          end={<HomeMenu onSchedule={() => setScheduling(true)} className={headerMenuButton} />}
+          end={
+            <div className="flex items-center gap-2">
+              <BotMenu mode="desktop" />
+              <HomeMenu onSchedule={() => setScheduling(true)} className={headerMenuButton} />
+            </div>
+          }
         />
       ) : (
-        <div data-desktop-header className="fixed top-4 right-5 z-20 hidden md:block">
+        <div
+          data-desktop-header
+          className="fixed top-4 right-5 z-20 hidden items-center gap-2 md:flex"
+        >
+          <BotMenu mode="desktop" />
           <HomeMenu onSchedule={() => setScheduling(true)} />
         </div>
       )}

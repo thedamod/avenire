@@ -10,7 +10,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@avenire/ui/components/dropdown-menu";
-import { ArrowLeft, ChevronLeft, Ellipsis, PenLine, ShieldCheck, Trash2 } from "lucide-react";
+import { BotMenu } from "../bots/BotMenu";
+import styles from "../bots/bots.module.css";
+import { ArrowLeft, Ellipsis, PenLine, ShieldCheck, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { NotebookSwatch, ResponsiveDialog, glassButton } from "~/components/app";
@@ -124,34 +126,38 @@ export function ChatHeader({ thread, folder, onRename, onFullAccess, onDelete }:
     </nav>
   );
 
+  const bot = (mode: "desktop" | "drawer" | "phone") => (
+    <BotMenu mode={mode} thread={thread} folderId={folder?.id} />
+  );
+  const actions = (
+    <div className="flex items-center gap-2">
+      {bot("desktop")}
+      {menu(headerMenuButton)}
+    </div>
+  );
   return (
     <header className="relative z-30 shrink-0">
       {/* Desktop */}
       {titlebar ? (
-        <DesktopTitlebar slots={titlebar} start={breadcrumbs} end={menu(headerMenuButton)} />
+        <DesktopTitlebar slots={titlebar} start={breadcrumbs} end={actions} />
       ) : (
         <div data-desktop-header className="hidden h-14 items-center gap-2 px-6 md:flex">
           {breadcrumbs}
-          <div className="ml-auto shrink-0">{menu(headerMenuButton)}</div>
+          <div className="ml-auto shrink-0">{actions}</div>
         </div>
       )}
 
-      {/* Phone: glass bar, back · title + notebook · ⋯ */}
-      <div className="surface-glass flex h-[calc(52px+env(safe-area-inset-top))] items-center gap-2 px-4 pt-[env(safe-area-inset-top)] md:hidden">
-        <div className="flex w-10 shrink-0">
-          <button type="button" onClick={back} aria-label="Back" className={glassButton}>
-            <ChevronLeft />
-          </button>
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col items-center gap-px text-center text-[16px] leading-5">
-          <div className="flex max-w-full justify-center">{titleView}</div>
-          {thread?.fullAccess ? (
-            <span className="max-w-full truncate text-xs leading-4 text-muted-foreground">
-              Full access
-            </span>
-          ) : null}
-        </div>
-        <div className="flex w-10 shrink-0 justify-end">{menu(glassButton)}</div>
+      <div className={styles.mobileBar}>
+        {bot("drawer")}
+        {editing ? (
+          titleView
+        ) : (
+          <div className="flex flex-col items-center">
+            {bot("phone")}
+            {thread?.fullAccess && <span className="text-xs text-ruth-text">Full access</span>}
+          </div>
+        )}
+        {menu(glassButton)}
       </div>
 
       <ResponsiveDialog

@@ -3,6 +3,7 @@
  *
  * Changes to existing material are represented as pending approvals.
  */
+import { BotId, ChatBot } from "./orchestration.ts";
 import * as Schema from "effect/Schema";
 
 import { CloudRunId, CloudTaskId, FileId, FolderId, MessageId, PendingApprovalId } from "./ids.ts";
@@ -22,6 +23,7 @@ export type CloudRunStatus = typeof CloudRunStatus.Type;
 
 export const CloudRun = Schema.Struct({
   id: CloudRunId,
+  botId: Schema.optionalKey(BotId),
   status: CloudRunStatus,
   taskId: CloudTaskId,
   taskTitle: Schema.String,
@@ -57,6 +59,7 @@ export const CloudWorkspaceRetention = Schema.Literals(["keep", "delete"]);
 export type CloudWorkspaceRetention = typeof CloudWorkspaceRetention.Type;
 
 export const CloudTaskInput = Schema.Struct({
+  botId: Schema.optionalKey(ChatBot),
   title: Schema.NonEmptyString.check(Schema.isMaxLength(200)),
   prompt: Schema.NonEmptyString.check(Schema.isMaxLength(20_000)),
   model: Schema.optionalKey(CloudModelName),

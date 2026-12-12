@@ -67,7 +67,7 @@ export const RuthHandlers = {
     const viewer = yield* CurrentUser;
     const threads = yield* ThreadStore;
     return yield* threads
-      .createThread(viewer.id, input.title, input.folderId)
+      .createThread(viewer.id, input.title, input.folderId, input.botId)
       .pipe(Effect.mapError(toApiError), sanitizeApiDefects);
   }),
   "ruth.listMessages": Effect.fn("RuthRpc.listMessages")(function* ({

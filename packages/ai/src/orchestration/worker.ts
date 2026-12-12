@@ -1,4 +1,4 @@
-import { AVA_BOT_ID, ThreadId, UserId } from "@avenire/contracts";
+import { isChatBot, ThreadId, UserId } from "@avenire/contracts";
 import { isToolUIPart, type UIMessageChunk } from "ai";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -22,14 +22,14 @@ export class BotExecutor extends Context.Service<
   }
 >()("avenire/ai/BotExecutor") {}
 
-export const AvaExecutorLive = Layer.effect(
+export const ChatExecutorLive = Layer.effect(
   BotExecutor,
   Effect.gen(function* () {
     const ruth = yield* Ruth;
     const orchestrator = yield* BotOrchestrator;
     return BotExecutor.of({
-      execute: Effect.fn("AvaExecutor.execute")(function* (claim, signal) {
-        if (claim.botId !== AVA_BOT_ID || claim.input.kind !== "chat") {
+      execute: Effect.fn("ChatExecutor.execute")(function* (claim, signal) {
+        if (!isChatBot(claim.botId) || claim.input.kind !== "chat") {
           return { status: "failed", text: "This bot has no configured executor." } as const;
         }
         let outcome: BotOutcome = { status: "completed", text: "" };

@@ -1,0 +1,362 @@
+.trigger,
+.phoneTrigger,
+.circle,
+.bar,
+.back,
+.choice,
+.identity,
+.row,
+.newChat,
+.nav > * {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 19px;
+}
+.trigger {
+  height: 34px;
+  border-radius: 10px;
+  padding: 0 8px 0 3px;
+}
+.trigger:hover,
+.trigger[data-state="open"],
+.choice:hover,
+.chat:hover,
+.panel .row:is(a, button):hover,
+.back:hover {
+  background: var(--accent);
+}
+.trigger svg:last-child,
+.back,
+.row > svg,
+.row small,
+.scroll p,
+.scroll h3 {
+  color: var(--foreground-soft);
+}
+.panel,
+.picker {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--popover);
+  box-shadow: 0 16px 44px #0006;
+  padding: 16px;
+  width: 330px;
+  max-height: min(820px, var(--radix-popover-content-available-height));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.picker {
+  width: 236px;
+  padding: 12px;
+  gap: 4px;
+}
+.picker h3,
+.scroll h3 {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.picker h3 {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--foreground-soft);
+  padding-left: 6px;
+}
+.choice {
+  flex: 1;
+  flex-direction: column;
+  border-radius: 10px;
+  padding: 5px 0;
+  gap: 2px;
+}
+.choice i {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  border: 1px solid var(--background);
+  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+}
+.scroll {
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.scroll h3 {
+  margin: 18px 0 10px;
+}
+.bar {
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.back {
+  padding: 5px 7px;
+  border-radius: 9px;
+}
+.circle {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.circle:hover {
+  background: var(--accent);
+}
+.identity {
+  gap: 12px;
+  padding: 8px 0 24px;
+}
+.identity h2 {
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 27px;
+  letter-spacing: -0.025em;
+}
+.scroll p {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 19px;
+}
+.row {
+  min-height: 62px;
+  width: 100%;
+  border-top: 1px solid var(--border);
+  justify-content: space-between;
+  padding: 10px 2px;
+  text-align: left;
+  gap: 12px;
+}
+.row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row strong,
+.row small {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.row small {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  flex-shrink: 0;
+}
+.row svg {
+  flex-shrink: 0;
+}
+.activity small,
+.activity strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.activity i {
+  background: var(--accent);
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+}
+.newChat {
+  justify-content: center;
+  gap: 9px;
+  min-height: 38px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+.newChat:hover {
+  filter: brightness(0.92);
+}
+.phoneTrigger {
+  flex-direction: column;
+  gap: 0;
+  min-width: 80px;
+}
+.phoneTrigger span {
+  padding: 2px 12px;
+  border-radius: 20px;
+  background: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+.phone {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-width: none;
+  width: 100%;
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
+  background: var(--background);
+  padding: max(14px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom));
+}
+.glass {
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--accent) 70%, transparent),
+    color-mix(in srgb, var(--background) 45%, transparent)
+  );
+  backdrop-filter: blur(28px) saturate(135%);
+}
+.phone .scroll {
+  flex: 1;
+  margin-bottom: 12px;
+  padding: 0 8px 20px;
+  mask-image: linear-gradient(black calc(100% - 20px), transparent);
+}
+.phone .identity {
+  flex-direction: column;
+  text-align: center;
+  gap: 5px;
+  padding: 0 0 26px;
+}
+.phone .identity h2 {
+  font-size: 23px;
+  line-height: 30px;
+}
+.phone .row {
+  padding: 20px 0;
+  min-height: 72px;
+}
+.phone .row strong,
+.phone .row small,
+.phone .newChat,
+.phone .scroll p,
+.chat,
+.phone h3 {
+  font-size: 16px;
+  line-height: 23px;
+}
+.phone .row small {
+  margin-top: 6px;
+}
+.phone .row i {
+  width: 46px;
+  height: 46px;
+}
+.phone .activity:first-of-type {
+  border-top: none;
+}
+.phone .activity {
+  padding: 24px 0;
+}
+.phone .row:active {
+  opacity: 0.72;
+}
+.phone .row strong {
+  font-weight: 550;
+}
+.phone .newChat {
+  border-radius: 99px;
+  min-height: 48px;
+  padding: 0 21px;
+}
+.glass .newChat {
+  background: #52baa9;
+  color: #0b1716;
+}
+.phone .circle,
+.phoneTrigger span {
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+.phone .circle,
+.mobileBar .circle {
+  width: 44px;
+  height: 44px;
+  background: color-mix(in srgb, var(--accent) 85%, transparent);
+}
+.nav {
+  display: flex;
+  flex-direction: column;
+  padding: 25px 0 12px;
+}
+.nav > * {
+  min-height: 55px;
+  gap: 16px;
+  font-size: 23px;
+  line-height: 30px;
+  letter-spacing: -0.025em;
+}
+.nav svg {
+  width: 28px;
+}
+.chat {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 12px 0;
+}
+.search {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--background);
+  font-size: 16px;
+  border-radius: 16px;
+  padding: 12px;
+  margin-top: 16px;
+}
+.mobileBar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
+  background: var(--background);
+}
+@media (min-width: 768px) {
+  .mobileBar {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .circle {
+    width: 44px;
+    height: 44px;
+  }
+  .phone .back {
+    min-height: 44px;
+    font-size: 15px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .phone[data-state="open"] {
+    animation: reveal 0.2s ease-out;
+  }
+  .choice svg,
+  .circle,
+  .newChat {
+    transition: transform 0.15s ease-out;
+  }
+  .choice:hover svg {
+    transform: translateY(-3px) rotate(5deg);
+  }
+  .circle:active,
+  .newChat:active {
+    transform: scale(0.96);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

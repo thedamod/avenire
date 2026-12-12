@@ -14,6 +14,7 @@ const userId = UserId.make("owner");
 const taskId = CloudTaskId.make("task");
 const input: CloudTaskInput = {
   title: "Study",
+  botId: "researcher",
   prompt: "Create study notes",
   schedule: { _tag: "cron", expression: "0 3 * * *" },
   timeZone: "UTC",
@@ -84,6 +85,7 @@ describe("scheduler tick", () => {
       expect(f.rows("cloud_run")).toHaveLength(1);
       expect(f.rows("cloud_run")[0]).toMatchObject({
         taskId,
+        botId: "researcher",
         scheduledFor: new Date(0),
         attempt: 1,
         notBefore: new Date(0),
@@ -180,6 +182,7 @@ describe("CloudTasks", () => {
       expect(first).toMatchObject({
         taskId,
         taskTitle: "Study",
+        botId: "researcher",
         scheduledFor: "1970-01-01T00:00:00.000Z",
         attempt: 1,
         summary: null,
@@ -189,7 +192,7 @@ describe("CloudTasks", () => {
         "NotFound",
       );
       expect((yield* service.cancelRun(userId, first.id)).status).toBe("cancelled");
-      expect(yield* service.listRuns(userId)).toHaveLength(1);
+      expect((yield* service.listRuns(userId)).map((run) => run.botId)).toEqual(["researcher"]);
       yield* service.delete(userId, taskId);
       expect(f.rows("cloud_task").find((row) => row.id === taskId)).toMatchObject({
         retiredAt: expect.any(Date),

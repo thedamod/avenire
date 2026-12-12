@@ -14,17 +14,21 @@ export function useScheduleData() {
   const settings = useQuery((client) => client["settings.get"](), "settings");
   return { folders, settings };
 }
-export function useTaskActivity() {
+export function useBotActivity() {
   const threads = useQuery((client) => client["ruth.listThreads"](), "library-threads");
   const runs = useQuery((client) => client["cloud.listRuns"]({ limit: 50 }), "tasks-cloud-runs");
   const tasks = useTasks();
+  useLiveRuns(runs.data, runs.refetch);
+  return { threads, runs, tasks };
+}
+export function useTaskActivity() {
+  const activity = useBotActivity();
   const folders = useQuery((client) => client["library.listFolders"](), "tasks-folders");
   const approvals = useQuery(
     (client) => client["cloud.listPendingApprovals"]({}),
     "tasks-approvals",
   );
-  useLiveRuns(runs.data, runs.refetch);
-  return { threads, runs, tasks, folders, approvals };
+  return { ...activity, folders, approvals };
 }
 export function useTaskDetail(taskId: CloudTaskId) {
   const threads = useQuery((client) => client["ruth.listThreads"](), "library-threads");

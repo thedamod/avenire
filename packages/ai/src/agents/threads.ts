@@ -1,5 +1,7 @@
 /** Conversation persistence has no model, sandbox, or provider configuration dependency. */
 import {
+  BotId,
+  type ChatBot,
   Conflict,
   FolderId,
   MessageId,
@@ -34,6 +36,7 @@ export class ThreadStore extends Context.Service<
       userId: UserId,
       title?: string,
       folderId?: FolderId,
+      botId?: ChatBot,
     ) => Effect.Effect<RuthThread, ThreadStoreError | Conflict | NotFound>;
     readonly getThread: (
       userId: UserId,
@@ -63,6 +66,7 @@ export class ThreadStore extends Context.Service<
 const toThread = (row: RuthThreadRow): RuthThread => ({
   id: ThreadId.make(row.id),
   kind: row.kind,
+  botId: BotId.make(row.botId),
   title: row.title,
   fullAccess: row.fullAccess,
   folderId: row.folderId ? FolderId.make(row.folderId) : null,
@@ -183,7 +187,12 @@ export const ThreadStoreLive = Layer.effect(
           .pipe(Effect.mapError(fail("list threads")));
         return yield* wire(rows);
       }),
-      createThread: Effect.fn("ThreadStore.createThread")(function* (userId, title, folderId) {
+      createThread: Effect.fn("ThreadStore.createThread")(function* (
+        userId,
+        title,
+        folderId,
+        botId = "ava",
+      ) {
         const normalized = title?.trim() || "New thread";
         if (normalized.length > 200)
           return yield* new Conflict({
@@ -212,7 +221,10 @@ export const ThreadStoreLive = Layer.effect(
         }
         const [row] = yield* database
           .use((db) =>
-            db.insert(ruthThread).values({ id, userId, title: normalized, folderId }).returning(),
+            db
+              .insert(ruthThread)
+              .values({ id, userId, title: normalized, folderId, botId })
+              .returning(),
           )
           .pipe(Effect.mapError(fail("create the thread")));
         if (!row)

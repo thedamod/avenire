@@ -16,6 +16,7 @@ import { daysAgo } from "~/lib/time";
 import { TaskContextMenu } from "./TaskContextMenu";
 import { ActivityList } from "./ActivityList";
 import { useActivity, type ActivityItem } from "./activity";
+import { botFor } from "@avenire/client-runtime/bots";
 import { ScheduleTaskDialog } from "./ScheduleTaskDialog";
 import { describeSchedule, fromRules, nextRunLabel } from "./schedule";
 
@@ -34,7 +35,7 @@ export function TasksPage() {
   const [needle, setNeedle] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const [scheduling, setScheduling] = useState(false);
+  const [scheduling, setScheduling] = useState(params.get("schedule") === "1");
   const [editing, setEditing] = useState<CloudTask>();
 
   const activity = useActivity("tasks-page", " · ");
@@ -260,7 +261,12 @@ export function TasksPage() {
       </PageColumn>
       <ScheduleTaskDialog
         open={scheduling}
-        onOpenChange={setScheduling}
+        botId={botFor(params.get("bot") ?? undefined).id}
+        initialPrompt={params.get("prompt") ?? ""}
+        onOpenChange={(show) => {
+          setScheduling(show);
+          if (!show && params.has("schedule")) router.replace(pathname);
+        }}
         onSaved={activity.refetch}
       />
       <ScheduleTaskDialog

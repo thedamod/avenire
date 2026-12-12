@@ -1,6 +1,6 @@
 import type { NavigationProp } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import type { FileId, FolderId, CloudTaskId, CloudRunId, ThreadId } from "@avenire/contracts";
+import type { ChatBot, FileId, FolderId, CloudTaskId, CloudRunId, ThreadId } from "@avenire/contracts";
 
 export type RootStackParamList = {
   Home: undefined;
@@ -18,7 +18,7 @@ export type RootStackParamList = {
   };
   Tasks: undefined;
   TaskDetail: { taskId: CloudTaskId };
-  ScheduleTask: undefined;
+  ScheduleTask: {botId:ChatBot} | undefined;
   SourcesSelect: { selectedIds?: FileId[] } | undefined;
   Move: { fileIds: FileId[] };
   ClusterReview: undefined;

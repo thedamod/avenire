@@ -5,6 +5,9 @@ import { expect, it } from "@effect/vitest";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import * as Config from "effect/Config";
+import { ThreadStore, ThreadStoreLive } from "../agents/threads.ts";
+import { fakeCrypto } from "../cloud-test-support.ts";
+import * as Crypto from "effect/Crypto";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Redacted from "effect/Redacted";
 import * as DateTime from "effect/DateTime";
@@ -40,15 +43,13 @@ const fixture = Effect.gen(function* () {
   const now = DateTime.toDateUtc(yield* DateTime.now);
   yield* Effect.acquireRelease(
     db.use((sql) =>
-      sql
-        .insert(user)
-        .values({
-          id: userId,
-          name: "Test",
-          email: `${userId}@example.invalid`,
-          createdAt: now,
-          updatedAt: now,
-        }),
+      sql.insert(user).values({
+        id: userId,
+        name: "Test",
+        email: `${userId}@example.invalid`,
+        createdAt: now,
+        updatedAt: now,
+      }),
     ),
     () => db.use((sql) => sql.delete(user).where(eq(user.id, userId))).pipe(Effect.orDie),
   );
@@ -247,4 +248,36 @@ it.effect.skipIf(!withDatabase)(
       ).toEqual([{ type: "abort" }, true]);
       expect(Option.getOrThrow(yield* store.claimNext()).id).toBe(next.runId);
     }).pipe(Effect.scoped, Effect.provide(TestLayer)),
+);
+
+it.effect.skipIf(!withDatabase)(
+  "persists the selected bot on a new chat and admits it alongside Ava",
+  () =>
+    Effect.gen(function* () {
+      const { userId } = yield* fixture;
+      const threads = yield* ThreadStore;
+      const store = yield* BotOrchestrator;
+      const ava = yield* threads.createThread(userId);
+      const specialist = yield* threads.createThread(userId, "Lab", undefined, "researcher");
+      expect(ava.botId).toBe("ava");
+      expect(specialist.botId).toBe("researcher");
+      expect(specialist.fullAccess).toBe(false);
+      expect((yield* threads.getThread(userId, specialist.id)).botId).toBe("researcher");
+      expect((yield* threads.listThreads(userId)).map((t) => t.botId).sort()).toEqual([
+        "ava",
+        "researcher",
+      ]);
+      yield* store.submit(userId, request(ava.id));
+      yield* store.submit(userId, request(specialist.id));
+      const first = Option.getOrThrow(yield* store.claimNext());
+      const second = Option.getOrThrow(yield* store.claimNext());
+      expect([first.botId, second.botId].sort()).toEqual(["ava", "researcher"]);
+      for (const claim of [first, second])
+        yield* store.finish(claim, { status: "completed", text: "Done" });
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(ThreadStoreLive),
+      Effect.provide(TestLayer),
+      Effect.provideService(Crypto.Crypto, fakeCrypto),
+    ),
 );

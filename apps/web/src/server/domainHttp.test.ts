@@ -250,10 +250,12 @@ it.effect(
           ...(value === undefined ? {} : { body: JSON.stringify(value) }),
         });
       yield* Effect.gen(function* () {
-        const created = yield* perform(threadsResponse(request("POST", { title: "Study" })));
+        const created = yield* perform(
+          threadsResponse(request("POST", { title: "Study", botId: "researcher" })),
+        );
         expect(created.status).toBe(201);
         const thread = yield* Effect.promise(() => created.json());
-        expect(thread).toMatchObject({ title: "Study", fullAccess: false });
+        expect(thread).toMatchObject({ title: "Study", botId: "researcher", fullAccess: false });
         const rows = yield* database.use((db) =>
           db.select().from(ruthThread).where(eq(ruthThread.id, thread.id)),
         );
@@ -267,7 +269,7 @@ it.effect(
         expect(yield* Effect.promise(() => changed.json())).toMatchObject({ fullAccess: true });
         const listed = yield* perform(threadsResponse(request("GET")));
         expect(yield* Effect.promise(() => listed.json())).toEqual([
-          expect.objectContaining({ id: thread.id, fullAccess: true }),
+          expect.objectContaining({ id: thread.id, botId: "researcher", fullAccess: true }),
         ]);
         expect((yield* perform(messagesResponse(request("GET"), foreignThread))).status).toBe(404);
         expect(

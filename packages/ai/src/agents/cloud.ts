@@ -607,6 +607,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
                 {
                   role: "user",
                   content: makeRunPrompt({
+                    botId: run.botId,
                     taskPrompt: task!.prompt,
                     timeZone: task!.timeZone,
                     date: DateTime.formatIsoDate(
@@ -669,6 +670,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
         });
         const agent = createAgent({
           kind: "ruth-cloud",
+          botId: run.botId,
           models,
           name,
           bindTools: () =>

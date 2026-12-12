@@ -1,5 +1,6 @@
 "use client";
 
+import type { Bot } from "@avenire/client-runtime/bots";
 import type { FolderId } from "@avenire/contracts";
 import { usePresence } from "@avenire/ui/components/presence";
 import { ScrollFade } from "@avenire/ui/components/scroll-fade";
@@ -38,6 +39,7 @@ export interface ComposerSubmission {
 }
 
 export interface ChatComposerProps {
+  readonly bot?: Bot;
   /** `full`: chat page (controls inside; capsule at rest on phone). `compact`: one row that stacks. */
   readonly variant?: "full" | "compact";
   /** Drafts persist per key while the app is open. */
@@ -79,6 +81,7 @@ interface Upload {
 }
 
 export function ChatComposer({
+  bot,
   variant = "full",
   draftKey,
   placeholder = "Ask Ruth, @ a source or note, or / for commands",
@@ -303,6 +306,7 @@ export function ChatComposer({
 
   const tonight = () => {
     const params = new URLSearchParams({ schedule: "1" });
+    if (bot) params.set("bot",bot.id);
     if (text.trim()) params.set("prompt", text.trim());
     router.push(`/tasks?${params.toString()}`);
   };
@@ -416,7 +420,7 @@ export function ChatComposer({
             ref={textarea}
             value={text}
             rows={1}
-            aria-label="Message Ruth"
+            aria-label={`Message ${bot?.name ?? "Ruth"}`}
             placeholder={placeholder}
             disabled={disabled}
             enterKeyHint={touch ? "enter" : "send"}

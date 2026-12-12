@@ -1,3 +1,6 @@
+import { BotOverlay } from "../bots/BotNavigation";
+import { botFor } from "@avenire/client-runtime/bots";
+import { BlurTargetView } from "expo-blur";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -47,6 +50,8 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
   const library = useHomeLibrary();
   const activity = useHomeActivity(library.folders);
   const [tab, setTab] = useState<Tab>("notebooks");
+  const [botsOpen, setBotsOpen] = useState(false);
+  const target = useRef<View>(null);
   const [menu, setMenu] = useState(false);
   const [draft, setDraft] = useState("");
   const [actionError, setActionError] = useState<unknown>();
@@ -158,10 +163,22 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
   const ask = () => navigation.navigate("Ask");
   return (
     <Screen edges={["top", "left", "right"]}>
+      <BlurTargetView
+        style={{ flex: 1 }}
+        ref={target}
+        accessibilityElementsHidden={botsOpen}
+        importantForAccessibility={botsOpen ? "no-hide-descendants" : "auto"}
+      >
       <GlassHeader
         title="Avenire"
         large
         trailing={[
+          {
+            icon: "menu",
+            size: 44,
+            accessibilityLabel: "Open navigation",
+            onPress: () => setBotsOpen(true),
+          },
           {
             icon: "more",
             accessibilityLabel: "Open Home menu",
@@ -640,6 +657,17 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
           </Pressable>
         ))}
       </FeatureOverlay>
+      </BlurTargetView>
+      {botsOpen && (
+        <BotOverlay
+          target={target}
+          navigation={navigation}
+          activeBot={botFor()}
+          initial="Navigation"
+          folderId={undefined}
+          close={() => setBotsOpen(false)}
+        />
+      )}
     </Screen>
   );
 }

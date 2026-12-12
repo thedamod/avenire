@@ -1,5 +1,7 @@
 // Exact 16-grid paths from design/mobile/lib.mjs. Keep this family intact.
 export const iconPaths = {
+  menu: '<path d="M2 5h12M2 11h8"/>',
+  home: '<path d="M2 7 8 2l6 5v6a1 1 0 0 1-1 1h-3V9H6v5H3a1 1 0 0 1-1-1Z"/>',
   back: '<path d="M10 3.5 5.5 8l4.5 4.5" />',
   close: '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />',
   more: '<circle cx="3.5" cy="8" r="0.9" fill="currentColor"/><circle cx="8" cy="8" r="0.9" fill="currentColor"/><circle cx="12.5" cy="8" r="0.9" fill="currentColor"/>',

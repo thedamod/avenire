@@ -1,5 +1,7 @@
 import { AssetStore } from "../outputs/assets.ts";
 import {
+  BotId,
+  isChatBot,
   CloudRunId,
   CloudTaskId,
   FolderId,
@@ -86,6 +88,7 @@ export class CloudTasks extends Context.Service<
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 export const taskToContract = (row: CloudTaskRow): ContractTask => ({
   id: CloudTaskId.make(row.id),
+  ...(isChatBot(row.botId) ? { botId: row.botId } : {}),
   title: row.title,
   prompt: row.prompt,
   model: row.model,
@@ -108,6 +111,7 @@ export const runToContract = (
   assets: ContractRun["assets"],
 ): ContractRun => ({
   id: CloudRunId.make(row.id),
+  botId: BotId.make(row.botId),
   taskId: CloudTaskId.make(row.taskId),
   taskTitle,
   status: row.status,

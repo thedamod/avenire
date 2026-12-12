@@ -9,7 +9,8 @@ import {
   PlaySquare,
   Spline,
 } from "lucide-react";
-import type { CloudTask, FolderId } from "@avenire/contracts";
+import { botFor } from "@avenire/client-runtime/bots";
+import type { ChatBot, CloudTask, FolderId } from "@avenire/contracts";
 import { toast } from "sonner";
 import { call } from "@avenire/client-runtime/rpc";
 import { useScrollFade } from "@avenire/ui/components/scroll-fade";
@@ -45,11 +46,15 @@ import {
  * and whether to email. Pass `task` to edit an existing one.
  */
 export function ScheduleTaskDialog({
+  botId = "ava",
+  initialPrompt = "",
   open,
   onOpenChange,
   task,
   onSaved,
 }: {
+  botId?: ChatBot;
+  initialPrompt?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   task?: CloudTask | undefined;
@@ -65,22 +70,33 @@ export function ScheduleTaskDialog({
       sheetClassName="[&>[data-slot=sheet-title]]:p-0"
       className="max-h-[calc(100dvh-48px)] max-w-[1104px] overflow-hidden [&>[data-slot=dialog-title]]:p-0 sm:max-w-[1104px]"
     >
-      <ScheduleForm task={task} onClose={() => onOpenChange(false)} onSaved={onSaved} />
+      <ScheduleForm
+        botId={task?.botId ?? botId}
+        initialPrompt={initialPrompt}
+        task={task}
+        onClose={() => onOpenChange(false)}
+        onSaved={onSaved}
+      />
     </ResponsiveDialog>
   );
 }
 
 /** Mounted only while open, so every open starts from `task`. */
 function ScheduleForm({
+  botId,
+  initialPrompt,
   task,
   onClose,
   onSaved,
 }: {
+  botId: ChatBot;
+  initialPrompt: string;
   task: CloudTask | undefined;
   onClose: () => void;
   onSaved: ((task: CloudTask) => void) | undefined;
 }) {
   const api = useApi();
+  const bot = botFor(botId);
   const folders = useQuery((client) => client["library.listFolders"](), "schedule-folders");
   const [initial] = useState(() => ({
     ...(task ? fromSchedule(task.schedule) : { repeat: "weeknights" as Repeat, readyBy: "07:00" }),
@@ -89,7 +105,7 @@ function ScheduleForm({
       : { folderIds: [] as FolderId[], todaysCaptures: true }),
   }));
   const [title, setTitle] = useState(task?.title ?? "");
-  const [brief] = useState(() => readTaskOutputs(task?.prompt ?? ""));
+  const [brief] = useState(() => readTaskOutputs(task?.prompt ?? initialPrompt));
   const [prompt, setPrompt] = useState(brief.instructions);
   const [outputs, setOutputs] = useState<TaskOutput[]>(brief.outputs);
   const [repeat, setRepeat] = useState<Repeat>(initial.repeat);
@@ -121,7 +137,9 @@ function ScheduleForm({
     try {
       const saved = task
         ? await call(api, (client) => client["cloud.updateTask"]({ taskId: task.id, patch: input }))
-        : await call(api, (client) => client["cloud.createTask"]({ ...input, enabled: true }));
+        : await call(api, (client) =>
+            client["cloud.createTask"]({ ...input, botId, enabled: true }),
+          );
       toast(
         task
           ? "Task updated"
@@ -154,7 +172,7 @@ function ScheduleForm({
             {task ? "Edit overnight task" : "New overnight task"}
           </h2>
           <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
-            Ruth works on this while you sleep and leaves the results in your morning report.
+            {bot.name} works on this while you sleep and leaves the results in your morning report.
             Nothing in your files changes until you accept it.
           </p>
         </div>
@@ -180,7 +198,7 @@ function ScheduleForm({
           />
         </label>
         <fieldset className="flex min-w-0 flex-col gap-2">
-          <legend className={`${label} mb-2`}>Ruth can read</legend>
+          <legend className={`${label} mb-2`}>{bot.name} can read</legend>
           <TaskSourcesSelect
             folders={activeFolders}
             folderIds={folderIds}
@@ -217,7 +235,7 @@ function ScheduleForm({
           </div>
         </fieldset>
         <div>
-          <p className={`${label} mb-2`}>Ruth can change</p>
+          <p className={`${label} mb-2`}>{bot.name} can change</p>
           <div className="rounded-lg border border-input px-3 py-2 text-center text-[12px] text-foreground-soft">
             Propose changes, I accept
           </div>
@@ -265,7 +283,7 @@ function ScheduleForm({
         </label>
         <label className="flex items-center justify-between gap-4 text-[13.5px]">
           <span>
-            Keep Ruth's workspace
+            Keep {bot.name}’s workspace
             <span className="block text-[12.5px] text-muted-foreground">
               Off deletes the sandbox after each run. Your report and files stay.
             </span>

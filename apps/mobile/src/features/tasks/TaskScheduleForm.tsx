@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { call } from "@avenire/client-runtime/rpc";
-import type { CloudTask, FolderId } from "@avenire/contracts";
+import { botFor } from "@avenire/client-runtime/bots";
+import type { ChatBot, CloudTask, FolderId } from "@avenire/contracts";
 import { useApi } from "../../state/api";
 import { colors } from "../../theme/tokens";
 import {
@@ -80,14 +81,17 @@ function OptionButton({
 /** Creation and editing use the same prompt encoding and hydration rules as web. */
 export function TaskScheduleForm({
   task,
+  botId = task?.botId ?? "ava",
   onClose,
   onSaved,
 }: {
+  botId?: ChatBot;
   task?: CloudTask;
   onClose: () => void;
   onSaved?: (task: CloudTask) => void;
 }) {
   const api = useApi();
+  const bot = botFor(botId);
   const { folders, settings } = useScheduleData();
   const [initial] = useState(() => ({
     ...(task ? fromSchedule(task.schedule) : { repeat: "weeknights" as Repeat, readyBy: "07:00" }),
@@ -145,7 +149,7 @@ export function TaskScheduleForm({
     try {
       const saved = task
         ? await call(api, (client) => client["cloud.updateTask"]({ taskId: task.id, patch: input }))
-        : await call(api, (client) => client["cloud.createTask"]({ ...input, enabled: true }));
+        : await call(api, (client) => client["cloud.createTask"]({ ...input, botId, enabled: true }));
       onSaved?.(saved);
       onClose();
     } catch (cause) {
@@ -189,7 +193,7 @@ export function TaskScheduleForm({
             style={styles.multiline}
           />
           <View style={{ gap: 8 }}>
-            <Text variant="label">Ruth can read</Text>
+            <Text variant="label">{bot.name} can read</Text>
             {folders.loading && !folders.data ? (
               <SkeletonRow />
             ) : folders.error && !folders.data ? (
@@ -262,7 +266,7 @@ export function TaskScheduleForm({
             </View>
           </View>
           <View style={{ gap: 8 }}>
-            <Text variant="label">Ruth can change</Text>
+            <Text variant="label">{bot.name} can change</Text>
             <View style={styles.options}>
               <OptionButton label="Nothing" selected={false} disabled onPress={() => {}} />
               <OptionButton label="Propose, I accept" selected disabled onPress={() => {}} />
@@ -310,7 +314,7 @@ export function TaskScheduleForm({
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text color="fg">Keep Ruth's workspace</Text>
+              <Text color="fg">Keep {bot.name}’s workspace</Text>
               <Text variant="meta">
                 Off deletes the sandbox after each run. Your report and files stay.
               </Text>
@@ -319,7 +323,7 @@ export function TaskScheduleForm({
               <Switch
                 value={keepWorkspace}
                 onValueChange={setKeepWorkspace}
-                accessibilityLabel="Keep Ruth's workspace"
+                accessibilityLabel={`Keep ${bot.name}’s workspace`}
               />
             </View>
           </View>

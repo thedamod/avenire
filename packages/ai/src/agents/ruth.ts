@@ -174,6 +174,7 @@ export const validateReportRun = Effect.fn("Ruth.validateReportRun")(function* (
  * routes file actions through approval (as "approved") so they show in the stream.
  */
 export const createRuthAgent = (options: {
+  readonly botId?: string;
   readonly models: RuthModels["Service"];
   readonly services: Context.Context<RuthToolServices>;
   readonly turn: RuthTurn;
@@ -182,6 +183,7 @@ export const createRuthAgent = (options: {
 }) => {
   return createAgent({
     kind: "ruth",
+    botId: options.botId,
     models: options.models,
     name: options.fast === true ? RUTH_FAST_MODEL : RUTH_DEFAULT_MODEL,
     fullAccess: options.fullAccess,
@@ -328,6 +330,7 @@ const makeRuth = Effect.gen(function* () {
     yield* saveMessage(input.userId, input.threadId, last, execution);
 
     const agent = createRuthAgent({
+      botId: thread.botId,
       models,
       services,
       fullAccess: thread.fullAccess,
