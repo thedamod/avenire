@@ -44,6 +44,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import { routeRoutine, selectSpecialist } from "../scheduler/route.ts";
 import { readProfiles } from "./bot-profile.ts";
 import { profilePrompt } from "../prompts/identity.ts";
 import { makeRunPrompt } from "../prompts/cloud.ts";
@@ -156,7 +157,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
     if (terminalRecovery && (!loaded.leasedBy || loaded.usage.cleanupComplete)) return;
     // The lease may have expired and been reclaimed while this claim waited for a permit.
     if (loaded.leasedBy !== lease) return;
-    const run = loaded;
+    const run = { ...loaded };
     const userId = UserId.make(run.userId);
     const leaseOwner = lease;
     const ownedWhere = and(eq(cloudRun.id, runId), eq(cloudRun.userId, userId));
@@ -518,6 +519,8 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
         yield* finishReport("succeeded", run.usage.execution.text);
         return;
       }
+      const bots = yield* readProfiles(database, userId);
+      run.botId = yield* routeRoutine(database,run,task,bots,selectSpecialist(models));
       const modelName = run.modelName ?? task.model ?? "ruth-core";
       if (!RUTH_MODEL_NAMES.includes(modelName as (typeof RUTH_MODEL_NAMES)[number]))
         return yield* new RuthCloudError({ runId, reason: "The task model is not registered." });
@@ -602,7 +605,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
             else hydrationFailures.push("A pre-hydration rule could not complete.");
           }
         }
-        const bot = (yield* readProfiles(database, userId)).find((b) => b.id === run.botId);
+        const bot = bots.find((b) => b.id === run.botId);
         const checkpoint: LoopCheckpoint = {
           messages: run.messages.length
             ? run.messages

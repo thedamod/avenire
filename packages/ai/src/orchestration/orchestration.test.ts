@@ -32,6 +32,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import { routeRoutine } from "../scheduler/route.ts";
 import { claimRun } from "../scheduler/index.ts";
 import { BotOrchestrator, BotOrchestratorLive } from "./store.ts";
 import { Ruth, type RuthChatStream } from "../agents/ruth.ts";
@@ -492,4 +493,77 @@ it.effect.skipIf(!withDatabase)(
       Effect.provide(TestLayer),
       Effect.provideService(Crypto.Crypto, fakeCrypto),
     ),
+);
+
+it.effect.skipIf(!withDatabase)(
+  "routes only fresh Ava occurrences, respecting opt-outs, chat admission and the worker lease",
+  () =>
+    Effect.gen(function* () {
+      const { db, userId, makeThread } = yield* fixture;
+      // PostgreSQL compares lease expiry to its wall clock. The Effect test clock starts in 1970.
+      const now = DateTime.makeUnsafe("2100-01-01T00:00:00Z");
+      const date = DateTime.toDateUtc(now);
+      const [task] = yield* db.use((sql) =>
+        sql
+          .insert(cloudTask)
+          .values({
+            id: randomUUID(),
+            userId,
+            title: "Review",
+            prompt: "Compare sources",
+            schedule: { _tag: "cron", expression: "0 5 * * *" },
+            delivery: { email: false },
+          })
+          .returning(),
+      );
+      const runId = CloudRunId.make(randomUUID());
+      yield* db.use((sql) =>
+        sql
+          .insert(cloudRun)
+          .values({
+            id: runId,
+            userId,
+            taskId: task!.id,
+            status: "scheduled",
+            scheduledFor: date,
+            notBefore: date,
+          }),
+      );
+      yield* claimRun(runId, userId, now);
+      const load = () =>
+        db.use((sql) => sql.query.cloudRun.findFirst({ where: eq(cloudRun.id, runId) }));
+      const run = (yield* load())!;
+      let calls = 0;
+      const choose = async () => {
+        calls++;
+        return "researcher";
+      };
+      for (const row of [
+        { ...run, startedAt: date },
+        { ...run, attempt: 2 },
+        { ...run, botId: "researcher" },
+      ])
+        yield* routeRoutine(db, row, task!, defaultBots, choose);
+      yield* routeRoutine(
+        db,
+        run,
+        task!,
+        defaultBots.map((b) => ({ ...b, delegation: false })),
+        choose,
+      );
+      expect(calls).toBe(0);
+      expect(yield* routeRoutine(db, run, task!, defaultBots, async () => "unknown")).toBe("ava");
+      expect(yield* routeRoutine(db, { ...run, leasedBy: "old" }, task!, defaultBots, choose)).toBe(
+        "ava",
+      );
+      const store = yield* BotOrchestrator;
+      const threadId = yield* makeThread(BotId.make("researcher"));
+      yield* store.submit(userId, request(threadId));
+      const claim = Option.getOrThrow(yield* store.claimNext());
+      expect(yield* routeRoutine(db, run, task!, defaultBots, choose)).toBe("ava");
+      yield* store.finish(claim, { status: "completed", text: "done" });
+      expect(yield* routeRoutine(db, run, task!, defaultBots, choose)).toBe("researcher");
+      expect((yield* load())!.botId).toBe("researcher");
+      expect(task!.botId).toBe("ava");
+    }).pipe(Effect.scoped, Effect.provide(TestLayer)),
 );
