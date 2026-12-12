@@ -27,3 +27,7 @@ On desktop, Ava can request the visible screen when needed to answer your questi
 Ava proposes changes to your files for you to accept or skip. Capturing pages behind a sign-in is optional, and deleted notes and notebooks stay in Trash for 30 days.
 
 Explore Avenire and get early access at [avenire.space](https://avenire.space). For the monorepo layout and development conventions, see [AGENTS.md](AGENTS.md).
+
+## Figure credits
+
+Avenire adapts the isometric components, figure examples and visual guidance from [Anatomy by Ryan](https://github.com/wheresryan22/anatomy). See the [figure license](packages/cloud/assets/figures/LICENSE) and [ripple tank credits](apps/marketing/scripts/figures/README.md). The widget runtime also uses [pmndrs/math](https://github.com/pmndrs/math) under its [MIT license](packages/widget-kit/src/math/LICENSE).
