@@ -1,8 +1,9 @@
+import { useBotSettings } from "../bots/BotEditor";
 import { BotNavigation } from "../bots/BotNavigation";
 import { botFor } from "@avenire/client-runtime/bots";
 import type { CloudRunId, FileId } from "@avenire/contracts";
 import { call, invalidate } from "@avenire/client-runtime/rpc";
-import { useCallback, useMemo, useState } from "react";
+import { useRef, useEffect, useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -142,7 +143,22 @@ function ThreadScreen({ navigation, route, thread, report, runId }: ScreenProps<
   const queryError = thread.hydrationError ?? thread.thread.error ?? report?.run.error;
   const error = queryError ?? (errorInTray ? undefined : thread.error) ?? thread.actionError ?? sendError;
   const retry = () => { setSendError(undefined); thread.clearActionError(); void thread.reload(); void thread.thread.refetch(); if (report) void report.run.refetch(); if (thread.status === "error") handle(() => thread.regenerate()); };
-  const bot = botFor(thread.thread.data?.botId);
+  const settings = useBotSettings();
+  const bot = botFor(thread.thread.data?.botId, settings);
+  const waiting = !!thread.thread.data?.specialists?.length;
+  const wasWaiting = useRef(false);
+  const reload = thread.reload;
+  useEffect(() => {
+    if (wasWaiting.current && !waiting) void reload();
+    wasWaiting.current = waiting;
+  }, [waiting, reload]);
+  const tracking = waiting || thread.status === "submitted" || thread.status === "streaming";
+  const refresh = thread.thread.refetch;
+  useEffect(() => {
+    if (!tracking || bot.id !== "ava") return;
+    const timer = setInterval(() => void refresh(), 1800);
+    return () => clearInterval(timer);
+  }, [refresh, tracking, bot.id]);
   const content = <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top + (report ? 52 : 86)} style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
         <MessageList botName={bot.name} messages={followUps} status={thread.status} loading={!thread.ready && !thread.hydrationError || Boolean(report?.run.loading && !report.run.data)} error={error ? errorMessage(error) : undefined} onRetry={retry} onCitation={onCitation} onOutput={onOutput} timings={thread.entry.timing.turns} startedAt={thread.entry.timing.startedAt} report={reportView} scrollVersion={scrollVersion} bottomInset={tray ? Math.max(0, trayHeight - TRAY_TUCK) + 8 : 0} />
@@ -161,6 +177,6 @@ function ThreadScreen({ navigation, route, thread, report, runId }: ScreenProps<
     <GlassHeader title={title} {...(subtitle ? { subtitle } : {})} onBack={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home")}
       trailing={outputs.length ? [{ icon: "panel", accessibilityLabel: "Open outputs", onPress: () => onOutput(outputs[0]!) }] : []} />
     {content}
-    </> : <BotNavigation navigation={navigation} thread={thread.thread.data} openOutput={outputs.length ? ()=>onOutput(outputs[0]!) : undefined}>{content}</BotNavigation>}
+    </> : <BotNavigation settings={settings} navigation={navigation} thread={thread.thread.data} openOutput={outputs.length ? ()=>onOutput(outputs[0]!) : undefined}>{content}</BotNavigation>}
   </Screen>;
 }

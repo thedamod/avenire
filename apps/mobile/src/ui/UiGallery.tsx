@@ -222,9 +222,9 @@ export function UiGallery({ navigation }: ScreenProps<"UiGallery">) {
               />
             </ScrollView>
             <SectionHeader
-              title="Chats and Tasks"
+              title="Activity"
               action="See all"
-              onAction={() => notify("All chats and tasks")}
+              onAction={() => notify("All activity")}
             />
             <ThreadRow
               title="Overnight: summary, quiz and revision notes"

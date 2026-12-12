@@ -9,6 +9,7 @@ import {
   PlaySquare,
   Spline,
 } from "lucide-react";
+import { useSettings } from "../settings/SettingsProvider";
 import { botFor } from "@avenire/client-runtime/bots";
 import type { ChatBot, CloudTask, FolderId } from "@avenire/contracts";
 import { toast } from "sonner";
@@ -96,7 +97,7 @@ function ScheduleForm({
   onSaved: ((task: CloudTask) => void) | undefined;
 }) {
   const api = useApi();
-  const bot = botFor(botId);
+  const bot = botFor(botId, useSettings().data?.settings);
   const folders = useQuery((client) => client["library.listFolders"](), "schedule-folders");
   const [initial] = useState(() => ({
     ...(task ? fromSchedule(task.schedule) : { repeat: "weeknights" as Repeat, readyBy: "07:00" }),

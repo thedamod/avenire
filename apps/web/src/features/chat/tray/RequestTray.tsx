@@ -206,7 +206,7 @@ export function QuestionTray({
           question.multiSelect
             ? "Choose any that apply"
             : question.choices.length
-              ? "Ruth needs one answer to continue"
+              ? "Choose one"
               : "Type your answer below"
         }
         {...(questions.length > 1 ? { step: `1/${questions.length}` } : {})}

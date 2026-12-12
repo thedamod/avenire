@@ -1,14 +1,21 @@
-import { botActivity, botFor, bots, type Bot } from "@avenire/client-runtime/bots";
+import { botActivity, botFor, type Bot } from "@avenire/client-runtime/bots";
 import { call, invalidate } from "@avenire/client-runtime/rpc";
-import type { FolderId, RuthThread } from "@avenire/contracts";
+import type { UserSettings, FolderId, RuthThread } from "@avenire/contracts";
 import { BlurView, BlurTargetView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { G, Path, Rect, Svg } from "react-native-svg";
+import { profiles } from "@avenire/contracts";
+import { BotAvatar as Avatar, BotEditor, blankBot } from "./BotEditor";
 import { useIsFocused } from "@react-navigation/native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  FadeIn,
+  SlideInLeft,
+  SlideOutLeft,
+  useReducedMotion,
+} from "react-native-reanimated";
 import type { ScreenProps } from "../../navigation";
 import { useApi } from "../../state/api";
 import { colors } from "../../theme/tokens";
@@ -17,58 +24,25 @@ import { useBotActivity } from "../tasks/data";
 import { describeSchedule } from "../tasks/schedule";
 
 type Navigation = ScreenProps<"Chat">["navigation"] | ScreenProps<"Home">["navigation"];
-type Page = "Navigation" | "Activity" | "Details" | "Computer" | "Routines" | "Advanced";
-
-function Avatar({ bot, size }: { bot: Bot; size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 40 40">
-      {bot.id === "ava" ? (
-        <G>
-          <Path
-            d="M34 10C40 17 37 30 29 35C21 40 9 36 5 28C1 19 6 9 14 5C22 1 30 4 34 10Z"
-            fill={bot.color}
-          />
-          <Path
-            d="M26 8q5 2 6.5 6"
-            fill="none"
-            stroke="#152524"
-            strokeWidth={2.1}
-            strokeLinecap="round"
-          />
-        </G>
-      ) : (
-        <Rect
-          x={5}
-          y={6}
-          width={30}
-          height={29}
-          rx={7}
-          transform="rotate(-15 20 20)"
-          fill={bot.color}
-        />
-      )}
-      <G transform="rotate(-22 20 21)" fill="#18151F">
-        <Rect x={15} y={17} width={3} height={8} rx={1.5} />
-        <Rect x={22} y={17} width={3} height={8} rx={1.5} />
-      </G>
-    </Svg>
-  );
-}
+type Page = "Navigation" | "Activity" | "Details" | "Computer" | "Routines" | "Bots";
 
 export function BotNavigation({
   thread,
+  settings,
   navigation,
   children,
   openOutput,
 }: {
   thread: RuthThread | undefined;
+  settings: UserSettings | undefined;
   navigation: Navigation;
   children: ReactNode;
   openOutput: (() => void) | undefined;
 }) {
   const target = useRef<View>(null);
   const [page, setPage] = useState<"Navigation" | "Activity">();
-  const bot = botFor(thread?.botId);
+
+  const bot = botFor(thread?.botId, settings);
   const open = (next: "Navigation" | "Activity") => {
     Keyboard.dismiss();
     setPage(next);
@@ -95,7 +69,7 @@ export function BotNavigation({
             onPress={() => open("Activity")}
           >
             <Avatar bot={bot} size={46} />
-            <Text variant="label" style={s.name}>
+            <Text variant="label" numberOfLines={1} style={s.name}>
               {bot.name}
             </Text>
           </Pressable>
@@ -117,11 +91,37 @@ export function BotNavigation({
             />
           )}
         </View>
+        {thread?.parentThreadId && (
+          <Pressable
+            onPress={() => navigation.navigate("Chat", { threadId: thread.parentThreadId! })}
+            style={s.bar}
+          >
+            <Text>← Back to {botFor("ava", settings).name}</Text>
+          </Pressable>
+        )}
+        {thread?.specialists?.map((child) => (
+          <Pressable
+            key={child.threadId}
+            disabled={child.status === "running" || child.status === "queued"}
+            onPress={() => navigation.push("Chat", { threadId: child.threadId })}
+            style={[
+              s.tools,
+              { alignItems: "center", padding: 12, backgroundColor: colors["surface-2"] },
+            ]}
+          >
+            <Avatar bot={botFor(child.botId, settings)} size={32} />
+            <Text style={s.fill} numberOfLines={2}>
+              {botFor(child.botId, settings).name} · {child.question ?? child.status}
+            </Text>
+            <Icon name="chevR" size={16} color={colors.fg} />
+          </Pressable>
+        ))}
         {children}
       </BlurTargetView>
       {page && (
         <BotOverlay
           initial={page}
+          settings={settings}
           activeBot={bot}
           folderId={thread?.folderId}
           navigation={navigation}
@@ -135,13 +135,15 @@ export function BotNavigation({
 
 export function BotOverlay({
   initial,
+  settings,
   activeBot,
   folderId,
   navigation,
   close,
   target,
 }: {
-  initial: "Navigation" | "Activity";
+  settings: UserSettings | undefined;
+  initial: "Navigation" | "Activity" | "Bots";
   activeBot: Bot;
   folderId: FolderId | null | undefined;
   navigation: Navigation;
@@ -152,6 +154,9 @@ export function BotOverlay({
   const insets = useSafeAreaInsets();
   const [page, setPage] = useState<Page>(initial);
   const [bot, setBot] = useState(activeBot);
+  const bots = profiles(settings);
+  const reduced = useReducedMotion();
+  const [draft, edit] = useState<Bot>();
   const [filter, setFilter] = useState<"All" | "Chats" | "Runs">("All");
   const [query, setQuery] = useState<string>();
   const [creating, setCreating] = useState(false);
@@ -163,9 +168,13 @@ export function BotOverlay({
     tasks.data,
     runs.data,
   );
-  const glass = page === "Navigation";
+  const glass = page === "Navigation" && !draft;
   const focused = useIsFocused();
   const back = () => {
+    if (draft) {
+      edit(undefined);
+      return;
+    }
     if (glass && query !== undefined) {
       setQuery(undefined);
       return;
@@ -174,7 +183,7 @@ export function BotOverlay({
       close();
       return;
     }
-    setPage(page === "Activity" ? "Navigation" : page === "Details" ? "Activity" : "Details");
+    setPage(page === "Activity" ? initial : page === "Details" ? "Activity" : "Details");
   };
   useEffect(() => {
     if (!focused) return;
@@ -235,307 +244,362 @@ export function BotOverlay({
     </Pressable>
   );
   return (
-    <Animated.View
-      entering={FadeIn.duration(180)}
-      accessibilityViewIsModal
-      style={[
-        StyleSheet.absoluteFill,
-        {
-          backgroundColor: glass ? "transparent" : colors.bg,
-          paddingBottom: Math.max(12, insets.bottom),
-          paddingHorizontal: 16,
-        },
-      ]}
-    >
+    <>
       {glass && (
-        <>
-          <BlurView
-            tint="dark"
-            intensity={80}
-            blurTarget={target}
-            blurMethod="dimezisBlurViewSdk31Plus"
-            style={StyleSheet.absoluteFill}
-          />
-          <LinearGradient
-            colors={["#303030DE", "#101010B8"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0.35 }}
-            style={StyleSheet.absoluteFill}
-          />
-        </>
-      )}
-      <View style={s.bar}>
-        <GlassButton
-          icon={page === initial ? "close" : "back"}
-          size={44}
-          accessibilityLabel={page === initial ? "Close" : "Back"}
-          onPress={back}
+        <Pressable
+          accessibilityLabel="Dismiss navigation"
+          onPress={close}
+          style={[StyleSheet.absoluteFill, { backgroundColor: "#0005" }]}
         />
-        {page === "Activity" && (
-          <View style={s.tools}>
-            <GlassButton
-              size={44}
-              icon="filter"
-              accessibilityLabel={`Filter activity, ${filter}`}
-              onPress={() =>
-                setFilter(filter === "All" ? "Chats" : filter === "Chats" ? "Runs" : "All")
-              }
-            />
-            <GlassButton
-              size={44}
-              icon="more"
-              accessibilityLabel="Bot details"
-              onPress={() => setPage("Details")}
-            />
-          </View>
-        )}
-      </View>
-      <ScrollView
-        key={page}
-        keyboardShouldPersistTaps="handled"
-        style={s.fill}
-        contentContainerStyle={s.content}
+      )}
+      <Animated.View
+        {...(!reduced
+          ? {
+              entering: glass
+                ? SlideInLeft.duration(260).easing(Easing.out(Easing.cubic))
+                : FadeIn.duration(180),
+            }
+          : {})}
+        {...(glass && !reduced ? { exiting: SlideOutLeft.duration(190) } : {})}
+        accessibilityViewIsModal
+        style={[
+          StyleSheet.absoluteFill,
+          glass && {
+            right: "10%",
+            borderTopRightRadius: 24,
+            borderBottomRightRadius: 24,
+            overflow: "hidden",
+          },
+          {
+            backgroundColor: glass ? "transparent" : colors.bg,
+            paddingBottom: Math.max(12, insets.bottom),
+            paddingHorizontal: 16,
+          },
+        ]}
       >
-        {glass ? (
+        {glass && (
           <>
-            {query === undefined ? (
-              <View style={s.nav}>
-                <Pressable
-                  style={s.link}
-                  onPress={() => {
-                    close();
-                    navigation.navigate("Home");
-                  }}
-                >
-                  <Icon name="home" size={26} color={colors.fg} />
-                  <Text variant="title">Home</Text>
-                </Pressable>
-                {bots.map((item) => (
-                  <Pressable
-                    style={s.link}
-                    key={item.id}
-                    onPress={() => {
-                      setBot(item);
-                      setFilter("All");
-                      setPage("Activity");
-                    }}
-                  >
-                    <Avatar bot={item} size={28} />
-                    <Text variant="title">{item.name}</Text>
-                  </Pressable>
-                ))}
-                <Pressable
-                  style={s.link}
-                  onPress={() => {
-                    close();
-                    navigation.navigate("Tasks");
-                  }}
-                >
-                  <Icon name="clock" size={26} color={colors.fg} />
-                  <Text variant="title">Chats and tasks</Text>
-                </Pressable>
-              </View>
-            ) : (
-              <TextInput
-                autoFocus
-                accessibilityLabel="Search chats"
-                style={s.input}
-                placeholder="Search chats"
-                placeholderTextColor={colors["fg-2"]}
-                value={query}
-                onChangeText={setQuery}
-              />
-            )}
-            <Text variant="section" style={s.section}>
-              Chats
-            </Text>
-            {chats.map((t) => (
-              <Pressable
-                key={t.id}
-                style={s.chat}
-                onPress={() => {
-                  close();
-                  navigation.navigate("Chat", { threadId: t.id });
-                }}
-              >
-                <Text variant="chat" numberOfLines={1}>
-                  {t.title}
-                </Text>
-              </Pressable>
-            ))}
-            {threads.data && !chats.length && <Text>No chats found</Text>}
+            <BlurView
+              tint="dark"
+              intensity={80}
+              blurTarget={target}
+              blurMethod="dimezisBlurViewSdk31Plus"
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              colors={["#303030DE", "#101010B8"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0.35 }}
+              style={StyleSheet.absoluteFill}
+            />
           </>
+        )}
+        {draft ? (
+          <ScrollView
+            contentContainerStyle={{ paddingTop: 4, paddingBottom: 80 }}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+          >
+            <BotEditor
+              owner={bots[0]!}
+              initial={draft}
+              onSave={(next) => {
+                setBot(next);
+                edit(undefined);
+                setPage("Activity");
+              }}
+              onCancel={back}
+            />
+          </ScrollView>
         ) : (
           <>
-            <View style={s.identity}>
-              <Avatar bot={bot} size={72} />
-              <Text variant="title">{bot.name}</Text>
-              {page !== "Activity" && <Text>{bot.role}</Text>}
-            </View>
-            {page === "Activity" && (
-              <>
-                {filter !== "All" && (
+            <View style={s.bar}>
+              <GlassButton
+                icon={page === initial ? "close" : "back"}
+                size={44}
+                accessibilityLabel={page === initial ? "Close" : "Back"}
+                onPress={back}
+              />
+              {page === "Activity" && (
+                <View style={s.tools}>
                   <GlassButton
-                    label={filter}
-                    icon="close"
-                    accessibilityLabel="Show all activity"
-                    onPress={() => setFilter("All")}
+                    size={44}
+                    icon="filter"
+                    accessibilityLabel={`Filter activity, ${filter}`}
+                    onPress={() =>
+                      setFilter(filter === "All" ? "Chats" : filter === "Chats" ? "Runs" : "All")
+                    }
                   />
-                )}
-                {shown.map((item) =>
-                  item.kind === "chat"
-                    ? row(
-                        item.title,
-                        item.detail,
-                        "chat",
-                        () => {
+                  <GlassButton
+                    size={44}
+                    icon="more"
+                    accessibilityLabel="Bot details"
+                    onPress={() => setPage("Details")}
+                  />
+                </View>
+              )}
+            </View>
+            <ScrollView
+              key={page}
+              keyboardShouldPersistTaps="handled"
+              style={s.fill}
+              contentContainerStyle={s.content}
+            >
+              {glass || page === "Bots" ? (
+                <>
+                  {query === undefined ? (
+                    <View style={s.nav}>
+                      {glass && (
+                        <>
+                          <Pressable
+                            style={s.link}
+                            onPress={() => {
+                              close();
+                              navigation.navigate("Home");
+                            }}
+                          >
+                            <Icon name="home" size={26} color={colors.fg} />
+                            <Text variant="title">Home</Text>
+                          </Pressable>
+                          {(["notebooks", "notes", "sources"] as const).map((tab) => (
+                            <Pressable
+                              key={tab}
+                              style={s.link}
+                              onPress={() => {
+                                close();
+                                navigation.navigate("Home", { tab });
+                              }}
+                            >
+                              <Icon
+                                name={
+                                  tab === "notebooks" ? "folder" : tab === "notes" ? "note" : "doc"
+                                }
+                                size={22}
+                                color={colors.fg}
+                              />
+                              <Text variant="rowTitle">{tab[0]!.toUpperCase() + tab.slice(1)}</Text>
+                            </Pressable>
+                          ))}
+                        </>
+                      )}
+                      <Text variant="section">Bots</Text>
+                      {bots.map((item) => (
+                        <Pressable
+                          style={s.link}
+                          key={item.id}
+                          onPress={() => {
+                            setBot(item);
+                            setFilter("All");
+                            setPage("Activity");
+                          }}
+                        >
+                          <Avatar bot={item} size={glass ? 32 : 52} />
+                          <View style={s.fill}>
+                            <Text variant="rowTitle">{item.name}</Text>
+                            {!glass && !!item.role && (
+                              <Text color="fg-2" numberOfLines={2}>
+                                {item.role}
+                              </Text>
+                            )}
+                          </View>
+                        </Pressable>
+                      ))}
+                      <Pressable style={s.link} onPress={() => edit(blankBot())}>
+                        <Icon name="plus" size={22} color={colors.fg} />
+                        <Text variant="rowTitle">New bot</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <TextInput
+                      autoFocus
+                      accessibilityLabel="Search chats"
+                      style={s.input}
+                      placeholder="Search chats"
+                      placeholderTextColor={colors["fg-2"]}
+                      value={query}
+                      onChangeText={setQuery}
+                    />
+                  )}
+                  <Text variant="section" style={s.section}>
+                    {glass ? "Recent conversations" : ""}
+                  </Text>
+                  {glass &&
+                    chats.map((t) => (
+                      <Pressable
+                        key={t.id}
+                        style={s.chat}
+                        onPress={() => {
                           close();
-                          navigation.navigate("Chat", { threadId: item.thread.id });
-                        },
-                        item.thread.id,
-                      )
-                    : row(
-                        item.title,
-                        item.detail,
-                        "laptop",
-                        () => {
-                          close();
-                          if (cloudThread && item.run.status === "succeeded")
-                            navigation.navigate("Chat", {
-                              threadId: cloudThread.id,
-                              runId: item.run.id,
-                            });
-                          else navigation.navigate("TaskDetail", { taskId: item.run.taskId });
-                        },
-                        item.run.id,
-                      ),
-                )}
-                {!shown.length && threads.data && runs.data && <Text>No activity yet.</Text>}
-              </>
-            )}
-            {page === "Details" && (
-              <>
-                {row("Routines", "Manage scheduled work", "clock", () => setPage("Routines"))}
-                {row("Computer", "View Cloud activity and access", "laptop", () =>
-                  setPage("Computer"),
-                )}
-                {row("Advanced", "Identity, context and permissions", "gear", () =>
-                  setPage("Advanced"),
-                )}
-              </>
-            )}
-            {page === "Advanced" && (
-              <>
-                <Text variant="section" style={s.section}>
-                  Context
-                </Text>
-                <Text variant="chat">Messages in this chat and sources from your library</Text>
-                <Text variant="section" style={s.section}>
-                  Library access
-                </Text>
-                <Text variant="chat">
-                  New chats ask before applying file changes. Cloud works on copies.
-                </Text>
-              </>
-            )}
-            {page === "Routines" &&
-              row("New routine", `Schedule work for ${bot.name}`, "plus", () => {
-                close();
-                navigation.navigate("ScheduleTask", { botId: bot.id });
-              })}
-            {page === "Computer" && (
-              <>
-                <Text variant="section" style={s.section}>
-                  Cloud computer
-                </Text>
-                <Text variant="chat">{active?.taskTitle ?? "No active session"}</Text>
-                <Text variant="section" style={s.section}>
-                  Network access by routine
-                </Text>
-              </>
-            )}
-            {(page === "Computer" || page === "Routines") && (
-              <>
-                {routines.map((t) =>
-                  row(
-                    t.title,
-                    page === "Computer"
-                      ? t.network === "open"
-                        ? "Open network"
-                        : "Package registries only"
-                      : `${describeSchedule(t.schedule)} · ${t.enabled ? "On" : "Paused"}`,
-                    "chevR",
-                    () => {
+                          navigation.navigate("Chat", { threadId: t.id });
+                        }}
+                      >
+                        <Text variant="chat" numberOfLines={1}>
+                          {t.title}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  {threads.data && !chats.length && <Text>No chats found</Text>}
+                </>
+              ) : (
+                <>
+                  <View style={s.identity}>
+                    <Avatar bot={bot} size={72} />
+                    <Text variant="title">{bot.name}</Text>
+                    {page !== "Activity" && <Text>{bot.role}</Text>}
+                  </View>
+                  {page === "Activity" && (
+                    <>
+                      {filter !== "All" && (
+                        <GlassButton
+                          label={filter}
+                          icon="close"
+                          accessibilityLabel="Show all activity"
+                          onPress={() => setFilter("All")}
+                        />
+                      )}
+                      {shown.map((item) =>
+                        item.kind === "chat"
+                          ? row(
+                              item.title,
+                              item.detail,
+                              "chat",
+                              () => {
+                                close();
+                                navigation.navigate("Chat", { threadId: item.thread.id });
+                              },
+                              item.thread.id,
+                            )
+                          : row(
+                              item.title,
+                              item.detail,
+                              "laptop",
+                              () => {
+                                close();
+                                if (cloudThread && item.run.status === "succeeded")
+                                  navigation.navigate("Chat", {
+                                    threadId: cloudThread.id,
+                                    runId: item.run.id,
+                                  });
+                                else navigation.navigate("TaskDetail", { taskId: item.run.taskId });
+                              },
+                              item.run.id,
+                            ),
+                      )}
+                      {!shown.length && threads.data && runs.data && <Text>No activity yet.</Text>}
+                    </>
+                  )}
+                  {page === "Details" && (
+                    <>
+                      {row("Routines", "Manage scheduled work", "clock", () => setPage("Routines"))}
+                      {row("Computer", "View Cloud activity and access", "laptop", () =>
+                        setPage("Computer"),
+                      )}
+                      {row("Edit bot", "Avatar, instructions and delegation", "pencil", () =>
+                        edit(bot),
+                      )}
+                    </>
+                  )}
+                  {page === "Routines" &&
+                    row("New routine", `Schedule work for ${bot.name}`, "plus", () => {
                       close();
-                      navigation.navigate("TaskDetail", { taskId: t.id });
-                    },
-                    t.id,
-                  ),
-                )}
-                {!routines.length && tasks.data && <Text>No routines yet.</Text>}
-                <Text variant="section" style={s.section}>
-                  Recent runs
-                </Text>
-                {sessions.slice(0, 6).map((run) =>
-                  row(
-                    run.taskTitle,
-                    run.summary || run.status,
-                    "laptop",
-                    () => {
+                      navigation.navigate("ScheduleTask", { botId: bot.id });
+                    })}
+                  {page === "Computer" && (
+                    <>
+                      <Text variant="section" style={s.section}>
+                        Cloud computer
+                      </Text>
+                      <Text variant="chat">{active?.taskTitle ?? "No active session"}</Text>
+                      <Text variant="section" style={s.section}>
+                        Network access by routine
+                      </Text>
+                    </>
+                  )}
+                  {(page === "Computer" || page === "Routines") && (
+                    <>
+                      {routines.map((t) =>
+                        row(
+                          t.title,
+                          page === "Computer"
+                            ? t.network === "open"
+                              ? "Open network"
+                              : "Package registries only"
+                            : `${describeSchedule(t.schedule)} · ${t.enabled ? "On" : "Paused"}`,
+                          "chevR",
+                          () => {
+                            close();
+                            navigation.navigate("TaskDetail", { taskId: t.id });
+                          },
+                          t.id,
+                        ),
+                      )}
+                      {!routines.length && tasks.data && <Text>No routines yet.</Text>}
+                      <Text variant="section" style={s.section}>
+                        Recent runs
+                      </Text>
+                      {sessions.slice(0, 6).map((run) =>
+                        row(
+                          run.taskTitle,
+                          run.summary || run.status,
+                          "laptop",
+                          () => {
+                            close();
+                            navigation.navigate("TaskDetail", { taskId: run.taskId });
+                          },
+                          run.id,
+                        ),
+                      )}
+                      {!sessions.length && runs.data && <Text>No runs yet.</Text>}
+                    </>
+                  )}
+                </>
+              )}
+              {[tasks, threads, runs].some((q) => q.error) && (
+                <GlassButton
+                  label="Retry loading activity"
+                  accessibilityLabel="Retry loading activity"
+                  onPress={() => {
+                    void tasks.refetch();
+                    void threads.refetch();
+                    void runs.refetch();
+                  }}
+                />
+              )}
+            </ScrollView>
+            {error && <Text color="red">{error}</Text>}
+            {glass ? (
+              <View style={s.bar}>
+                {newChat}
+                <View style={s.tools}>
+                  <GlassButton
+                    icon={query === undefined ? "search" : "close"}
+                    size={44}
+                    accessibilityLabel={query === undefined ? "Search chats" : "End search"}
+                    onPress={() => setQuery(query === undefined ? "" : undefined)}
+                  />
+                  <GlassButton
+                    icon="gear"
+                    size={44}
+                    accessibilityLabel="Settings"
+                    onPress={() => {
                       close();
-                      navigation.navigate("TaskDetail", { taskId: run.taskId });
-                    },
-                    run.id,
-                  ),
-                )}
-                {!sessions.length && runs.data && <Text>No runs yet.</Text>}
-              </>
+                      navigation.navigate("Settings");
+                    }}
+                  />
+                </View>
+              </View>
+            ) : (
+              (page === "Details" || page === "Activity") && newChat
             )}
           </>
         )}
-        {[tasks, threads, runs].some((q) => q.error) && (
-          <GlassButton
-            label="Retry loading activity"
-            accessibilityLabel="Retry loading activity"
-            onPress={() => {
-              void tasks.refetch();
-              void threads.refetch();
-              void runs.refetch();
-            }}
-          />
-        )}
-      </ScrollView>
-      {error && <Text color="red">{error}</Text>}
-      {glass ? (
-        <View style={s.bar}>
-          {newChat}
-          <View style={s.tools}>
-            <GlassButton
-              icon={query === undefined ? "search" : "close"}
-              size={44}
-              accessibilityLabel={query === undefined ? "Search chats" : "End search"}
-              onPress={() => setQuery(query === undefined ? "" : undefined)}
-            />
-            <GlassButton
-              icon="gear"
-              size={44}
-              accessibilityLabel="Settings"
-              onPress={() => {
-                close();
-                navigation.navigate("Settings");
-              }}
-            />
-          </View>
-        </View>
-      ) : (
-        (page === "Details" || page === "Activity") && newChat
-      )}
-    </Animated.View>
+      </Animated.View>
+    </>
   );
 }
 const s = StyleSheet.create({
   fill: { flex: 1 },
-  center: { alignItems: "center" },
+  center: { alignItems: "center", flexShrink: 1 },
   header: {
     height: 86,
     flexDirection: "row",

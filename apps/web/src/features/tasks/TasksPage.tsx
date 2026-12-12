@@ -16,6 +16,7 @@ import { daysAgo } from "~/lib/time";
 import { TaskContextMenu } from "./TaskContextMenu";
 import { ActivityList } from "./ActivityList";
 import { useActivity, type ActivityItem } from "./activity";
+import { useSettings } from "../settings/SettingsProvider";
 import { botFor } from "@avenire/client-runtime/bots";
 import { ScheduleTaskDialog } from "./ScheduleTaskDialog";
 import { describeSchedule, fromRules, nextRunLabel } from "./schedule";
@@ -31,6 +32,7 @@ export function TasksPage() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const settings = useSettings().data?.settings;
   const filter = parseFilter(params.get("filter"));
   const [needle, setNeedle] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -100,7 +102,7 @@ export function TasksPage() {
   return (
     <main className="pb-[calc(48px+env(safe-area-inset-bottom))]">
       <PageHeader
-        title="Chats and Tasks"
+        title="Activity"
         actions={[
           {
             label: "New overnight task",
@@ -113,7 +115,7 @@ export function TasksPage() {
       <PageColumn className="pt-2 md:pt-6">
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-[28px] leading-[34px] font-semibold tracking-[-0.02em] md:text-2xl md:leading-[30px]">
-            Chats and Tasks
+            Activity
           </h1>
           <Button variant="outline" onClick={() => setScheduling(true)} className="max-md:hidden">
             <Moon />
@@ -149,7 +151,7 @@ export function TasksPage() {
                     value={needle}
                     onChange={(event) => setNeedle(event.target.value)}
                     placeholder="Search"
-                    aria-label="Search chats and tasks"
+                    aria-label="Search activity"
                     onKeyDown={(event) => {
                       if (event.key === "Escape") {
                         setNeedle("");
@@ -174,7 +176,7 @@ export function TasksPage() {
                 <button
                   type="button"
                   onClick={() => setSearchOpen(true)}
-                  aria-label="Search chats and tasks"
+                  aria-label="Search activity"
                   className="inline-flex h-full w-full items-center justify-center gap-1.5 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <Search className="size-3.5" aria-hidden="true" />
@@ -208,8 +210,8 @@ export function TasksPage() {
             <input
               value={needle}
               onChange={(event) => setNeedle(event.target.value)}
-              placeholder="Search chats and tasks"
-              aria-label="Search chats and tasks"
+              placeholder="Search activity"
+              aria-label="Search activity"
               className="h-11 w-full rounded-lg border border-input bg-surface-3 pr-3 pl-8 text-[13.5px] outline-none placeholder:text-muted-foreground focus-visible:border-ring"
             />
           </label>
@@ -261,7 +263,7 @@ export function TasksPage() {
       </PageColumn>
       <ScheduleTaskDialog
         open={scheduling}
-        botId={botFor(params.get("bot") ?? undefined).id}
+        botId={botFor(params.get("bot") ?? undefined, settings).id}
         initialPrompt={params.get("prompt") ?? ""}
         onOpenChange={(show) => {
           setScheduling(show);

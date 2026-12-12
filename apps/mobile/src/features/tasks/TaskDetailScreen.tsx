@@ -118,7 +118,7 @@ export function TaskDetailScreen({ navigation, route }: ScreenProps<"TaskDetail"
       >
         <GlassButton
           icon="back"
-          accessibilityLabel="Back to chats and tasks"
+          accessibilityLabel="Back to activity"
           hitSlop={2}
           onPress={() => navigation.goBack()}
         />

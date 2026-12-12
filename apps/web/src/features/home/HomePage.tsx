@@ -123,7 +123,7 @@ export function HomePage() {
   return (
     <main className="pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-24">
       {/* Phone header */}
-      <header className="flex h-[calc(48px+env(safe-area-inset-top))] items-center justify-between pt-[env(safe-area-inset-top)] pr-4 pl-5 md:hidden">
+      <header className="flex h-[calc(60px+env(safe-area-inset-top))] items-center justify-between pt-[env(safe-area-inset-top)] pr-4 pl-5 md:hidden">
         {query ? (
           <>
             <span className="text-[15px] font-semibold">Search</span>
@@ -138,7 +138,7 @@ export function HomePage() {
         ) : (
           <>
             <BotMenu mode="drawer" />
-            <span className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Avenire</span>
+            <BotMenu mode="home" />
             <HomeMenu onSchedule={() => setScheduling(true)} />
           </>
         )}
@@ -256,7 +256,7 @@ export function HomePage() {
 
             <section className="mt-10 flex flex-col gap-3 md:mt-12">
               <div className="flex items-center justify-between">
-                <h2 className="text-[17px] font-semibold md:text-[13.5px]">Chats and Tasks</h2>
+                <h2 className="text-[17px] font-semibold md:text-[13.5px]">Activity</h2>
                 <Link
                   href="/tasks"
                   className="text-[15px] text-muted-foreground hover:text-foreground md:text-[12.5px]"

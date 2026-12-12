@@ -8,7 +8,7 @@
  */
 import * as Schema from "effect/Schema";
 
-import { BotId, BotRunId } from "./orchestration.ts";
+import { BotId, BotRunId, BotRunStatus } from "./orchestration.ts";
 import { FileId, FolderId, MessageId, ThreadId } from "./ids.ts";
 
 /** Path the chat stream endpoint is mounted on, relative to the web server origin. */
@@ -23,6 +23,17 @@ export const RuthThread = Schema.Struct({
   id: ThreadId,
   kind: RuthThreadKind,
   botId: Schema.optionalKey(BotId),
+  parentThreadId: Schema.optionalKey(ThreadId),
+  specialists: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        threadId: ThreadId,
+        botId: BotId,
+        status: BotRunStatus,
+        question: Schema.optionalKey(Schema.String),
+      }),
+    ),
+  ),
   title: Schema.String,
   /** When on, Ruth applies file actions without asking (still logged and undoable). */
   fullAccess: Schema.Boolean,

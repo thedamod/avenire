@@ -104,7 +104,11 @@ for (const fullAccess of [false, true]) {
     }
     for (const name of ["run_python", "propose_file_action"])
       expect(agent.tools).not.toHaveProperty(name);
-    expect(Object.keys(agent.tools).sort()).toEqual(Object.keys(ruthToolSpecs).sort());
+    expect(Object.keys(agent.tools).sort()).toEqual(
+      Object.keys(ruthToolSpecs)
+        .filter((k) => k !== "delegate_specialist")
+        .sort(),
+    );
   });
 }
 

@@ -93,7 +93,7 @@ export function ReportPage({ runId }: { readonly runId: CloudRunId }) {
             <span className="text-muted-foreground">{errorMessage(report.run.error)}</span>
           </p>
           <Link href="/tasks" className="text-[13px] text-foreground-soft hover:text-foreground">
-            See Chats and Tasks
+            See Activity
           </Link>
         </div>
       </div>

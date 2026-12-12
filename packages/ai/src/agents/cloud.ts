@@ -44,6 +44,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import { readProfiles } from "./bot-profile.ts";
+import { profilePrompt } from "../prompts/identity.ts";
 import { makeRunPrompt } from "../prompts/cloud.ts";
 import { buildReport, readFiles, reportMessage } from "./cloud-report.ts";
 import { createAgent } from "./factory.ts";
@@ -600,23 +602,25 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
             else hydrationFailures.push("A pre-hydration rule could not complete.");
           }
         }
+        const bot = (yield* readProfiles(database, userId)).find((b) => b.id === run.botId);
         const checkpoint: LoopCheckpoint = {
           messages: run.messages.length
             ? run.messages
             : [
                 {
                   role: "user",
-                  content: makeRunPrompt({
-                    botId: run.botId,
-                    taskPrompt: task!.prompt,
-                    timeZone: task!.timeZone,
-                    date: DateTime.formatIsoDate(
-                      DateTime.makeZonedUnsafe(now, { timeZone: task!.timeZone }),
-                    ),
-                    outDir: paths.outDir,
-                    hydrations,
-                    hydrationFailures,
-                  }),
+                  content:
+                    makeRunPrompt({
+                      botId: run.botId,
+                      taskPrompt: task!.prompt,
+                      timeZone: task!.timeZone,
+                      date: DateTime.formatIsoDate(
+                        DateTime.makeZonedUnsafe(now, { timeZone: task!.timeZone }),
+                      ),
+                      outDir: paths.outDir,
+                      hydrations,
+                      hydrationFailures,
+                    }) + (bot ? "\n" + profilePrompt(bot) : ""),
                 },
               ],
           stepIndex: run.stepIndex,

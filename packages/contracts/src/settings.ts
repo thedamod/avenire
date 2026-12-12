@@ -4,10 +4,69 @@
  */
 import * as Schema from "effect/Schema";
 
+import { ChatBot } from "./orchestration.ts";
+
+export const botColors = [
+  "#52BAA9",
+  "#9566F2",
+  "#FF9976",
+  "#ABC4FF",
+  "#F2C46D",
+  "#ED88B9",
+] as const;
+export const botShapes = ["Pebble", "Block", "Bloom", "Drop"] as const;
+export const accessories = ["None", "Glasses", "Headphones", "Sprout"] as const;
+export const BotProfile = Schema.Struct({
+  id: ChatBot,
+  name: Schema.NonEmptyString.check(Schema.isMaxLength(32), Schema.isPattern(/\S/)),
+  role: Schema.String.check(Schema.isMaxLength(90)),
+  instructions: Schema.String.check(Schema.isMaxLength(2000)),
+  color: Schema.Literals(botColors),
+  shape: Schema.Literals(botShapes),
+  accessory: Schema.Literals(accessories),
+  delegation: Schema.Boolean,
+});
+export type BotProfile = typeof BotProfile.Type;
+export const defaultBots: readonly BotProfile[] = [
+  {
+    id: "ava",
+    name: "Ava",
+    role: "Helps you study your notes and sources",
+    color: "#52BAA9",
+    shape: "Pebble",
+    accessory: "None",
+    instructions: "",
+    delegation: true,
+  },
+  {
+    id: "researcher",
+    name: "Researcher",
+    role: "Finds and compares sources",
+    color: "#9566F2",
+    shape: "Block",
+    accessory: "None",
+    instructions:
+      "Compare original sources, cite supporting passages and flag gaps in the evidence.",
+    delegation: true,
+  },
+];
+export function profiles(settings?: Pick<UserSettings, "bots">): readonly BotProfile[] {
+  const saved = settings?.bots ?? [];
+  return [
+    ...defaultBots.map((b) => saved.find((p) => p.id === b.id) ?? b),
+    ...saved.filter((p) => p.id.startsWith("bot_")),
+  ];
+}
+export const saveProfile = (settings: UserSettings, bot: BotProfile) => [
+  ...(settings.bots ?? []).filter((p) => p.id !== bot.id),
+  { ...bot, name: bot.name.trim(), role: bot.role.trim(), instructions: bot.instructions.trim() },
+];
+
 /** `HH:mm` in the user's time zone. */
 export const ClockTime = Schema.String.check(Schema.isPattern(/^([01]\d|2[0-3]):[0-5]\d$/));
 
 export const UserSettings = Schema.Struct({
+  bots: Schema.optionalKey(Schema.Array(BotProfile)),
   studyDescription: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
   materialSources: Schema.optionalKey(
     Schema.Array(Schema.Literals(["lms", "pdf", "youtube", "notes", "other"])),
@@ -35,6 +94,7 @@ export const UserSettings = Schema.Struct({
 export type UserSettings = typeof UserSettings.Type;
 
 export const UserSettingsPatch = Schema.Struct({
+  bot: Schema.optionalKey(BotProfile),
   studyDescription: UserSettings.fields.studyDescription,
   materialSources: UserSettings.fields.materialSources,
   resultsReadyBy: Schema.optionalKey(ClockTime),

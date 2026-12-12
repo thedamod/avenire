@@ -1,4 +1,4 @@
-import { isChatBot, ThreadId, UserId } from "@avenire/contracts";
+import { BotRunId, BotId, isChatBot, ThreadId, UserId } from "@avenire/contracts";
 import { isToolUIPart, type UIMessageChunk } from "ai";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -25,23 +25,57 @@ export class BotExecutor extends Context.Service<
 export const ChatExecutorLive = Layer.effect(
   BotExecutor,
   Effect.gen(function* () {
+    const context = yield* Effect.context<never>();
     const ruth = yield* Ruth;
     const orchestrator = yield* BotOrchestrator;
     return BotExecutor.of({
       execute: Effect.fn("ChatExecutor.execute")(function* (claim, signal) {
-        if (!isChatBot(claim.botId) || claim.input.kind !== "chat") {
+        if (!isChatBot(claim.botId)) {
           return { status: "failed", text: "This bot has no configured executor." } as const;
         }
+        const parent = claim.parentRunId
+          ? yield* orchestrator
+              .get(UserId.make(claim.userId), BotRunId.make(claim.parentRunId))
+              .pipe(
+                Effect.mapError(
+                  (cause) => new OrchestrationError({ reason: "Parent unavailable", cause }),
+                ),
+              )
+          : undefined;
+        const request =
+          claim.input.kind === "chat"
+            ? claim.input.request
+            : parent?.input.kind === "chat"
+              ? {
+                  ...parent.input.request,
+                  message: {
+                    id: claim.id,
+                    role: "user",
+                    parts: [{ type: "text", text: claim.input.brief }],
+                  },
+                }
+              : undefined;
+        if (!request) return { status: "failed", text: "No original request." } as const;
+        let delegated = false;
         let outcome: BotOutcome = { status: "completed", text: "" };
         const stream = yield* ruth
           .chat(
             {
-              ...claim.input.request,
+              ...request,
               userId: UserId.make(claim.userId),
               threadId: ThreadId.make(claim.threadId),
             },
             {
               signal,
+              delegatedResults: claim.results,
+              delegate: async ({ botId, brief }, id) => {
+                const receipt = await Effect.runPromiseWith(context)(
+                  orchestrator.delegate(claim, BotId.make(botId), id, brief),
+                  { signal },
+                );
+                delegated = true;
+                return receipt;
+              },
               write: (action) => orchestrator.write(claim, action),
               onResponse: (message) => {
                 const text = message.parts
@@ -53,8 +87,17 @@ export const ChatExecutorLive = Layer.effect(
                     (part.state === "approval-requested" ||
                       (part.type === "tool-ask_user" && part.state === "input-available")),
                 );
+                const question = message.parts.find(
+                  (part) => part.type === "tool-ask_user" && part.state === "input-available",
+                );
+                const prompt =
+                  question?.type === "tool-ask_user" ? question.input?.question : undefined;
                 outcome = needsInput
-                  ? { status: "needs-input", text, messageId: message.id }
+                  ? {
+                      status: "needs-input",
+                      text: prompt || "Review request",
+                      messageId: message.id,
+                    }
                   : { status: "completed", text };
               },
             },
@@ -75,7 +118,16 @@ export const ChatExecutorLive = Layer.effect(
           Stream.groupedWithin(32, "100 millis"),
           Stream.runForEach((chunks) => {
             errored ||= chunks.some((chunk) => chunk.type === "error" || chunk.type === "abort");
-            return orchestrator.chunks(claim, coalesceChunks(chunks));
+            return orchestrator.chunks(
+              claim,
+              coalesceChunks(
+                chunks.filter(
+                  (c) =>
+                    !(delegated && c.type === "finish") &&
+                    !(claim.results.length && c.type === "start"),
+                ),
+              ),
+            );
           }),
         );
         return errored ? { status: "failed", text: "The chat turn could not finish." } : outcome;
@@ -96,19 +148,17 @@ export const executeBotClaim = Effect.fn("BotOrchestrator.execute")(function* (c
       return { status: "cancelled", text: "The user stopped this turn." } satisfies BotOutcome;
     }
   }).pipe(Effect.onError(() => Effect.sync(() => controller.abort())));
-  const work = executor
-    .execute(claim, controller.signal)
-    .pipe(
-      Effect.catchTag("OrchestrationError", (error) =>
-        Effect.logWarning("Bot turn execution failed", {
-          runId: claim.id,
-          reason: error.reason,
-        }).pipe(
-          Effect.andThen(orchestrator.chunks(claim, [{ type: "error", errorText: error.reason }])),
-          Effect.as<BotOutcome>({ status: "failed", text: error.reason }),
-        ),
+  const work = executor.execute(claim, controller.signal).pipe(
+    Effect.catchTag("OrchestrationError", (error) =>
+      Effect.logWarning("Bot turn execution failed", {
+        runId: claim.id,
+        reason: error.reason,
+      }).pipe(
+        Effect.andThen(orchestrator.chunks(claim, [{ type: "error", errorText: error.reason }])),
+        Effect.as<BotOutcome>({ status: "failed", text: error.reason }),
       ),
-    );
+    ),
+  );
   const outcome = yield* Effect.raceFirst(work, heartbeat).pipe(
     Effect.ensuring(Effect.sync(() => controller.abort())),
   );

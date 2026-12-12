@@ -154,7 +154,7 @@ export function TaskDetailPage({ taskId }: { taskId: CloudTaskId }) {
           <p className="text-[13.5px] text-muted-foreground">
             This task doesn't exist any more.{" "}
             <Link href="/tasks" className="text-foreground hover:underline">
-              Back to Chats and Tasks
+              Back to Activity
             </Link>
           </p>
         ) : (

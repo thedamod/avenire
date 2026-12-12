@@ -5,7 +5,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SettingsSnapshot, UserSettings, UserSettingsPatch } from "@avenire/contracts";
 import { call, invalidateLibrary } from "@avenire/client-runtime/rpc";
 import { createAvenireAuthClient } from "@avenire/auth/client";
-import { ChevronRight } from "lucide-react";
+import {
+  ChevronRight,
+  ArrowLeft,
+  CircleUserRound,
+  Bell,
+  ScanLine,
+  Shapes,
+  Moon,
+  ChartPie,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -30,7 +40,7 @@ import {
 import { CaptureShortcutKeys } from "~/features/capture/CaptureShortcutKeys";
 import { Skeleton } from "@avenire/ui/components/skeleton";
 import { Switch } from "@avenire/ui/components/switch";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@avenire/ui/components/tooltip";
+import { BotSettings } from "../bots/BotEditor";
 import { cn } from "@avenire/ui/lib/utils";
 import { PageColumn, PageHeader } from "~/components/app";
 import { errorMessage, useApi } from "~/lib/rpc";
@@ -38,13 +48,12 @@ import { useSettings } from "./SettingsProvider";
 import { Row, Section, UsageRow } from "./settings-ui";
 
 const SECTIONS = [
-  { id: "account", label: "Account" },
-  { id: "plan", label: "Plan and usage" },
-  { id: "overnight", label: "Overnight runs" },
-  { id: "capture", label: "Capture" },
-  { id: "notifications", label: "Notifications" },
-  { id: "folders", label: "Connected folders" },
-  { id: "privacy", label: "Privacy" },
+  { id: "account", label: "Account", icon: CircleUserRound },
+  { id: "bots", label: "Bots", icon: Shapes },
+  { id: "plan", label: "Plan and usage", icon: ChartPie },
+  { id: "overnight", label: "Overnight runs", icon: Moon },
+  { id: "capture", label: "Capture", icon: ScanLine },
+  { id: "notifications", label: "Notifications", icon: Bell },
 ] as const;
 
 const READY_TIMES = Array.from({ length: 13 }, (_, index) => {
@@ -88,8 +97,21 @@ function merge(settings: UserSettings, patch: UserSettingsPatch): UserSettings {
 export function SettingsPage() {
   const api = useApi();
   const { data, error, loading, refetch, setData } = useSettings();
+  const [detail, setDetail] = useState(false);
   const [active, setActive] = useState<string>(SECTIONS[0].id);
 
+  useEffect(() => {
+    const sync = () => {
+      const section = SECTIONS.find((s) => "#" + s.id === window.location.hash);
+      if (section) {
+        setActive(section.id);
+        setDetail(true);
+      }
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
   /** Applies a patch immediately; on failure reloads the server's copy and toasts. */
   const save = useCallback(
     async (patch: UserSettingsPatch) => {
@@ -116,28 +138,6 @@ export function SettingsPage() {
     if (zone && zone !== data.settings.timeZone) void save({ timeZone: zone });
   }, [data, save]);
 
-  // Scroll-spy: highlight the section nearest the top of the viewport.
-  useEffect(() => {
-    if (!data) return;
-    const sections = SECTIONS.map(({ id }) => document.getElementById(id)).filter(
-      (node): node is HTMLElement => node !== null,
-    );
-    const visible = new Set<string>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) visible.add(entry.target.id);
-          else visible.delete(entry.target.id);
-        }
-        const first = SECTIONS.find(({ id }) => visible.has(id));
-        if (first) setActive(first.id);
-      },
-      { rootMargin: "-10% 0px -70% 0px" },
-    );
-    sections.forEach((node) => observer.observe(node));
-    return () => observer.disconnect();
-  }, [data]);
-
   return (
     <div className="min-h-dvh pb-[max(48px,env(safe-area-inset-bottom))]">
       <PageHeader title="Settings" />
@@ -148,7 +148,10 @@ export function SettingsPage() {
         <div className="md:flex md:items-start md:gap-[56px]">
           <nav
             aria-label="Settings sections"
-            className="sticky top-6 hidden w-[180px] shrink-0 flex-col gap-0.5 md:flex"
+            className={cn(
+              "mt-4 flex flex-col gap-1 md:mt-0 md:w-[200px] md:shrink-0",
+              detail && "max-md:hidden",
+            )}
           >
             {SECTIONS.map((section) => (
               <button
@@ -157,31 +160,40 @@ export function SettingsPage() {
                 aria-current={active === section.id ? "true" : undefined}
                 onClick={() => {
                   setActive(section.id);
-                  document
-                    .getElementById(section.id)
-                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  setDetail(true);
                 }}
                 className={cn(
-                  "h-8 rounded-lg px-2.5 text-left text-[13px] transition-colors",
+                  "flex items-center gap-3 h-14 md:h-10 rounded-xl px-3 text-left md:text-[14px] transition-colors",
                   active === section.id
-                    ? "bg-surface-3 text-foreground"
-                    : "text-foreground-soft hover:text-foreground",
+                    ? "md:bg-surface-3 text-foreground"
+                    : "md:text-foreground-soft hover:bg-surface-2 hover:text-foreground",
                 )}
               >
+                <section.icon size={18} />
                 {section.label}
+                <ChevronRight className="ml-auto md:hidden" size={16} />
               </button>
             ))}
             <Link
               href="/trash"
-              className="flex h-8 items-center rounded-lg px-2.5 text-[13px] text-foreground-soft transition-colors hover:text-foreground"
+              className="flex items-center gap-3 h-14 md:h-10 rounded-xl px-3 md:text-sm md:text-foreground-soft hover:bg-surface-2"
             >
+              <Trash2 size={18} />
               Trash
             </Link>
           </nav>
 
-          <div className="min-w-0 flex-1 md:-mt-[34px]">
+          <div className={cn("min-w-0 flex-1 md:-mt-[34px]", !detail && "max-md:hidden")}>
+            <button
+              className="flex items-center gap-2 pt-4 text-sm md:hidden"
+              onClick={() => setDetail(false)}
+            >
+              <ArrowLeft size={17} />
+              All settings
+            </button>
             {data ? (
               <Content
+                active={active}
                 snapshot={data}
                 save={save}
                 reload={() => invalidateLibrary(api, ["settings"])}
@@ -209,11 +221,13 @@ export function SettingsPage() {
 }
 
 function Content({
+  active,
   snapshot,
   save,
   reload,
   setData,
 }: {
+  active: string;
   snapshot: SettingsSnapshot;
   save: (patch: UserSettingsPatch) => Promise<void>;
   reload: () => void;
@@ -228,180 +242,129 @@ function Content({
 
   return (
     <>
-      <Section id="account" title="Account" className="md:pt-[34px]">
-        <ProfileRow snapshot={snapshot} setData={setData} reload={reload} />
-        <Row
-          title="Sign-in"
-          description={
-            account.providers.map((provider) => PROVIDER_LABELS[provider] ?? provider).join(", ") ||
-            undefined
-          }
-        />
-        <DevicesRow account={account} reload={reload} />
-        <SignOutRow className="max-md:hidden" />
-      </Section>
-
-      <Section
-        id="plan"
-        title="Plan and usage"
-        note={
-          <span className="md:hidden">Resets {resetDay}. Chats and capture are unlimited.</span>
-        }
-      >
-        <Row title={usage.plan === "pro" ? "Pro" : "Student · free"} />
-        <UsageRow
-          label="Overnight runs this week"
-          value={`${usage.overnightRunsThisWeek} of ${usage.overnightRunLimit}`}
-          percent={
-            usage.overnightRunLimit > 0
-              ? (usage.overnightRunsThisWeek / usage.overnightRunLimit) * 100
-              : 0
-          }
-          hint={`Resets ${resetDay}. Chats and capture are unlimited.`}
-        />
-        <UsageRow
-          label="Storage"
-          value={`${formatBytes(usage.storageBytes, usage.storageLimitBytes)} of ${formatBytes(usage.storageLimitBytes)}`}
-          percent={
-            usage.storageLimitBytes > 0 ? (usage.storageBytes / usage.storageLimitBytes) * 100 : 0
-          }
-        />
-      </Section>
-
-      <Section id="overnight" title="Overnight runs">
-        <Row
-          title="Have results ready by"
-          description="The morning report appears the first time you open Avenire after this."
-        >
-          <Choice
-            label="Have results ready by"
-            value={settings.resultsReadyBy}
-            options={readyTimes.map((time) => ({ value: time, label: clockLabel(time) }))}
-            onChange={(resultsReadyBy) => void save({ resultsReadyBy })}
+      {active === "bots" && (
+        <Section id="bots" title="Bots">
+          <BotSettings />
+        </Section>
+      )}
+      {active === "account" && (
+        <Section id="account" title="Account" className="md:pt-[34px]">
+          <ProfileRow snapshot={snapshot} setData={setData} reload={reload} />
+          <Row
+            title="Sign-in"
+            description={
+              account.providers
+                .map((provider) => PROVIDER_LABELS[provider] ?? provider)
+                .join(", ") || undefined
+            }
           />
-        </Row>
-        <Row
-          title="Ruth can change files"
-          description="Default for new tasks. You can change it per task."
-        >
-          <Choice
-            label="Ruth can change files"
-            value={settings.fileChanges}
-            options={[
-              { value: "propose", label: "Propose, I accept" },
-              { value: "apply", label: "Apply, I can undo" },
-            ]}
-            onChange={(fileChanges) => void save({ fileChanges })}
-          />
-        </Row>
-        <Row
-          title="Sort Unfiled sources every night"
-          description="Ruth proposes notebooks for new captures. Uses no runs."
-        >
-          <Toggle
-            label="Sort Unfiled sources every night"
-            checked={settings.sortUnfiledNightly}
-            onChange={(sortUnfiledNightly) => void save({ sortUnfiledNightly })}
-          />
-        </Row>
-      </Section>
-
-      <Section id="capture" title="Capture">
-        <Row
-          title="Capture shortcut"
-          description={
-            bridge
-              ? "Saves everything open in the app you're using."
-              : "Change it in the Avenire app on your computer."
-          }
-        >
-          <CaptureShortcutKeys />
-        </Row>
-        <Row
-          title="Capture pages you're logged into"
-          description="Off. On for: nothing yet. Uses your own browser session; nothing is shared."
-        >
-          <Toggle
-            label="Capture pages you're logged into"
-            checked={settings.captureLoggedInPages}
-            onChange={(captureLoggedInPages) => void save({ captureLoggedInPages })}
-          />
-        </Row>
-        <Row title="Paywalled pages" description="What to keep when a page is behind a paywall.">
-          <Choice
-            label="Paywalled pages"
-            value={settings.paywalledPages}
-            options={[
-              { value: "title-abstract", label: "Title and abstract" },
-              { value: "skip", label: "Skip" },
-            ]}
-            onChange={(paywalledPages) => void save({ paywalledPages })}
-          />
-        </Row>
-      </Section>
-
-      <Section id="notifications" title="Notifications">
-        <Row title="Morning report" description="When the overnight run finishes">
-          <Toggle
-            label="Morning report"
-            checked={settings.notifications.morningReport}
-            onChange={(morningReport) => void save({ notifications: { morningReport } })}
-          />
-        </Row>
-        <Row title="Ruth needs you" description="When a run is waiting for your answer">
-          <Toggle
-            label="Ruth needs you"
-            checked={settings.notifications.needsYou}
-            onChange={(needsYou) => void save({ notifications: { needsYou } })}
-          />
-        </Row>
-        <Row title="Run failed" description="When an overnight run couldn't finish">
-          <Toggle
-            label="Run failed"
-            checked={settings.notifications.runFailed}
-            onChange={(runFailed) => void save({ notifications: { runFailed } })}
-          />
-        </Row>
-      </Section>
-
-      <Section id="folders" title="Connected folders">
-        <Row
-          title={
-            <span className="text-muted-foreground">
-              Connect folders from the Avenire app on your computer
-            </span>
-          }
-        />
-      </Section>
-
-      <Section id="privacy" title="Privacy">
-        <Row title="Your files are private to you.">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span tabIndex={0}>
-                <Button variant="secondary" disabled>
-                  Export data
-                </Button>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>Coming soon</TooltipContent>
-          </Tooltip>
-        </Row>
-      </Section>
-
-      <Section id="trash" title="Trash" className="md:hidden">
-        <Link href="/trash" className="block">
-          <Row title="Trash">
-            <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
-          </Row>
-        </Link>
-      </Section>
-
-      <div className="pt-[22px] md:hidden">
-        <div className="rounded-[10px] bg-surface-2">
+          <DevicesRow account={account} reload={reload} />
           <SignOutRow />
-        </div>
-      </div>
+        </Section>
+      )}
+
+      {active === "plan" && (
+        <Section
+          id="plan"
+          title="Plan and usage"
+          note={
+            <span className="md:hidden">Resets {resetDay}. Chats and capture are unlimited.</span>
+          }
+        >
+          <Row title={usage.plan === "pro" ? "Pro" : "Student · free"} />
+          <UsageRow
+            label="Overnight runs this week"
+            value={`${usage.overnightRunsThisWeek} of ${usage.overnightRunLimit}`}
+            percent={
+              usage.overnightRunLimit > 0
+                ? (usage.overnightRunsThisWeek / usage.overnightRunLimit) * 100
+                : 0
+            }
+            hint={`Resets ${resetDay}. Chats and capture are unlimited.`}
+          />
+          <UsageRow
+            label="Storage"
+            value={`${formatBytes(usage.storageBytes, usage.storageLimitBytes)} of ${formatBytes(usage.storageLimitBytes)}`}
+            percent={
+              usage.storageLimitBytes > 0 ? (usage.storageBytes / usage.storageLimitBytes) * 100 : 0
+            }
+          />
+        </Section>
+      )}
+
+      {active === "overnight" && (
+        <Section id="overnight" title="Overnight runs">
+          <Row title="Have results ready by" description={settings.timeZone}>
+            <Choice
+              label="Have results ready by"
+              value={settings.resultsReadyBy}
+              options={readyTimes.map((time) => ({ value: time, label: clockLabel(time) }))}
+              onChange={(resultsReadyBy) => void save({ resultsReadyBy })}
+            />
+          </Row>
+          <Row title="Sort Unfiled sources every night">
+            <Toggle
+              label="Sort Unfiled sources every night"
+              checked={settings.sortUnfiledNightly}
+              onChange={(sortUnfiledNightly) => void save({ sortUnfiledNightly })}
+            />
+          </Row>
+        </Section>
+      )}
+
+      {active === "capture" && (
+        <Section id="capture" title="Capture">
+          {bridge && (
+            <Row title="Capture shortcut">
+              <CaptureShortcutKeys />
+            </Row>
+          )}
+          <Row title="Capture pages you're logged into">
+            <Toggle
+              label="Capture pages you're logged into"
+              checked={settings.captureLoggedInPages}
+              onChange={(captureLoggedInPages) => void save({ captureLoggedInPages })}
+            />
+          </Row>
+          <Row title="Paywalled pages">
+            <Choice
+              label="Paywalled pages"
+              value={settings.paywalledPages}
+              options={[
+                { value: "title-abstract", label: "Title and abstract" },
+                { value: "skip", label: "Skip" },
+              ]}
+              onChange={(paywalledPages) => void save({ paywalledPages })}
+            />
+          </Row>
+        </Section>
+      )}
+
+      {active === "notifications" && (
+        <Section id="notifications" title="Notifications">
+          <Row title="Morning report">
+            <Toggle
+              label="Morning report"
+              checked={settings.notifications.morningReport}
+              onChange={(morningReport) => void save({ notifications: { morningReport } })}
+            />
+          </Row>
+          <Row title="Requests for input">
+            <Toggle
+              label="Requests for input"
+              checked={settings.notifications.needsYou}
+              onChange={(needsYou) => void save({ notifications: { needsYou } })}
+            />
+          </Row>
+          <Row title="Run failed">
+            <Toggle
+              label="Run failed"
+              checked={settings.notifications.runFailed}
+              onChange={(runFailed) => void save({ notifications: { runFailed } })}
+            />
+          </Row>
+        </Section>
+      )}
     </>
   );
 }

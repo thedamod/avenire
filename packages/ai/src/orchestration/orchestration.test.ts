@@ -1,6 +1,23 @@
-import { AVA_BOT_ID, BotId, CloudRunId, ThreadId, UserId } from "@avenire/contracts";
+import {
+  defaultBots,
+  profiles,
+  saveProfile,
+  type UserSettings,
+  AVA_BOT_ID,
+  BotId,
+  CloudRunId,
+  ThreadId,
+  UserId,
+} from "@avenire/contracts";
 import { Database, DatabaseLive } from "@avenire/database/client";
-import { botRun, cloudRun, cloudTask, ruthThread, user } from "@avenire/database/schema";
+import {
+  userSettings,
+  botRun,
+  cloudRun,
+  cloudTask,
+  ruthThread,
+  user,
+} from "@avenire/database/schema";
 import { expect, it } from "@effect/vitest";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -16,7 +33,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { claimRun } from "../scheduler/index.ts";
 import { BotOrchestrator, BotOrchestratorLive } from "./store.ts";
-import { BotExecutor, executeBotClaim } from "./worker.ts";
+import { Ruth, type RuthChatStream } from "../agents/ruth.ts";
+import { BotExecutor, ChatExecutorLive, executeBotClaim } from "./worker.ts";
 
 const databaseUrl = Effect.runSync(
   Config.option(Config.Redacted("BOT_ORCHESTRATION_TEST_DATABASE_URL")),
@@ -274,6 +292,142 @@ it.effect.skipIf(!withDatabase)(
       expect([first.botId, second.botId].sort()).toEqual(["ava", "researcher"]);
       for (const claim of [first, second])
         yield* store.finish(claim, { status: "completed", text: "Done" });
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(ThreadStoreLive),
+      Effect.provide(TestLayer),
+      Effect.provideService(Crypto.Crypto, fakeCrypto),
+    ),
+);
+
+it.effect.skipIf(!withDatabase)(
+  "runs a specialist through the chat worker, routes its question and resumes the parent once",
+  () =>
+    Effect.gen(function* () {
+      const { userId, makeThread } = yield* fixture;
+      const store = yield* BotOrchestrator;
+      const threads = yield* ThreadStore;
+      const parent = yield* makeThread();
+      const { runId } = yield* store.submit(userId, request(parent));
+      const messageId = randomUUID();
+      const turns: string[] = [];
+      const fake = Ruth.of({
+        listThreads: () => Effect.die("unexpected"),
+        listMessages: () => Effect.die("unexpected"),
+        setFullAccess: () => Effect.die("unexpected"),
+        createThread: () => Effect.die("unexpected"),
+        chat: (input, execution) =>
+          Effect.gen(function* () {
+            turns.push(input.threadId);
+            if (input.threadId === parent && !execution?.delegatedResults?.length) {
+              yield* Effect.promise(() =>
+                execution!.delegate!({ botId: "researcher", brief: "Check the notes" }, "handoff"),
+              );
+            } else if (input.threadId === parent) {
+              expect(execution!.delegatedResults).toMatchObject([
+                { text: "Final reading", status: "completed" },
+              ]);
+              execution!.onResponse({
+                id: randomUUID(),
+                role: "assistant",
+                parts: [{ type: "text", text: "Synthesis" }],
+              });
+            } else if (turns.length === 2) {
+              expect(input.message).toMatchObject({
+                role: "user",
+                parts: [{ type: "text", text: "Check the notes" }],
+              });
+              execution!.onResponse({
+                id: messageId,
+                role: "assistant",
+                parts: [
+                  {
+                    type: "tool-ask_user",
+                    state: "input-available",
+                    toolCallId: "q",
+                    input: { question: "Which reading?", allowCustom: true },
+                  },
+                ],
+              });
+            } else {
+              execution!.onResponse({
+                id: messageId,
+                role: "assistant",
+                parts: [{ type: "text", text: "Final reading" }],
+              });
+            }
+            const stream: RuthChatStream = new ReadableStream({
+              start(controller) {
+                controller.enqueue({ type: "start" });
+                controller.enqueue({ type: "finish" });
+                controller.close();
+              },
+            });
+            return stream;
+          }),
+      });
+      const tick = Effect.gen(function* () {
+        const claim = Option.getOrThrow(yield* store.claimNext());
+        yield* executeBotClaim(claim);
+      }).pipe(Effect.provide(ChatExecutorLive), Effect.provideService(Ruth, fake));
+      yield* tick;
+      yield* tick;
+      const child = (yield* threads.getThread(userId, parent)).specialists![0]!;
+      expect(child.question).toBe("Which reading?");
+      expect((yield* threads.getThread(userId, child.threadId)).parentThreadId).toBe(parent);
+      expect((yield* store.submit(userId, request(parent)).pipe(Effect.result))._tag).toBe(
+        "Failure",
+      );
+      expect((yield* store.submit(userId, request(child.threadId)).pipe(Effect.result))._tag).toBe(
+        "Failure",
+      );
+      yield* store.submit(userId, {
+        ...request(child.threadId),
+        message: { id: messageId, role: "assistant", parts: [] },
+      });
+      yield* tick;
+      yield* tick;
+      expect(turns).toEqual([parent, child.threadId, child.threadId, parent]);
+      expect((yield* threads.getThread(userId, parent)).specialists).toBeUndefined();
+      expect((yield* store.get(userId, runId)).result).toBe("Synthesis");
+      expect(yield* store.claimNext()).toEqual(Option.none());
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(ThreadStoreLive),
+      Effect.provide(TestLayer),
+      Effect.provideService(Crypto.Crypto, fakeCrypto),
+    ),
+);
+
+it.effect.skipIf(!withDatabase)(
+  "allows custom profiles only for their owner and keeps the identity on edit",
+  () =>
+    Effect.gen(function* () {
+      const { userId, db } = yield* fixture;
+      const other = yield* fixture;
+      const threads = yield* ThreadStore;
+      const bot = { ...defaultBots[1]!, id: "bot_1234567890abcdef", name: "Pip" };
+      const settings: UserSettings = {
+        timeZone: "UTC",
+        resultsReadyBy: "07:00",
+        fileChanges: "propose",
+        sortUnfiledNightly: true,
+        captureLoggedInPages: false,
+        paywalledPages: "skip",
+        notifications: { morningReport: true, needsYou: true, runFailed: true },
+        bots: [bot],
+      };
+      const preferences = {
+        ...settings,
+        bots: saveProfile(settings, { ...bot, name: "  Finch ", accessory: "Sprout" }),
+      };
+      expect(profiles(preferences).map((b) => b.name)).toEqual(["Ava", "Researcher", "Finch"]);
+      yield* db.use((sql) => sql.insert(userSettings).values({ userId, preferences }));
+      expect((yield* threads.createThread(userId, "Study", undefined, bot.id)).botId).toBe(bot.id);
+      expect(
+        (yield* threads.createThread(other.userId, "Study", undefined, bot.id).pipe(Effect.result))
+          ._tag,
+      ).toBe("Failure");
     }).pipe(
       Effect.scoped,
       Effect.provide(ThreadStoreLive),

@@ -1,5 +1,8 @@
 "use client";
 
+import { useSettings } from "../settings/SettingsProvider";
+import Link from "next/link";
+import { BotAvatar } from "../bots/BotAvatar";
 import { botFor } from "@avenire/client-runtime/bots";
 import type { FileId, FolderId, RuthThread, ThreadId } from "@avenire/contracts";
 import { call, invalidate } from "@avenire/client-runtime/rpc";
@@ -88,7 +91,7 @@ export function ChatView({
   entry.measure = () => measurePage(measureTarget.current);
 
   useEffect(() => {
-    entry.hydrate().catch((cause: unknown) => setLoadError(errorMessage(cause)));
+    entry.hydrate(true).catch((cause: unknown) => setLoadError(errorMessage(cause)));
   }, [entry]);
 
   const send = useCallback(
@@ -102,7 +105,9 @@ export function ChatView({
         setFollowSignal((value) => value + 1);
         void entry
           .send({ text, references })
-          .catch((cause: unknown) => toast.error(`Couldn’t send your message. ${errorMessage(cause)}`));
+          .catch((cause: unknown) =>
+            toast.error(`Couldn’t send your message. ${errorMessage(cause)}`),
+          );
       } catch (cause) {
         toast.error(`Couldn't start the chat: ${errorMessage(cause)}`);
         return false;
@@ -238,7 +243,22 @@ export function ChatView({
 
   const folder = folderId ? library.folderById.get(folderId) : undefined;
   const headerFolder = threadData?.folderId ? library.folderById.get(threadData.folderId) : folder;
-  const bot = botFor(threadData?.botId);
+  const settings = useSettings().data?.settings;
+  const bot = botFor(threadData?.botId, settings);
+  const waiting = !!threadData?.specialists?.length;
+  const wasWaiting = useRef(false);
+  useEffect(() => {
+    if (wasWaiting.current && !waiting)
+      void entry.hydrate(true).catch((cause: unknown) => setLoadError(errorMessage(cause)));
+    wasWaiting.current = waiting;
+  }, [waiting, entry]);
+  const tracking = busy || waiting;
+  const refresh = thread.refetch;
+  useEffect(() => {
+    if (!threadId || !tracking || bot.id !== "ava") return;
+    const timer = setInterval(() => void refresh(), 1800);
+    return () => clearInterval(timer);
+  }, [tracking, threadId, refresh, bot.id]);
   const empty = chat.hydrated && rows.length === 0;
 
   return (
@@ -270,6 +290,39 @@ export function ChatView({
           }
         }}
       />
+      {threadData?.parentThreadId && (
+        <Link
+          className="mx-auto py-2 text-sm text-foreground-soft"
+          href={`/chat/${threadData.parentThreadId}`}
+        >
+          ← Back to {botFor("ava", settings).name}
+        </Link>
+      )}
+      {threadData?.specialists?.map((child) => {
+        const specialist = botFor(child.botId, settings);
+        if (child.status === "running" || child.status === "queued")
+          return (
+            <div
+              key={child.threadId}
+              role="status"
+              className="mx-auto flex items-center gap-2 py-2 text-sm"
+            >
+              <BotAvatar bot={specialist} size={32} />
+              {specialist.name} · {child.status}
+            </div>
+          );
+        return (
+          <Link
+            className="mx-auto flex w-full max-w-2xl items-center gap-2 bg-surface-2 px-4 py-2 text-sm md:rounded-xl"
+            key={child.threadId}
+            href={`/chat/${child.threadId}`}
+          >
+            <BotAvatar bot={specialist} size={32} />
+            <strong>{specialist.name}</strong>
+            <span className="flex-1 truncate">{child.question ?? child.status}</span>→
+          </Link>
+        );
+      })}
       <main className="relative min-h-0 flex-1 @container/chat-view">
         <CitationContext.Provider value={citations}>
           <TimelineContext.Provider value={timeline}>
@@ -313,9 +366,7 @@ export function ChatView({
               bot={bot}
               draftKey={threadId ?? entry.key}
               placeholder={
-                question?.allowCustom
-                  ? "Or type your own answer"
-                  : `Message ${bot.name}`
+                question?.allowCustom ? "Or type your own answer" : `Message ${bot.name}`
               }
               busy={busy && !question}
               onStop={() => void entry.stop().catch(fail)}

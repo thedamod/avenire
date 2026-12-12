@@ -119,22 +119,3 @@ export function useNotificationPermission() {
     openSettings: () => Linking.openSettings(),
   };
 }
-
-/** No RPC exposes desktop bridge preferences or WebDAV configuration on mobile yet. */
-type DesktopSettings = {
-  status: "unavailable";
-  shortcut: null;
-  windowPermissions: null;
-  connectedFolders: null;
-  webDavUrl: null;
-};
-const desktopFixture: DesktopSettings = {
-  status: "unavailable",
-  shortcut: null,
-  windowPermissions: null,
-  connectedFolders: null,
-  webDavUrl: null,
-};
-export function useDesktopSettings() {
-  return { data: desktopFixture, loading: false, error: undefined };
-}

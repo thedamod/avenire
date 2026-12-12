@@ -156,10 +156,10 @@ export class ThreadChat {
   }
 
   /** Revalidate idle history without replacing messages edited or streamed during the request. */
-  hydrate(): Promise<void> {
+  hydrate(force = false): Promise<void> {
     if (!this.threadId || this.chat.status === "submitted" || this.chat.status === "streaming")
       return Promise.resolve();
-    if (this.hydrated && Date.now() - this.hydratedAt < 30_000) return Promise.resolve();
+    if (!force && this.hydrated && Date.now() - this.hydratedAt < 30_000) return Promise.resolve();
     const threadId = this.threadId;
     const before = this.chat.messages;
     this.hydration ??= call(this.api, (client) => client["ruth.listMessages"]({ threadId }))

@@ -14,17 +14,19 @@ The journal records admission, handoffs, returned child results, status, and str
 
 The command receipt, child-thread linkage, and durable completion delivery follow T3 Code's orchestration v2. An Ava executor can create a child thread and enqueue work with an explicit brief. The child receives its own bot identity and thread and starts with approval bypass off. The parent yields its slot while child work runs. Each child result is recorded once and the parent is automatically queued with the complete set of results.
 
-The executor can query source-linked chat results and scheduled-run summaries. Ava can read across bots for her user. Other bot identities can query their own work. The production chat worker accepts direct requests for Ava and Researcher. The store's delegation path and specialist isolation run against deterministic executors in the PostgreSQL tests.
+The production worker exposes `delegate_specialist` to the primary bot when delegation is on and at least one specialist accepts requests. It validates the target against the owner's saved profiles. Each child gets a brief and the parent's page and retrieval scope. Children cannot delegate again. The parent can request up to eight children before synthesis.
+
+When a specialist asks a question or requests approval, the parent conversation shows a link to the original request. The user answers in the specialist thread. The matching assistant message ID ties the answer to its paused run, including follow-up questions. Approval stays in the original thread. After all children settle, the worker supplies their results to the parent as evidence and continues the original assistant message without resubmitting the user's request.
 
 ## Bot navigation and identity
 
 Open the bot picker on Home or in a chat. On phones, open the glass navigation drawer or tap the chat avatar. Choosing a bot opens its activity and routines. Starting a chat creates a separate thread, carries forward the selected notebook, and leaves Full access off. The original chat keeps its owner. Older clients that omit the bot ID create Ava threads and routines.
 
-The server restricts new identities to the shared ChatBot schema. Researcher uses the same model registry and tool approval policy with instructions to compare original sources. Scheduled runs use the identity stamped on the run. Reports still live in the user's shared Cloud thread. Computer shows recent Cloud sessions and each routine's network policy. There is no manual box power control.
+Settings → Bots and the picker share the same editor. Bot profiles live in the owner's settings. Renaming a bot preserves its ID, history and schedules. Custom IDs must match the shared schema and resolve to a saved profile before creating a thread or routine. Chat and scheduled work use the profile's study instructions. Reports live in the user's shared Cloud thread. Computer shows recent Cloud sessions and network policy per routine.
 
 ## Comparison with T3 Code v2
 
-Both systems record commands, link child work to a parent, journal events, and deliver terminal results. T3 Code also exposes delegation, status and cancellation to the model, routes child questions to the parent and supports provider continuation after a restart. Avenire's chat worker only accepts chat inputs. There is no live delegation tool or child-question relay, and the production executor does not inject returned results on parent resumption. Expired chat leases interrupt the turn. Cloud has its own checkpoint recovery. The bot selector starts direct work and does not initiate automatic delegation.
+Both systems record commands, link child work, journal events, escalate questions and deliver terminal results to the parent. Avenire limits handoffs to one generation. T3 Code also exposes status and cancellation to the model and supports provider continuation after a restart. Avenire interrupts expired chat leases when replay could repeat a side effect. Cloud has separate checkpoint recovery.
 
 ## Verify
 

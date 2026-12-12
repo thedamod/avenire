@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { call } from "@avenire/client-runtime/rpc";
+import { useBotSettings } from "../bots/BotEditor";
 import { botFor } from "@avenire/client-runtime/bots";
 import type { ChatBot, CloudTask, FolderId } from "@avenire/contracts";
 import { useApi } from "../../state/api";
@@ -91,7 +92,7 @@ export function TaskScheduleForm({
   onSaved?: (task: CloudTask) => void;
 }) {
   const api = useApi();
-  const bot = botFor(botId);
+  const bot = botFor(botId, useBotSettings());
   const { folders, settings } = useScheduleData();
   const [initial] = useState(() => ({
     ...(task ? fromSchedule(task.schedule) : { repeat: "weeknights" as Repeat, readyBy: "07:00" }),
@@ -149,7 +150,9 @@ export function TaskScheduleForm({
     try {
       const saved = task
         ? await call(api, (client) => client["cloud.updateTask"]({ taskId: task.id, patch: input }))
-        : await call(api, (client) => client["cloud.createTask"]({ ...input, botId, enabled: true }));
+        : await call(api, (client) =>
+            client["cloud.createTask"]({ ...input, botId, enabled: true }),
+          );
       onSaved?.(saved);
       onClose();
     } catch (cause) {

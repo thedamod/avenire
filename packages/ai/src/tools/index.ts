@@ -3,7 +3,7 @@
  * server-side `execute` (see `ruth.ts`, `skills.ts`). Kept free of server
  * dependencies so clients can derive their message types from it.
  */
-import { PageContext } from "@avenire/contracts";
+import { ChatBot, PageContext } from "@avenire/contracts";
 import { ruthKitSpecs, ruthSandboxSpecs } from "./specs.ts";
 import { tool } from "ai";
 import * as Schema from "effect/Schema";
@@ -36,6 +36,14 @@ export const getPageContextSpec = {
   outputSchema: standardSchema(PageContextResult),
 };
 
+export const delegateSpec = {
+  description:
+    "Hand off a self-contained brief to a listed specialist. Call alone, without asking a question or requesting approval in the same step. Wait for the result before replying.",
+  inputSchema: standardSchema(
+    Schema.Struct({ botId: ChatBot, brief: Schema.NonEmptyString.check(Schema.isMaxLength(4000)) }),
+  ),
+  outputSchema: standardSchema(Schema.Struct({ runId: Schema.String, threadId: Schema.String })),
+};
 export const askUserSpec = {
   description:
     "Ask the user a question and wait for the answer, optionally with choices. Use it only " +
@@ -75,5 +83,6 @@ export const ruthToolSpecs = {
   load_skill: tool(loadSkillSpec),
   get_page_context: tool(getPageContextSpec),
   ask_user: tool(askUserSpec),
+  delegate_specialist: tool(delegateSpec),
 };
 export type RuthTools = typeof ruthToolSpecs;

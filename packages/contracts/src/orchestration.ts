@@ -4,8 +4,10 @@ export const BotId = Schema.NonEmptyString.pipe(Schema.brand("BotId"));
 export type BotId = typeof BotId.Type;
 export const AVA_BOT_ID = BotId.make("ava");
 
-/** Public creation accepts only identities with a registered chat and Cloud policy. */
-export const ChatBot = Schema.Literals(["ava", "researcher"]);
+/** Custom IDs must also resolve against the signed-in owner's preferences. */
+export const ChatBot = Schema.String.check(
+  Schema.isPattern(/^(ava|researcher|bot_[a-zA-Z0-9_-]{16})$/),
+);
 export type ChatBot = typeof ChatBot.Type;
 export const isChatBot = Schema.is(ChatBot);
 

@@ -1,3 +1,4 @@
+import { BotAvatar, useBotSettings } from "../bots/BotEditor";
 import { BotOverlay } from "../bots/BotNavigation";
 import { botFor } from "@avenire/client-runtime/bots";
 import { BlurTargetView } from "expo-blur";
@@ -14,7 +15,7 @@ import {
   Divider,
   EmptyState,
   ErrorState,
-  GlassHeader,
+  GlassButton,
   Icon,
   IconButton,
   NewNotebookTile,
@@ -44,13 +45,14 @@ import { FirstRun } from "./FirstRun";
 import { HomeToast } from "./HomeToast";
 import { SourcesTab } from "./SourcesTab";
 
-type Tab = "notebooks" | "notes" | "sources";
-export function HomeScreen({ navigation }: ScreenProps<"Home">) {
+export function HomeScreen({ navigation, route }: ScreenProps<"Home">) {
   const api = useApi();
   const library = useHomeLibrary();
   const activity = useHomeActivity(library.folders);
-  const [tab, setTab] = useState<Tab>("notebooks");
-  const [botsOpen, setBotsOpen] = useState(false);
+  const tab = route.params?.tab ?? "notebooks";
+  const [botsOpen, setBotsOpen] = useState<"Navigation" | "Bots">();
+  const settings = useBotSettings();
+  const bot = botFor(undefined, settings);
   const target = useRef<View>(null);
   const [menu, setMenu] = useState(false);
   const [draft, setDraft] = useState("");
@@ -140,7 +142,7 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
       action: () => navigation.navigate("ScheduleTask"),
     },
     {
-      label: "Chats and Tasks",
+      label: "Activity",
       icon: "chat",
       action: () => navigation.navigate("Tasks"),
     },
@@ -166,27 +168,21 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
       <BlurTargetView
         style={{ flex: 1 }}
         ref={target}
-        accessibilityElementsHidden={botsOpen}
+        accessibilityElementsHidden={!!botsOpen}
         importantForAccessibility={botsOpen ? "no-hide-descendants" : "auto"}
       >
-      <GlassHeader
-        title="Avenire"
-        large
-        trailing={[
-          {
-            icon: "menu",
-            size: 44,
-            accessibilityLabel: "Open navigation",
-            onPress: () => setBotsOpen(true),
-          },
-          {
-            icon: "more",
-            accessibilityLabel: "Open Home menu",
-            hitSlop: 2,
-            onPress: () => setMenu(true),
-          },
-        ]}
-      />
+      <View style={styles.botBar}>
+        <GlassButton size={44} icon="menu" accessibilityLabel="Open navigation"
+          onPress={() => setBotsOpen("Navigation")} />
+        <Pressable accessibilityLabel="Choose a bot" onPress={() => setBotsOpen("Bots")}
+          style={styles.botPicker}>
+          <BotAvatar bot={bot} size={32} />
+          <Text variant="rowTitle">Bots</Text>
+          <Icon name="chevD" size={15} color="#ededed" />
+        </Pressable>
+        <GlassButton size={44} icon="more" accessibilityLabel="Open Home menu"
+          onPress={() => setMenu(true)} />
+      </View>
       <ScrollFade top={scrolled}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -228,7 +224,7 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
                   accessibilityLabel={`${item.label}${item.count !== undefined ? `, ${item.count}` : ""}`}
                   accessibilityState={{ selected: tab === item.value }}
                   hitSlop={{ top: 7, bottom: 6 }}
-                  onPress={() => setTab(item.value)}
+                  onPress={() => navigation.setParams({ tab: item.value })}
                   style={{
                     flexDirection: "row",
                     gap: 6,
@@ -485,7 +481,7 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
           {tab === "notebooks" ? (
             <>
               <SectionHeader
-                title="Chats and Tasks"
+                title="Activity"
                 {...(!firstRun
                   ? {
                       action: "See all",
@@ -662,16 +658,22 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
         <BotOverlay
           target={target}
           navigation={navigation}
-          activeBot={botFor()}
-          initial="Navigation"
+          settings={settings}
+          activeBot={bot}
+          initial={botsOpen}
           folderId={undefined}
-          close={() => setBotsOpen(false)}
+          close={() => setBotsOpen(undefined)}
         />
       )}
     </Screen>
   );
 }
 const styles = StyleSheet.create({
+  botBar: {
+    height: 60, flexDirection: "row", alignItems: "center",
+    justifyContent: "space-between", paddingHorizontal: 16,
+  },
+  botPicker: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
   tabs: {
     flexDirection: "row",
     alignItems: "flex-end",

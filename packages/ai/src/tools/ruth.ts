@@ -10,7 +10,13 @@ import { sandboxToolRegistry } from "./sandbox-tools.ts";
 import type { RuthKitServices } from "./library.ts";
 import { tool, type ToolSet } from "ai";
 import type * as Context from "effect/Context";
-import { askUserSpec, getPageContextSpec, type PageContextResult, ruthToolSpecs } from "./index.ts";
+import {
+  delegateSpec,
+  askUserSpec,
+  getPageContextSpec,
+  type PageContextResult,
+  ruthToolSpecs,
+} from "./index.ts";
 import { VISUAL_BUDGETS, VISUAL_RUNTIME } from "./page.ts";
 import { loadSkillTool } from "./skills.ts";
 
@@ -25,6 +31,12 @@ export type RuthToolServices =
   | ChatSandboxes
   | AssetStore;
 export interface RuthTurn {
+  readonly delegate?:
+    | ((
+        input: { botId: string; brief: string },
+        callId: string,
+      ) => Promise<{ runId: string; threadId: string }>)
+    | undefined;
   readonly userId: UserId;
   readonly scope?: import("@avenire/contracts").ChatScope | undefined;
   readonly threadId: ThreadId;
@@ -34,7 +46,7 @@ export interface RuthTurn {
   readonly existingVisuals: PageContextResult["existingVisuals"];
 }
 export const chatToolNames = Object.keys(ruthToolSpecs).filter(
-  (name) => !["load_skill", "get_page_context", "ask_user"].includes(name),
+  (name) => !["load_skill", "get_page_context", "ask_user", "delegate_specialist"].includes(name),
 );
 export const createRuthTools = (
   services: Context.Context<RuthToolServices>,
@@ -83,6 +95,14 @@ export const createRuthTools = (
       }),
     }),
     ask_user: tool(askUserSpec),
+    ...(turn.delegate
+      ? {
+          delegate_specialist: tool({
+            ...delegateSpec,
+            execute: (input, { toolCallId }) => turn.delegate!(input, toolCallId),
+          }),
+        }
+      : {}),
   };
   return { tools: boundTools, toolApproval };
 };

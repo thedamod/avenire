@@ -352,7 +352,7 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
           letterSpacing: -0.56,
         }}
       >
-        Chats and Tasks
+        Activity
       </Text>
       <View style={{ height: 44 }}>
         <ScrollView

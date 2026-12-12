@@ -1,13 +1,15 @@
 "use client";
 
-import { botActivity, botFor, bots, type Bot } from "@avenire/client-runtime/bots";
+import { botActivity, botFor, type Bot } from "@avenire/client-runtime/bots";
 import { call, invalidate } from "@avenire/client-runtime/rpc";
 import type { ChatBot, RuthThread, FolderId } from "@avenire/contracts";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@avenire/ui/components/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@avenire/ui/components/popover";
 import {
   ArrowLeft,
-  CalendarDays,
+  Notebook,
+  StickyNote,
+  Files,
   ChevronDown,
   ChevronRight,
   Ellipsis,
@@ -32,41 +34,10 @@ import { ScheduleTaskDialog } from "../tasks/ScheduleTaskDialog";
 import { describeSchedule } from "../tasks/schedule";
 import styles from "./bots.module.css";
 
-function Avatar({ bot, size }: { bot: Bot; size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
-      {bot.id === "ava" ? (
-        <>
-          <path
-            d="M34 10C40 17 37 30 29 35C21 40 9 36 5 28C1 19 6 9 14 5C22 1 30 4 34 10Z"
-            fill={bot.color}
-          />
-          <path
-            d="M26 8q5 2 6.5 6"
-            fill="none"
-            stroke="#152524"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-          />
-        </>
-      ) : (
-        <rect
-          x="5"
-          y="6"
-          width="30"
-          height="29"
-          rx="7"
-          transform="rotate(-15 20 20)"
-          fill={bot.color}
-        />
-      )}
-      <g transform="rotate(-22 20 21)" fill="#18151F">
-        <rect x="15" y="17" width="3" height="8" rx="1.5" />
-        <rect x="22" y="17" width="3" height="8" rx="1.5" />
-      </g>
-    </svg>
-  );
-}
+import { profiles } from "@avenire/contracts";
+import { useSettings } from "../settings/SettingsProvider";
+import { BotAvatar as Avatar } from "./BotAvatar";
+import { blankBot, BotEditor } from "./BotEditor";
 
 type Page =
   | "Bots"
@@ -74,17 +45,20 @@ type Page =
   | "Activity"
   | "Routines"
   | "Computer"
-  | "Advanced"
+  | "Edit bot"
+  | "New bot"
   | "Navigation";
 type Props = {
   thread?: RuthThread | undefined;
   folderId?: FolderId | undefined;
-  mode: "desktop" | "phone" | "drawer";
+  mode: "desktop" | "phone" | "drawer" | "home";
 };
 
 export function BotMenu({ thread, folderId, mode }: Props) {
-  const active = botFor(thread?.botId);
-  const first = mode === "drawer" ? "Navigation" : mode === "desktop" ? "Bots" : "Activity";
+  const settings = useSettings().data?.settings;
+  const active = botFor(thread?.botId, settings);
+  const first =
+    mode === "drawer" ? "Navigation" : mode === "desktop" || mode === "home" ? "Bots" : "Activity";
   const [page, setPage] = useState<Page>(first);
   const [bot, setBot] = useState<Bot>(active);
   const [open, setOpen] = useState(false);
@@ -136,11 +110,27 @@ export function BotMenu({ thread, folderId, mode }: Props) {
       ) : (
         <Dialog open={open} onOpenChange={change}>
           <DialogTrigger
-            className={mode === "drawer" ? styles.circle : styles.phoneTrigger}
-            aria-label={mode === "drawer" ? "Open navigation" : `${active.name} activity`}
+            className={
+              mode === "drawer"
+                ? styles.circle
+                : mode === "home"
+                  ? styles.home
+                  : styles.phoneTrigger
+            }
+            aria-label={
+              mode === "drawer"
+                ? "Open navigation"
+                : mode === "home"
+                  ? "Choose a bot"
+                  : `${active.name} activity`
+            }
           >
             {mode === "drawer" ? (
               <Menu size={20} />
+            ) : mode === "home" ? (
+              <>
+                <Avatar bot={active} size={32} /> Bots <ChevronDown size={15} />
+              </>
             ) : (
               <>
                 <Avatar bot={active} size={46} />
@@ -195,6 +185,8 @@ function BotPanel({
   schedule: () => void;
 }) {
   const api = useApi();
+  const bots = profiles(useSettings().data?.settings);
+  const [draft] = useState(() => (page === "New bot" ? blankBot() : bot));
   const router = useRouter();
   const data = useActivityData("tasks");
   const { routines, sessions, active, history } = botActivity(
@@ -240,6 +232,28 @@ function BotPanel({
       Some activity couldn’t load. Retry
     </button>
   );
+  if (page === "Edit bot" || page === "New bot")
+    return (
+      <div className={styles.scroll}>
+        <BotEditor
+          initial={draft}
+          onSave={choose}
+          onCancel={() =>
+            page === "Edit bot"
+              ? go("Bot details")
+              : mode === "drawer"
+                ? go("Navigation")
+                : go("Bots")
+          }
+        />
+      </div>
+    );
+  const add = (
+    <button className={styles.back} onClick={() => go("New bot")}>
+      <Plus size={18} />
+      New bot
+    </button>
+  );
   if (page === "Navigation") {
     const chats = (data.threads.data ?? []).filter(
       (t) => t.kind === "chat" && t.title.toLowerCase().includes(search?.toLowerCase() ?? ""),
@@ -254,17 +268,35 @@ function BotPanel({
                 <House />
                 Home
               </Link>
-              {bots.map((item) => (
-                <button key={item.id} onClick={() => choose(item)}>
-                  <Avatar bot={item} size={28} />
-                  {item.name}
-                </button>
-              ))}
-              <Link href="/tasks" onClick={close}>
-                <CalendarDays />
-                Chats and tasks
+              <Link href="/?tab=notebooks" onClick={close}>
+                <Notebook />
+                Notebooks
+              </Link>
+              <Link href="/?tab=notes" onClick={close}>
+                <StickyNote />
+                Notes
+              </Link>
+              <Link href="/?tab=sources" onClick={close}>
+                <Files />
+                Sources
               </Link>
             </nav>
+          ) : null}
+          {search === undefined ? (
+            <>
+              <div className={styles.bar}>
+                <h3>Bots</h3>
+                {add}
+              </div>
+              <nav className={styles.botLinks}>
+                {bots.map((item) => (
+                  <button key={item.id} onClick={() => choose(item)}>
+                    <Avatar bot={item} size={28} />
+                    {item.name}
+                  </button>
+                ))}
+              </nav>
+            </>
           ) : (
             <input
               autoFocus
@@ -275,7 +307,7 @@ function BotPanel({
               onChange={(e) => setSearch(e.target.value)}
             />
           )}
-          <h3>Chats</h3>
+          <h3>Recent conversations</h3>
           {warning}
           {chats.map((t) => (
             <Link onClick={close} className={styles.chat} key={t.id} href={`/chat/${t.id}`}>
@@ -305,24 +337,51 @@ function BotPanel({
   if (page === "Bots")
     return (
       <>
-        <h3>Bots</h3>
-        <div className="flex">
-          {bots.map((item) => {
-            const live = botActivity(item, [], [], data.runs.data).active;
-            return (
-              <button className={styles.choice} key={item.id} onClick={() => choose(item)}>
-                <span className="relative">
-                  <Avatar size={58} bot={item} />
-                  <i
-                    aria-label={live ? "Active run" : "No active run"}
-                    className={live ? "bg-green-400" : "bg-neutral-500"}
-                  />
-                </span>
-                {item.name}
-              </button>
-            );
-          })}
+        <div className={styles.bar}>
+          <h3>Bots</h3>
+          {mobile && dismiss}
         </div>
+        {mobile ? (
+          <div className={styles.scroll}>
+            {bots.map((item) => (
+              <button key={item.id} className={styles.row} onClick={() => choose(item)}>
+                <Avatar bot={item} size={60} />
+                <span className="flex-1">
+                  <strong>{item.name}</strong>
+                  <small>{item.role}</small>
+                </span>
+                <ChevronRight size={16} />
+              </button>
+            ))}
+            <button className={styles.row} onClick={() => go("New bot")}>
+              <span className="grid w-[60px] place-items-center">
+                <Plus size={22} />
+              </span>
+              <strong className="flex-1">New bot</strong>
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className={styles.grid}>
+              {bots.map((item) => {
+                const live = botActivity(item, [], [], data.runs.data).active;
+                return (
+                  <button className={styles.choice} key={item.id} onClick={() => choose(item)}>
+                    <span className="relative">
+                      <Avatar size={58} bot={item} />
+                      <i
+                        aria-label={live ? "Active run" : "No active run"}
+                        className={live ? "bg-green-400" : "bg-neutral-500"}
+                      />
+                    </span>
+                    {item.name}
+                  </button>
+                );
+              })}
+            </div>
+            {add}
+          </>
+        )}
       </>
     );
   const row = (title: string, description: string, end: ReactNode = <ChevronRight size={16} />) => (
@@ -348,11 +407,11 @@ function BotPanel({
     <>
       <div className={styles.bar}>
         {mobile && activity ? (
-          mode === "drawer" ? (
+          mode === "drawer" || mode === "home" ? (
             <button
               aria-label="Navigation"
               className={styles.circle}
-              onClick={() => go("Navigation")}
+              onClick={() => go(mode === "home" ? "Bots" : "Navigation")}
             >
               <ArrowLeft size={20} />
             </button>
@@ -397,35 +456,13 @@ function BotPanel({
           </div>
         </div>
         {warning}
-        {loading && page !== "Bot details" && page !== "Advanced" && (
-          <p role="status">Loading activity…</p>
-        )}
+        {loading && page !== "Bot details" && <p role="status">Loading activity…</p>}
         {page === "Bot details" && (
           <>
             {!mobile && section("Activity", "Chats and recent runs")}
             {section("Routines", "Manage scheduled work")}
             {section("Computer", "View Cloud activity and access")}
-            {section("Advanced", "Identity, context and permissions")}
-          </>
-        )}
-        {page === "Advanced" && (
-          <>
-            <h3>Identity</h3>
-            <div className={styles.row}>{row(bot.name, bot.role, null)}</div>
-            <h3>Context and permissions</h3>
-            <div className={styles.row}>
-              {row("Memory", "Messages in the current chat and sources from your library", null)}
-            </div>
-            <div className={styles.row}>
-              {row(
-                "Library access",
-                "New chats ask before making file changes. Manage full access in Chat actions.",
-                null,
-              )}
-            </div>
-            <div className={styles.row}>
-              {row("Model", "Choose Ruth or Ruth Fast in the composer.", null)}
-            </div>
+            {section("Edit bot", "Avatar, instructions and delegation")}
           </>
         )}
         {page === "Routines" && (

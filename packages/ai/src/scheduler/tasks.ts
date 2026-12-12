@@ -1,3 +1,4 @@
+import { readProfiles } from "../agents/bot-profile.ts";
 import { AssetStore } from "../outputs/assets.ts";
 import {
   BotId,
@@ -219,6 +220,11 @@ export const CloudTasksLive = Layer.effect(
       }),
       create: Effect.fn("CloudTasks.create")(function* (userId, input) {
         const now = yield* DateTime.now;
+        if (
+          input.botId?.startsWith("bot_") &&
+          !(yield* readProfiles(database, userId)).some((b) => b.id === input.botId)
+        )
+          return yield* new NotFound({ entity: "Bot", id: input.botId });
         const next = yield* validateSchedule(input.schedule, input.timeZone, now);
         const id = yield* newId(CloudTaskId).pipe(Effect.provideService(Crypto.Crypto, crypto));
         const [row] = yield* database.use((db) =>

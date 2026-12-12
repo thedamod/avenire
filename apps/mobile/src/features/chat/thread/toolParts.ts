@@ -284,6 +284,10 @@ export function toolEntry(part: LooseToolPart): WorkEntry {
     case "screen_read":
       label = "Read the screen";
       break;
+    case "delegate_specialist":
+      label = busy ? "Asking a specialist" : "Sent to a specialist";
+      detail = text(part.input, "brief") ?? null;
+      break;
     case "load_skill":
       label = busy ? "Preparing" : "Prepared the task";
       break;

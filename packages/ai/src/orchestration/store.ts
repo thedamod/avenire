@@ -168,6 +168,41 @@ const makeStore = Effect.gen(function* () {
         return isDeepStrictEqual(prior.input, JSON.parse(JSON.stringify(input)))
           ? ({ kind: "accepted", runId: prior.id } as const)
           : ({ kind: "conflict" } as const);
+      // A parked parent resumes against its last assistant message. Interleaving
+      // another turn could attach the result to a different request.
+      const pending = await tx
+        .select({
+          results: botRun.results,
+          status: botRun.status,
+          parent: botRun.parentRunId,
+          waiting: botRun.waitingForMessageId,
+        })
+        .from(botRun)
+        .where(
+          and(
+            eq(botRun.userId, userId),
+            eq(botRun.threadId, thread.id),
+            inArray(botRun.status, ["queued", "running", "waiting-for-children", "needs-input"]),
+          ),
+        );
+      const reply = request.message;
+      if (
+        pending.some(
+          (run) =>
+            run.status === "waiting-for-children" ||
+            (run.status !== "needs-input" && run.results.length > 0) ||
+            (run.parent &&
+              !(
+                reply &&
+                typeof reply === "object" &&
+                "role" in reply &&
+                reply.role === "assistant" &&
+                "id" in reply &&
+                reply.id === run.waiting
+              )),
+        )
+      )
+        return { kind: "busy" } as const;
       const [run] = await tx
         .insert(botRun)
         .values({
@@ -185,6 +220,10 @@ const makeStore = Effect.gen(function* () {
     });
     if (receipt.kind === "missing")
       return yield* new NotFound({ entity: "Thread", id: request.threadId });
+    if (receipt.kind === "busy")
+      return yield* new OrchestrationError({
+        reason: "Wait for the current turn or answer its pending question first.",
+      });
     if (receipt.kind === "conflict")
       return yield* new OrchestrationError({
         reason: "That command ID already belongs to another request.",
@@ -299,6 +338,9 @@ const makeStore = Effect.gen(function* () {
         .select({ id: botRun.id, userId: botRun.userId })
         .from(botRun)
         .where(sql`${botRun.status} = 'queued'
+        and not exists (select 1 from bot_run parked where parked.thread_id = ${botRun.threadId}
+          and parked.id <> ${botRun.id} and (parked.status = 'waiting-for-children'
+          or (parked.status = 'queued' and jsonb_array_length(parked.results) > 0)))
         and not exists (select 1 from bot_run active where active.user_id = ${botRun.userId}
           and active.bot_id = ${botRun.botId} and active.status = 'running')
         and not exists (select 1 from ${cloudRun} where ${cloudRun.userId} = ${botRun.userId}

@@ -1,5 +1,6 @@
 /** Preferences and account usage are read through the verified transport session. */
 import {
+  saveProfile,
   Conflict,
   NotFound,
   type ApiError,
@@ -137,9 +138,11 @@ export const SettingsLive = Layer.effect(
             .from(userSettings)
             .where(eq(userSettings.userId, viewer.id));
           const old = row?.preferences ?? defaultSettings();
+          const { bot, ...rest } = patch;
           const preferences: UserSettings = {
             ...old,
-            ...patch,
+            ...rest,
+            ...(bot ? { bots: saveProfile(old, bot) } : {}),
             notifications: { ...old.notifications, ...patch.notifications },
           };
           const schedule = digestSchedule(preferences.resultsReadyBy);
