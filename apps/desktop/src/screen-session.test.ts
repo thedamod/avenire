@@ -49,6 +49,8 @@ const mocks = vi.hoisted(() => {
     nativeRequest: vi.fn(async (_method: string, _params?: unknown): Promise<any> => ({})),
     nativeCapture: vi.fn(async (): Promise<any> => ({})),
     nativeCreated: vi.fn(),
+    nativeDisposed: vi.fn(),
+    failNative: () => {},
     activeScreen: "left",
     pointer: { x: -100, y: 100 },
     displays,
@@ -164,13 +166,14 @@ vi.mock("./native-overlay.ts", () => ({
     executable: "/fake",
   }),
   NativeOverlay: class {
-    constructor() {
+    constructor(_config: unknown, _dismiss: unknown, _invalidate: unknown, fail: () => void) {
+      mocks.failNative = fail;
       mocks.nativeCreated();
     }
     available = true;
     request = mocks.nativeRequest;
     capture = mocks.nativeCapture;
-    dispose = vi.fn();
+    dispose = mocks.nativeDisposed;
   },
 }));
 vi.mock("electron", () => ({
@@ -346,6 +349,32 @@ it("keeps disabled screen reads discoverable without native startup; checks owne
   });
   // Pointer movement during acquisition cannot relabel a frame from another monitor.
   expect((await read()).capture.screenId).toBe("right");
+  // Remove must discard the retained pixels and interactive figure, even on refocus.
+  const beforeRemove = await context();
+  await mocks.ipc.get("avenire:native-overlay-clear")!(event, beforeRemove.sessionId);
+  expect(mocks.nativeDisposed).toHaveBeenCalledOnce();
+  expect((await context()).capture).toBeNull();
+  await expect(
+    mocks.ipc.get("avenire:read-screen")!(event, beforeRemove.sessionId),
+  ).rejects.toThrow("Stale");
+
+  // A native crash during the final permission lookup must prevent pixel delivery.
+  mocks.nativeCapture.mockImplementationOnce(async () => {
+    mocks.session.fetch.mockImplementationOnce(async () => {
+      mocks.failNative();
+      return Response.json(grant);
+    });
+    return {
+      screenId: mocks.activeScreen,
+      data: "secret",
+      mimeType: "image/png",
+      capturedAt: "now",
+      width: 100,
+      height: 100,
+    };
+  });
+  await expect(read()).rejects.toThrow("Stale");
+  expect((await context()).capture).toBeNull();
   const disconnected = mocks.displays[0]!;
   mocks.nativeCapture.mockImplementationOnce(async () => {
     mocks.displays.shift();

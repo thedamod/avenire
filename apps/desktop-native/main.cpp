@@ -113,8 +113,8 @@ public:
     explicit Engine(QRect bounds) : bounds(bounds) {
         selected = QGuiApplication::primaryScreen();
         require(selected, "No graphical screen available");
-        init(overlay, "Overlay.qml", "Ruth annotations");
-        init(visual, "Visual.qml", "Ruth visualization");
+        init(overlay, "Overlay.qml", "Ava annotations");
+        init(visual, "Visual.qml", "Ava visualization");
         visual.resize(320, 320);
         connect(&visual, &QQuickWindow::frameSwapped, this, [this] { ++visualFrames; });
         connect(visual.rootObject(), SIGNAL(dismissRequested()), this, SLOT(dismiss()));

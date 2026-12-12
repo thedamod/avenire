@@ -1808,9 +1808,12 @@ ipcMain.handle("avenire:read-screen", async (event, id: unknown) => {
         width: right - left,
         height: bottom - top,
       });
+      if (capture.screenId !== promptNativeScreenId)
+        throw new Error("Stale native display selection");
       const observation = await readNativeObservation(native, capture.screenId);
       if (currentNative(event, id) !== native) throw new Error("Stale native overlay session");
       await verify();
+      if (currentNative(event, id) !== native) throw new Error("Stale native overlay session");
       verifyDisplay();
       promptCaptureContext = {
         sessionId: promptGeneration,
@@ -1901,7 +1904,10 @@ ipcMain.handle("avenire:native-overlay-annotate", async (event, id: unknown, val
   await native?.request("annotate", { items });
 });
 ipcMain.handle("avenire:native-overlay-clear", async (event, id: unknown) => {
-  await currentNative(event, id)?.request("clear");
+  // Remove ends the whole screen session, including retained pixels, figures
+  // and the permission timer. Keep the text prompt open.
+  currentNative(event, id);
+  endNativePrompt();
 });
 ipcMain.handle(
   "avenire:native-overlay-visualize",

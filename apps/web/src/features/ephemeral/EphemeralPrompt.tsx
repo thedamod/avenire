@@ -122,6 +122,7 @@ export function EphemeralPrompt({
     if (!standalone) return;
     const bridge = window.avenire;
     let active = true;
+    let revision = 0;
     const readScreen = async () => {
       if (!active || screenOptOut.current) throw new Error("Screen context disabled");
       const generation = questionGeneration.current;
@@ -147,6 +148,7 @@ export function EphemeralPrompt({
         !fresh.capture
       )
         throw new Error("Screen session closed");
+      revision++;
       presentations.current.reset();
       setPresentationFailures(new Map());
       setScreenContext(fresh.capture);
@@ -155,11 +157,9 @@ export function EphemeralPrompt({
       setNativeError(null);
       return fresh.capture;
     };
-    let revision = 0;
     const refresh = () => {
       const current = ++revision;
       input.current?.focus();
-      entry.setScreenReader(undefined);
       if (!bridge) return;
       void Promise.all([
         bridge.nativeOverlayAvailable?.() ?? Promise.resolve(false),
@@ -169,18 +169,30 @@ export function EphemeralPrompt({
           if (!active || current !== revision) return;
           if (captureSession.current !== context.sessionId) {
             captureSession.current = context.sessionId;
-            screenOptOut.current = false;
+            // Removing a screenshot rotates the native session. Keep the opt-out
+            // for this prompt until it closes, including across focus changes.
             presentations.current.reset();
             setPresentationFailures(new Map());
           }
           entry.setScreenReader(available && !screenOptOut.current ? readScreen : undefined);
-          entry.setScreenContext(undefined);
-          setScreenContext(screenOptOut.current ? null : context.capture);
-          setNativeSession(context.sessionId);
+          // A focus event must not discard a pending tool continuation or
+          // reattach pixels from a previous question.
+          if (
+            screenOptOut.current ||
+            entry.screenContext?.capturedAt !== context.capture?.capturedAt
+          ) {
+            entry.setScreenContext(undefined);
+            setScreenContext(null);
+          }
+          setNativeSession(screenOptOut.current ? null : context.sessionId);
           setNativeError(context.error ?? (available ? null : "Native overlay unavailable"));
         })
         .catch(() => {
-          if (active && current === revision) setNativeError("Native overlay unavailable");
+          if (!active || current !== revision) return;
+          entry.setScreenReader(undefined);
+          entry.setScreenContext(undefined);
+          setScreenContext(null);
+          setNativeError("Native overlay unavailable");
         });
     };
     refresh();
@@ -188,10 +200,13 @@ export function EphemeralPrompt({
       if (!active || captureSession.current !== id) return;
       // Native failure may invalidate the view before its pending IPC rejection arrives.
       presentations.current.invalidate();
-      questionGeneration.current++;
-      entry.setScreenContext(undefined);
       setScreenContext(null);
-      void entry.chat.stop();
+      // The old figure can expire while a new, text-only answer is streaming.
+      if (entry.screenContext) {
+        questionGeneration.current++;
+        entry.setScreenContext(undefined);
+        void entry.chat.stop();
+      }
     });
     const shown = bridge?.onPromptShown?.(refresh);
     const hidden = bridge?.onPromptHidden?.(() => {
@@ -518,7 +533,11 @@ export function EphemeralPrompt({
               setPresentationFailures(new Map());
               entry.setScreenContext(undefined);
               setScreenContext(null);
-              if (nativeSession !== null) void window.avenire?.clearNativeOverlay?.(nativeSession);
+              setNativeSession(null);
+              if (nativeSession !== null)
+                void window.avenire?.clearNativeOverlay?.(nativeSession).catch(() => {
+                  setNativeError("Native overlay unavailable");
+                });
             }}
           >
             Remove
