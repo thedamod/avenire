@@ -49,6 +49,17 @@ export const CloudTaskSchedule = Schema.Union([
 ]);
 export type CloudTaskSchedule = typeof CloudTaskSchedule.Type;
 
+/** The assistant can propose the same morning schedules as the routine form. */
+export const RoutineRequest = Schema.Struct({
+  title: Schema.NonEmptyString.check(Schema.isMaxLength(200), Schema.isPattern(/\S/)),
+  prompt: Schema.NonEmptyString.check(Schema.isMaxLength(20000), Schema.isPattern(/\S/)),
+  repeat: Schema.Literals(["tonight", "nightly", "weeknights"]),
+  readyBy: Schema.String.check(Schema.isPattern(/^(?:0[5-9]|10):[0-5][0-9]$/)),
+  timeZone: Schema.NonEmptyString.check(Schema.isMaxLength(100)),
+  sources: Schema.Literals(["captures", "selection", "none"]),
+});
+export type RoutineRequest = typeof RoutineRequest.Type;
+
 export const CloudTaskDelivery = Schema.Struct({ email: Schema.Boolean });
 export type CloudTaskDelivery = typeof CloudTaskDelivery.Type;
 

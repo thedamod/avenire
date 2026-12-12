@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readProfiles } from "../agents/bot-profile.ts";
 import { AssetStore } from "../outputs/assets.ts";
 import {
@@ -50,6 +51,7 @@ export class CloudTasks extends Context.Service<
     readonly create: (
       userId: UserId,
       input: CloudTaskInput,
+      approval?: { threadId: string; toolCallId: string },
     ) => Effect.Effect<ContractTask, CloudTasksError>;
     readonly update: (
       userId: UserId,
@@ -218,7 +220,7 @@ export const CloudTasksLive = Layer.effect(
           }),
         )).map(taskToContract);
       }),
-      create: Effect.fn("CloudTasks.create")(function* (userId, input) {
+      create: Effect.fn("CloudTasks.create")(function* (userId, input, approval) {
         const now = yield* DateTime.now;
         if (
           input.botId?.startsWith("bot_") &&
@@ -226,7 +228,15 @@ export const CloudTasksLive = Layer.effect(
         )
           return yield* new NotFound({ entity: "Bot", id: input.botId });
         const next = yield* validateSchedule(input.schedule, input.timeZone, now);
-        const id = yield* newId(CloudTaskId).pipe(Effect.provideService(Crypto.Crypto, crypto));
+        // A replay of an approved tool call must never enqueue a second routine.
+        const id = approval
+          ? CloudTaskId.make(
+              "routine_" +
+                createHash("sha256")
+                  .update(JSON.stringify([userId, approval.threadId, approval.toolCallId]))
+                  .digest("hex"),
+            )
+          : yield* newId(CloudTaskId).pipe(Effect.provideService(Crypto.Crypto, crypto));
         const [row] = yield* database.use((db) =>
           db
             .insert(cloudTask)
@@ -236,10 +246,12 @@ export const CloudTasksLive = Layer.effect(
               userId,
               nextRunAt: input.enabled ? nextDate(next) : null,
             })
+            .onConflictDoNothing({ target: cloudTask.id })
             .returning(),
         );
-        if (!row) return yield* new NotFound({ entity: "CloudTask", id });
-        return taskToContract(row);
+        const saved = row ?? (yield* ownedTask(userId, id));
+        if (saved.retiredAt) return yield* new NotFound({ entity: "CloudTask", id });
+        return taskToContract(saved);
       }),
       update: Effect.fn("CloudTasks.update")(function* (userId, taskId, patch) {
         const now = yield* DateTime.now;

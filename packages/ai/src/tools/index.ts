@@ -3,7 +3,7 @@
  * server-side `execute` (see `ruth.ts`, `skills.ts`). Kept free of server
  * dependencies so clients can derive their message types from it.
  */
-import { ChatBot, PageContext } from "@avenire/contracts";
+import { ChatBot, PageContext, RoutineRequest } from "@avenire/contracts";
 import { ruthKitSpecs, ruthSandboxSpecs } from "./specs.ts";
 import { tool } from "ai";
 import * as Schema from "effect/Schema";
@@ -50,6 +50,13 @@ export const specialistTaskSpec = (stop: boolean) => ({
     }),
   ),
 });
+export const scheduleRoutineSpec = {
+  description:
+    "Propose one study routine only when asked to schedule. It needs approval. Use a self-contained prompt. readyBy is local 24-hour HH:mm from 05:00 to 10:59. Work starts two hours earlier. tonight means the next such start, weeknights delivers Mon–Fri. Use captures for daily captures, selection for this conversation’s selected files or notebooks, or none. Never claim success before the tool returns.",
+  inputSchema: standardSchema(Schema.Struct(RoutineRequest.fields)),
+  outputSchema: standardSchema(Schema.Struct({ taskId: Schema.String, nextRunAt: Schema.String })),
+};
+
 export const delegateSpec = {
   description:
     "Hand off a self-contained brief to a listed specialist. Call alone, without asking a question or requesting approval in the same step. Wait for the result before replying.",
@@ -100,5 +107,6 @@ export const ruthToolSpecs = {
   task_status: tool(specialistTaskSpec(false)),
   task_cancel: tool(specialistTaskSpec(true)),
   delegate_specialist: tool(delegateSpec),
+  schedule_routine: tool(scheduleRoutineSpec),
 };
 export type RuthTools = typeof ruthToolSpecs;

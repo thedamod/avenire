@@ -279,6 +279,8 @@ export const recordingDatabase = (events: string[] = []) => {
                   Number(row.scheduledFor) === Number(values.scheduledFor) &&
                   row.attempt === values.attempt,
               );
+            if (name === "cloud_task" && values.id)
+              existing = rows(name).find((row) => row.id === values.id);
             if (name === "cloud_task" && values.builtin)
               existing = rows(name).find(
                 (row) => row.userId === values.userId && row.builtin === values.builtin,

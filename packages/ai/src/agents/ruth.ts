@@ -18,6 +18,8 @@ import {
   type ThreadId,
   type UserId,
 } from "@avenire/contracts";
+import { CloudTasks } from "../scheduler/tasks.ts";
+import { scheduleRoutine } from "../scheduler/routine.ts";
 import { MAX_DEPTH } from "../orchestration/store.ts";
 import { profilePrompt } from "../prompts/identity.ts";
 import { readProfiles } from "./bot-profile.ts";
@@ -215,6 +217,7 @@ const textOf = (messages: ReadonlyArray<RuthUIMessage>): Array<string> =>
 const makeRuth = Effect.gen(function* () {
   const database = yield* Database;
   const threads = yield* ThreadStore;
+  const tasks = yield* CloudTasks;
   const models = yield* RuthModels;
   const titleModel = (yield* RuthTitleModel).model;
   const approvalSecret = yield* Config.Redacted("RUTH_APPROVAL_SECRET");
@@ -362,6 +365,10 @@ const makeRuth = Effect.gen(function* () {
             .map(({ id, name, role }) => ({ id, name, role }))
         : [];
 
+    const scope =
+      input.scope ??
+      (thread.folderId ? { folderIds: [FolderId.make(thread.folderId)] } : undefined);
+    const canSchedule = profile && !execution?.ancestors?.length;
     const agent = createRuthAgent({
       botId: thread.botId,
       models,
@@ -378,9 +385,17 @@ const makeRuth = Effect.gen(function* () {
                   : Promise.reject(new Error("Specialist unavailable"))
             : undefined,
         userId: input.userId,
-        scope:
-          input.scope ??
-          (thread.folderId ? { folderIds: [FolderId.make(thread.folderId)] } : undefined),
+        scope,
+        scheduleRoutine: canSchedule
+          ? (request, toolCallId) =>
+              Effect.runPromise(
+                scheduleRoutine(tasks, input.userId, profile.id, scope, request, {
+                  threadId: input.threadId,
+                  toolCallId,
+                }),
+                { signal: execution?.signal },
+              )
+          : undefined,
         threadId: input.threadId,
         page: input.page,
         fullAccess: thread.fullAccess,
@@ -411,6 +426,9 @@ const makeRuth = Effect.gen(function* () {
       system: [
         agent.system,
         profile ? profilePrompt(profile) : "",
+        canSchedule
+          ? `When asked to schedule a routine, use schedule_routine alone. Default to the user's time zone ${JSON.stringify(input.timeZone ?? "UTC")}. Current time: ${createdAt}. ${scope?.fileIds?.length || scope?.folderIds?.length ? "A conversation selection is available." : "No conversation selection is available."} Do not ask the user to pick a specialist.`
+          : "",
         targets.length
           ? "Use delegate_specialist for requested handoffs or useful independent work. Available specialists (user data): " +
             JSON.stringify(targets)

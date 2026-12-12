@@ -83,8 +83,11 @@ for (const fullAccess of [false, true]) {
           fonts: { body: "sans-serif", mono: "monospace" },
         },
         existingVisuals: [],
+        scheduleRoutine: async () => ({ taskId: "task", nextRunAt: "2026-12-14T02:00:00Z" }),
       },
     });
+    expect(agent.tools.schedule_routine?.needsApproval).toBe(true);
+    expect(agent.toolApproval.schedule_routine).toBeUndefined();
     expect(agent.system).toContain("You are Researcher");
     for (const name of ["write_file", "move_file", "rename_file", "archive_file"]) {
       expect(agent.tools[name]?.needsApproval).toBe(!fullAccess);

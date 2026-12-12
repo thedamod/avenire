@@ -1,5 +1,5 @@
 /** Bind the shared tool backbone to one request; local tools supply skills and page context. */
-import type { PageContext, ThreadId, UserId } from "@avenire/contracts";
+import type { RoutineRequest, PageContext, ThreadId, UserId } from "@avenire/contracts";
 import type { ChatSandboxes } from "@avenire/cloud/chat-sandbox";
 import { WIDGET_THEME_TOKENS } from "@avenire/ui/tokens";
 import type { ImageTransport } from "./images.ts";
@@ -11,6 +11,7 @@ import type { RuthKitServices } from "./library.ts";
 import { tool, type ToolSet } from "ai";
 import type * as Context from "effect/Context";
 import {
+  scheduleRoutineSpec,
   specialistTaskSpec,
   delegateSpec,
   askUserSpec,
@@ -32,6 +33,9 @@ export type RuthToolServices =
   | ChatSandboxes
   | AssetStore;
 export interface RuthTurn {
+  readonly scheduleRoutine?:
+    | ((input: RoutineRequest, callId: string) => Promise<{ taskId: string; nextRunAt: string }>)
+    | undefined;
   readonly manageChild?:
     | ((
         runId: string,
@@ -58,6 +62,7 @@ export const chatToolNames = Object.keys(ruthToolSpecs).filter(
       "load_skill",
       "get_page_context",
       "ask_user",
+      "schedule_routine",
       "delegate_specialist",
       "task_status",
       "task_cancel",
@@ -110,6 +115,15 @@ export const createRuthTools = (
       }),
     }),
     ask_user: tool(askUserSpec),
+    ...(turn.scheduleRoutine
+      ? {
+          schedule_routine: tool({
+            ...scheduleRoutineSpec,
+            needsApproval: true,
+            execute: (input, { toolCallId }) => turn.scheduleRoutine!(input, toolCallId),
+          }),
+        }
+      : {}),
     ...(turn.manageChild
       ? {
           task_status: tool({

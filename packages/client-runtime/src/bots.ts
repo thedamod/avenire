@@ -1,4 +1,5 @@
 import {
+  RoutineRequest,
   defaultBots,
   profiles,
   type BotProfile,
@@ -7,6 +8,8 @@ import {
   type RuthThread,
   type UserSettings,
 } from "@avenire/contracts";
+
+import * as Schema from "effect/Schema";
 
 export type Bot = BotProfile;
 export const botFor = (id?: string, settings?: UserSettings) =>
@@ -117,4 +120,18 @@ export function routineTitle(name: string, prompt: string) {
   return (
     name.trim() || (firstLine.length > 72 ? firstLine.slice(0, 71).trimEnd() + "…" : firstLine)
   );
+}
+
+export function routineApproval(input: unknown) {
+  if (!Schema.is(RoutineRequest)(input)) return { label: "Routine", detail: "Invalid schedule" };
+  const cadence = { tonight: "Once", nightly: "Every day", weeknights: "Mon–Fri" }[input.repeat];
+  const sources = {
+    captures: "Today’s captures",
+    selection: "Selected files and notebooks",
+    none: "No attached sources",
+  }[input.sources];
+  return {
+    label: input.title,
+    detail: `${cadence} · ready by ${input.readyBy} (${input.timeZone}) · ${sources}\n${input.prompt}`,
+  };
 }
