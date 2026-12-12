@@ -21,7 +21,7 @@ import {
   errorMessage,
 } from "../../ui";
 import { FeatureOverlay, FeatureSheetHeader as SheetHeader } from "./FeatureOverlay";
-import { TaskScheduleForm } from "./TaskScheduleForm";
+import { RoutineForm } from "./RoutineForm";
 import { TaskErrorTray } from "./TaskErrorTray";
 import {
   runDuration,
@@ -76,7 +76,7 @@ export function TaskDetailScreen({ navigation, route }: ScreenProps<"TaskDetail"
       const thread = await createFollowUp(task);
       navigation.navigate("Chat", {
         threadId: thread.id,
-        q: `About my overnight task “${task.title}”: ${latest?.error ? `The run stopped: ${latest.error}\n\n` : ""}${value}`,
+        q: `About my routine “${task.title}”: ${latest?.error ? `The run stopped: ${latest.error}\n\n` : ""}${value}`,
       });
       setMessage("");
     } catch (cause) {
@@ -127,7 +127,7 @@ export function TaskDetailScreen({ navigation, route }: ScreenProps<"TaskDetail"
             numberOfLines={1}
             style={{ fontSize: 16, lineHeight: 20, fontWeight: "600", color: colors.fg }}
           >
-            {task?.title ?? "Overnight task"}
+            {task?.title ?? "Routine"}
           </Text>
           <Text
             variant="meta"
@@ -389,7 +389,7 @@ export function TaskDetailScreen({ navigation, route }: ScreenProps<"TaskDetail"
       </FeatureOverlay>
       <FeatureOverlay visible={editing} onClose={() => setEditing(false)} full>
         {task ? (
-          <TaskScheduleForm
+          <RoutineForm
             key={task.id}
             task={task}
             onClose={() => setEditing(false)}

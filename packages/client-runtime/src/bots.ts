@@ -95,3 +95,26 @@ export function botActivity(
   ].sort((a, b) => b.at.localeCompare(a.at));
   return { chats, routines, sessions, active, history };
 }
+
+export const routineIdeas = [
+  { label: "Recap", prompt: "Summarize today’s captures and highlight what I should review next." },
+  {
+    label: "Quiz",
+    prompt: "Make a short practice quiz from today’s notes, with answers at the end.",
+  },
+  {
+    label: "Compare",
+    prompt: "Compare today’s sources. Cite the key findings and flag any disagreements.",
+  },
+];
+
+export function routineTitle(name: string, prompt: string) {
+  const firstLine =
+    prompt
+      .trim()
+      .split(/[\n.!?]/, 1)[0]
+      ?.trim() || "Study routine";
+  return (
+    name.trim() || (firstLine.length > 72 ? firstLine.slice(0, 71).trimEnd() + "…" : firstLine)
+  );
+}

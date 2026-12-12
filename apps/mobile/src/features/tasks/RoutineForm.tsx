@@ -1,13 +1,12 @@
 import { useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { call } from "@avenire/client-runtime/rpc";
-import { useBotSettings } from "../bots/BotEditor";
-import { botFor } from "@avenire/client-runtime/bots";
+import { BotAvatar, useBotSettings } from "../bots/BotEditor";
+import { botFor, routineIdeas, routineTitle } from "@avenire/client-runtime/bots";
 import type { ChatBot, CloudTask, FolderId } from "@avenire/contracts";
 import { useApi } from "../../state/api";
 import { colors } from "../../theme/tokens";
 import {
-  Aside,
   Button,
   ErrorState,
   Icon,
@@ -80,7 +79,7 @@ function OptionButton({
 }
 
 /** Creation and editing use the same prompt encoding and hydration rules as web. */
-export function TaskScheduleForm({
+export function RoutineForm({
   task,
   botId = task?.botId ?? "ava",
   onClose,
@@ -95,13 +94,16 @@ export function TaskScheduleForm({
   const bot = botFor(botId, useBotSettings());
   const { folders, settings } = useScheduleData();
   const [initial] = useState(() => ({
-    ...(task ? fromSchedule(task.schedule) : { repeat: "weeknights" as Repeat, readyBy: "07:00" }),
+    ...(task
+      ? fromSchedule(task.schedule)
+      : {
+          repeat: "weeknights" as Repeat,
+          readyBy: settings.data?.settings.resultsReadyBy ?? "07:00",
+        }),
     ...(task
       ? fromRules(task.preHydration)
       : { folderIds: [] as FolderId[], todaysCaptures: true }),
-    ...(task
-      ? readTaskOutputs(task.prompt)
-      : { instructions: "", outputs: ["Summary", "Quiz", "Revision"] as TaskOutput[] }),
+    ...(task ? readTaskOutputs(task.prompt) : { instructions: "", outputs: [] as TaskOutput[] }),
   }));
   const [title, setTitle] = useState(task?.title ?? "");
   const [instructions, setInstructions] = useState(initial.instructions);
@@ -115,6 +117,7 @@ export function TaskScheduleForm({
   const [scheduleChanged, setScheduleChanged] = useState(false);
   const [email, setEmail] = useState(task?.delivery.email ?? false);
   const [keepWorkspace, setKeepWorkspace] = useState((task?.workspace ?? "keep") === "keep");
+  const [advanced, setAdvanced] = useState(false);
   const [more, setMore] = useState(false);
   const [choice, setChoice] = useState<"repeat" | "time">();
   const [scrolled, setScrolled] = useState(false);
@@ -122,7 +125,7 @@ export function TaskScheduleForm({
   const [error, setError] = useState<string>();
   const locked = useRef(false);
   const prompt = writeTaskOutputs(instructions, outputs);
-  const valid = title.trim().length > 0 && prompt.length > 0 && prompt.length <= 20_000;
+  const valid = instructions.trim().length > 0 && prompt.length > 0 && prompt.length <= 20_000;
   const activeFolders = (folders.data ?? []).filter(
     (folder) => folder.archivedAt === null || folderIds.includes(folder.id),
   );
@@ -135,7 +138,7 @@ export function TaskScheduleForm({
     setBusy(true);
     setError(undefined);
     const input = {
-      title: title.trim(),
+      title: routineTitle(title, instructions),
       prompt,
       network,
       schedule: task && !scheduleChanged ? task.schedule : toSchedule(repeat, readyBy),
@@ -164,7 +167,7 @@ export function TaskScheduleForm({
   }
   return (
     <View style={{ flex: 1, backgroundColor: colors.sheet }}>
-      <SheetHeader title={task ? "Edit overnight task" : "New overnight task"} onClose={onClose} />
+      <SheetHeader title={task ? "Edit routine" : "New routine"} onClose={onClose} />
       <ScrollFade color={colors.sheet} top={scrolled}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -177,26 +180,36 @@ export function TaskScheduleForm({
             gap: 18,
           }}
         >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <BotAvatar bot={bot} size={38} />
+            <Text color="fg">{bot.name}</Text>
+            {bot.id === "ava" && bot.delegation ? (
+              <Text variant="meta">Can delegate to specialists</Text>
+            ) : null}
+          </View>
           <Input
-            label="Task"
-            value={title}
-            onChangeText={setTitle}
-            maxLength={200}
-            multiline
-            placeholder="Turn today's lectures into revision material"
-            style={styles.multiline}
-          />
-          <Input
-            label="Instructions"
+            accessibilityLabel="Routine instructions"
             value={instructions}
             onChangeText={setInstructions}
             maxLength={20_000}
             multiline
-            placeholder="Keep the quiz to 8 questions and use my notes' wording."
+            placeholder={`What should ${bot.name} do for you?`}
             style={styles.multiline}
           />
+          {!task && !instructions ? (
+            <View style={styles.options}>
+              {routineIdeas.map((idea) => (
+                <OptionButton
+                  key={idea.label}
+                  label={idea.label}
+                  selected={false}
+                  onPress={() => setInstructions(idea.prompt)}
+                />
+              ))}
+            </View>
+          ) : null}
           <View style={{ gap: 8 }}>
-            <Text variant="label">{bot.name} can read</Text>
+            <Text variant="label">Sources</Text>
             {folders.loading && !folders.data ? (
               <SkeletonRow />
             ) : folders.error && !folders.data ? (
@@ -248,88 +261,99 @@ export function TaskScheduleForm({
               <Text variant="meta">No notebooks or captures selected.</Text>
             ) : null}
           </View>
-          <View style={{ gap: 8 }}>
-            <Text variant="label">Make</Text>
-            <View style={styles.options}>
-              {TASK_OUTPUTS.map((output, index) => (
-                <OptionButton
-                  key={output}
-                  label={output}
-                  icon={outputIcons[index]!}
-                  selected={outputs.includes(output)}
-                  onPress={() =>
-                    setOutputs((items) =>
-                      items.includes(output)
-                        ? items.filter((item) => item !== output)
-                        : [...items, output],
-                    )
-                  }
-                />
-              ))}
-            </View>
-          </View>
-          <View style={{ gap: 8 }}>
-            <Text variant="label">{bot.name} can change</Text>
-            <View style={styles.options}>
-              <OptionButton label="Nothing" selected={false} disabled onPress={() => {}} />
-              <OptionButton label="Propose, I accept" selected disabled onPress={() => {}} />
-              <OptionButton label="On her own" selected={false} disabled onPress={() => {}} />
-            </View>
-            <Aside>
-              <Text variant="meta">
-                Cloud proposes changes for you to accept. Per-task access controls aren't available
-                yet.
-              </Text>
-            </Aside>
-          </View>
-          <View
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: advanced }}
+            onPress={() => setAdvanced(!advanced)}
             style={{
-              minHeight: 48,
               flexDirection: "row",
+              justifyContent: "space-between",
+              minHeight: 44,
               alignItems: "center",
-              gap: 12,
-              borderTopWidth: 1,
-              borderTopColor: colors.line,
-              paddingTop: 12,
             }}
           >
-            <View style={{ flex: 1 }}>
-              <Text color="fg">Email me when it's ready</Text>
-              <Text variant="meta">The report is always on home.</Text>
-            </View>
-            <View style={{ minHeight: 44, justifyContent: "center" }}>
-              <Switch
-                value={email}
-                onValueChange={setEmail}
-                accessibilityLabel="Email me when it's ready"
+            <Text color="fg">More options</Text>
+            <Icon name={advanced ? "chevU" : "chevD"} size={15} />
+          </Pressable>
+          {advanced ? (
+            <>
+              <Input
+                label="Routine name"
+                maxLength={200}
+                value={title}
+                onChangeText={setTitle}
+                placeholder={instructions ? routineTitle("", instructions) : "Optional"}
               />
-            </View>
-          </View>
-          <View
-            style={{
-              minHeight: 48,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 12,
-              borderTopWidth: 1,
-              borderTopColor: colors.line,
-              paddingTop: 12,
-            }}
-          >
-            <View style={{ flex: 1 }}>
-              <Text color="fg">Keep {bot.name}’s workspace</Text>
-              <Text variant="meta">
-                Off deletes the sandbox after each run. Your report and files stay.
-              </Text>
-            </View>
-            <View style={{ minHeight: 44, justifyContent: "center" }}>
-              <Switch
-                value={keepWorkspace}
-                onValueChange={setKeepWorkspace}
-                accessibilityLabel={`Keep ${bot.name}’s workspace`}
-              />
-            </View>
-          </View>
+              <View style={{ gap: 8 }}>
+                <Text variant="label">Include in the report</Text>
+                <View style={styles.options}>
+                  {TASK_OUTPUTS.map((output, index) => (
+                    <OptionButton
+                      key={output}
+                      label={output}
+                      icon={outputIcons[index]!}
+                      selected={outputs.includes(output)}
+                      onPress={() =>
+                        setOutputs((items) =>
+                          items.includes(output)
+                            ? items.filter((item) => item !== output)
+                            : [...items, output],
+                        )
+                      }
+                    />
+                  ))}
+                </View>
+              </View>
+              <View
+                style={{
+                  minHeight: 48,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  borderTopWidth: 1,
+                  borderTopColor: colors.line,
+                  paddingTop: 12,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text color="fg">Email me when it's ready</Text>
+                  <Text variant="meta">The report is always on home.</Text>
+                </View>
+                <View style={{ minHeight: 44, justifyContent: "center" }}>
+                  <Switch
+                    value={email}
+                    onValueChange={setEmail}
+                    accessibilityLabel="Email me when it's ready"
+                  />
+                </View>
+              </View>
+              <View
+                style={{
+                  minHeight: 48,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  borderTopWidth: 1,
+                  borderTopColor: colors.line,
+                  paddingTop: 12,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text color="fg">Keep {bot.name}’s workspace</Text>
+                  <Text variant="meta">
+                    Off deletes the sandbox after each run. Your report and files stay.
+                  </Text>
+                </View>
+                <View style={{ minHeight: 44, justifyContent: "center" }}>
+                  <Switch
+                    value={keepWorkspace}
+                    onValueChange={setKeepWorkspace}
+                    accessibilityLabel={`Keep ${bot.name}’s workspace`}
+                  />
+                </View>
+              </View>
+            </>
+          ) : null}
           {error ? <ErrorState message={error} /> : null}
           {prompt.length > 20_000 ? (
             <ErrorState message="Instructions and output choices must fit within 20,000 characters." />
@@ -373,7 +397,7 @@ export function TaskScheduleForm({
           </Button>
         </View>
         <Button
-          accessibilityLabel={task ? "Save task" : "Schedule task"}
+          accessibilityLabel={task ? "Save changes" : "Create routine"}
           hitSlop={6}
           busy={busy}
           disabled={!valid}
@@ -381,18 +405,9 @@ export function TaskScheduleForm({
           style={{ backgroundColor: colors.accent }}
         >
           <Text style={{ color: colors["on-accent"], fontSize: 13, fontWeight: "500" }}>
-            {task ? "Save" : "Schedule"}
+            {task ? "Save changes" : "Create routine"}
           </Text>
         </Button>
-        {settings.data ? (
-          <Text variant="meta" style={{ textAlign: "center" }}>
-            {Math.max(
-              0,
-              settings.data.usage.overnightRunLimit - settings.data.usage.overnightRunsThisWeek,
-            )}{" "}
-            of {settings.data.usage.overnightRunLimit} overnight runs left this week
-          </Text>
-        ) : null}
       </View>
       <ChoiceSheet
         title="Repeat"
@@ -426,7 +441,7 @@ export function TaskScheduleForm({
 }
 const styles = StyleSheet.create({
   multiline: {
-    height: 64,
+    height: 100,
     paddingVertical: 11,
     fontSize: 15,
     lineHeight: 21,
@@ -435,7 +450,7 @@ const styles = StyleSheet.create({
   },
   options: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   option: {
-    height: 32,
+    minHeight: 38,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: colors["line-2"],

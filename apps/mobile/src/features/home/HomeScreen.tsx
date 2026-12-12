@@ -24,7 +24,6 @@ import {
   Pressable,
   Screen,
   ScrollFade,
-  SectionHeader,
   Skeleton,
   SkeletonRow,
   Text,
@@ -138,7 +137,7 @@ export function HomeScreen({ navigation, route }: ScreenProps<"Home">) {
     );
   const menuItems: { label: string; icon: IconName; action: () => void }[] = [
     {
-      label: "New overnight task",
+      label: "New routine",
       icon: "moon",
       action: () => navigation.navigate("ScheduleTask"),
     },
@@ -476,16 +475,34 @@ export function HomeScreen({ navigation, route }: ScreenProps<"Home">) {
           ) : null}
           {tab === "notebooks" ? (
             <>
-              <SectionHeader
-                title="Activity"
-                {...(!firstRun
-                  ? {
-                      action: "See all",
-                      onAction: () => navigation.navigate("Tasks"),
-                    }
-                  : {})}
-                style={{ paddingTop: 26, paddingBottom: 4 }}
-              />
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  paddingHorizontal: 20,
+                  paddingTop: 18,
+                  gap: 18,
+                }}
+              >
+                <Text style={{ flex: 1, fontWeight: "600" }}>Activity</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  style={{ minHeight: 44, alignItems: "center", flexDirection: "row", gap: 5 }}
+                  onPress={() => navigation.navigate("ScheduleTask")}
+                >
+                  <Icon name="plus" size={14} />
+                  <Text variant="label">New routine</Text>
+                </Pressable>
+                {!firstRun ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    style={{ minHeight: 44, justifyContent: "center" }}
+                    onPress={() => navigation.navigate("Tasks")}
+                  >
+                    <Text variant="label">See all</Text>
+                  </Pressable>
+                ) : null}
+              </View>
               {activity.error ? (
                 <View style={styles.error}>
                   <ErrorState

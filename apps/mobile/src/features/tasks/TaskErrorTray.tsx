@@ -74,7 +74,7 @@ export function TaskErrorTray({
         >
           <Button
             variant="secondary"
-            accessibilityLabel="Edit overnight task schedule"
+            accessibilityLabel="Edit routine"
             hitSlop={6}
             disabled={busy}
             onPress={onEdit}

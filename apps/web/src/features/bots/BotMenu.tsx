@@ -32,7 +32,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { errorMessage, useApi } from "~/lib/rpc";
 import { runHref, useActivityData, useCloudTasks } from "../tasks/activity";
-import { ScheduleTaskDialog } from "../tasks/ScheduleTaskDialog";
+import { RoutineDialog } from "../tasks/RoutineDialog";
 import { describeSchedule } from "../tasks/schedule";
 import styles from "./bots.module.css";
 
@@ -193,7 +193,7 @@ export function BotMenu({ thread, folderId, mode }: Props) {
 function NewRoutine({ botId, close }: { botId: ChatBot; close: () => void }) {
   const tasks = useCloudTasks();
   return (
-    <ScheduleTaskDialog
+    <RoutineDialog
       open
       botId={botId}
       onOpenChange={(show) => {

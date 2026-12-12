@@ -1,5 +1,6 @@
 "use client";
 
+import { Repeat2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -16,7 +17,7 @@ import { useSelection } from "~/features/library/useSelection";
 import { DesktopTitlebar, useTitlebarSlots } from "~/features/desktop/titlebar";
 import { ActivityList } from "~/features/tasks/ActivityList";
 import { useActivity } from "~/features/tasks/activity";
-import { ScheduleTaskDialog } from "~/features/tasks/ScheduleTaskDialog";
+import { RoutineDialog } from "~/features/tasks/RoutineDialog";
 import { useLocalSet } from "~/lib/localSet";
 import { ClusterReview, REVIEWED_CLUSTERS } from "./ClusterReview";
 import { FirstRunSteps } from "./FirstRunSteps";
@@ -258,6 +259,14 @@ export function HomePage() {
                 <div className="mr-auto ml-3 hidden md:block">
                   <BotMenu mode="desktop" />
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setScheduling(true)}
+                  className="ml-auto mr-4 flex min-h-11 items-center gap-1.5 text-sm font-medium text-ruth-text md:min-h-8 md:text-[13px]"
+                >
+                  <Repeat2 size={16} />
+                  New routine
+                </button>
                 <Link
                   href="/tasks"
                   className="text-[15px] text-muted-foreground hover:text-foreground md:text-[12.5px]"
@@ -292,11 +301,7 @@ export function HomePage() {
         allIds={visibleIds}
       />
       <NewNotebookDialog open={creatingNotebook} onOpenChange={setCreatingNotebook} />
-      <ScheduleTaskDialog
-        open={scheduling}
-        onOpenChange={setScheduling}
-        onSaved={activity.refetch}
-      />
+      <RoutineDialog open={scheduling} onOpenChange={setScheduling} onSaved={activity.refetch} />
     </main>
   );
 }
@@ -330,7 +335,7 @@ function HomeMenu({
   return (
     <HeaderMenu
       className={className}
-      actions={[{ label: "New overnight task", onSelect: onSchedule }]}
+      actions={[{ label: "New routine", icon: Repeat2, onSelect: onSchedule }]}
     />
   );
 }

@@ -25,7 +25,7 @@ import {
   errorMessage,
 } from "../../ui";
 import { FeatureOverlay, FeatureSheetHeader } from "./FeatureOverlay";
-import { TaskScheduleForm } from "./TaskScheduleForm";
+import { RoutineForm } from "./RoutineForm";
 import { runStatus, runTime, useTaskActions, useTaskActivity } from "./data";
 import { describeSchedule, fromRules } from "./schedule";
 import { notebookColor } from "./notebookColor";
@@ -333,8 +333,8 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
         trailing={[
           {
             icon: "moon",
-            label: "New task",
-            accessibilityLabel: "Schedule a new overnight task",
+            label: "New routine",
+            accessibilityLabel: "Create a routine",
             hitSlop: 2,
             onPress: () => navigation.navigate("ScheduleTask"),
           },
@@ -369,7 +369,7 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
             <Chip
               key={value}
               label={
-                { all: "All", chats: "Chats", overnight: "Overnight", scheduled: "Scheduled" }[
+                { all: "All", chats: "Chats", overnight: "Overnight", scheduled: "Routines" }[
                   value
                 ]
               }
@@ -495,17 +495,17 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
           ![threads, runs, tasks].some((query) => query.error) ? (
             <EmptyState
               title={
-                filter === "scheduled" ? "No scheduled tasks" : "No chats or overnight runs yet"
+                filter === "scheduled" ? "No routines yet" : "No chats or overnight runs yet"
               }
-              description="Leave Ava something to do overnight."
+              description="Ask Ava to schedule something or create a routine."
               icon="moon"
               action={
                 <Button
-                  accessibilityLabel="Schedule an overnight task"
+                  accessibilityLabel="Create a routine"
                   hitSlop={6}
                   onPress={() => navigation.navigate("ScheduleTask")}
                 >
-                  New overnight task
+                  New routine
                 </Button>
               }
             />
@@ -514,7 +514,7 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
       </ScrollFade>
       <FeatureOverlay visible={Boolean(editing)} onClose={() => setEditing(undefined)} full>
         {editing ? (
-          <TaskScheduleForm
+          <RoutineForm
             key={editing.id}
             task={editing}
             onClose={() => setEditing(undefined)}

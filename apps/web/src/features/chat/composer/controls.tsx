@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@avenire/ui/components/dropdown-menu";
 import { cn } from "@avenire/ui/lib/utils";
-import { ArrowUp, Check, ChevronDown, Clock, Library, Moon, Square, Zap } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Library, Moon, Square, Zap } from "lucide-react";
 import { NotebookSwatch } from "~/components/app";
 
 const control =
@@ -109,44 +109,6 @@ export function ScopePicker({
             {folder.id === folderId ? <Check className="size-3.5 text-ruth" /> : null}
           </DropdownMenuItem>
         ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** Now, or Tonight (opens the schedule-a-task flow with the draft as the prompt). */
-export function WhenMenu({
-  onTonight,
-  open,
-  onOpenChange,
-}: {
-  readonly onTonight: () => void;
-  readonly open?: boolean;
-  readonly onOpenChange?: (open: boolean) => void;
-}) {
-  return (
-    <DropdownMenu modal={false} {...(open === undefined ? {} : { open, onOpenChange })}>
-      <DropdownMenuTrigger className={control} aria-label="When">
-        <Clock className="size-3.5" />
-        <span>Now</span>
-        <ChevronDown className="size-3 text-muted-foreground" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent data-composer-overlay="" align="start" side="top" className="w-64">
-        <DropdownMenuItem className="h-auto items-start gap-2.5 py-2">
-          <Clock className="mt-0.5 size-3.5" />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span>Now</span>
-            <span className="text-xs text-muted-foreground">Answer in this chat</span>
-          </span>
-          <Check className="mt-0.5 size-3.5 text-ruth" />
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onTonight} className="h-auto items-start gap-2.5 py-2">
-          <Moon className="mt-0.5 size-3.5" />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span>Tonight</span>
-            <span className="text-xs text-muted-foreground">Run overnight</span>
-          </span>
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

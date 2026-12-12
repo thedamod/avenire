@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CloudTask, Folder, FolderId } from "@avenire/contracts";
-import { Clock, Moon, Search, X } from "lucide-react";
+import { Clock, Repeat2, Search, X } from "lucide-react";
 import { ScrollFade } from "@avenire/ui/components/scroll-fade";
 import { Button } from "@avenire/ui/components/button";
 import { Chip } from "@avenire/ui/components/chip";
@@ -16,9 +16,7 @@ import { daysAgo } from "~/lib/time";
 import { TaskContextMenu } from "./TaskContextMenu";
 import { ActivityList } from "./ActivityList";
 import { useActivity, type ActivityItem } from "./activity";
-import { useSettings } from "../settings/SettingsProvider";
-import { botFor } from "@avenire/client-runtime/bots";
-import { ScheduleTaskDialog } from "./ScheduleTaskDialog";
+import { RoutineDialog } from "./RoutineDialog";
 import { describeSchedule, fromRules, nextRunLabel } from "./schedule";
 
 type Filter = "all" | "chats" | "overnight" | "scheduled";
@@ -32,7 +30,6 @@ export function TasksPage() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const settings = useSettings().data?.settings;
   const filter = parseFilter(params.get("filter"));
   const [needle, setNeedle] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -105,8 +102,8 @@ export function TasksPage() {
         title="Activity"
         actions={[
           {
-            label: "New overnight task",
-            icon: Moon,
+            label: "New routine",
+            icon: Repeat2,
             pinned: true,
             onSelect: () => setScheduling(true),
           },
@@ -118,8 +115,8 @@ export function TasksPage() {
             Activity
           </h1>
           <Button variant="outline" onClick={() => setScheduling(true)} className="max-md:hidden">
-            <Moon />
-            New overnight task
+            <Repeat2 />
+            New routine
           </Button>
         </div>
 
@@ -256,14 +253,13 @@ export function TasksPage() {
             )
           ) : tasks.length === 0 ? (
             <p className="py-8 text-center text-[13.5px] text-muted-foreground">
-              No scheduled tasks. Leave Ava something to do overnight.
+              No routines yet. Ask Ava to schedule something or create a routine.
             </p>
           ) : null}
         </div>
       </PageColumn>
-      <ScheduleTaskDialog
+      <RoutineDialog
         open={scheduling}
-        botId={botFor(params.get("bot") ?? undefined, settings).id}
         initialPrompt={params.get("prompt") ?? ""}
         onOpenChange={(show) => {
           setScheduling(show);
@@ -271,7 +267,7 @@ export function TasksPage() {
         }}
         onSaved={activity.refetch}
       />
-      <ScheduleTaskDialog
+      <RoutineDialog
         open={editing !== undefined}
         task={editing}
         onOpenChange={(open) => !open && setEditing(undefined)}
@@ -282,7 +278,7 @@ export function TasksPage() {
 }
 
 function filterLabel(filter: Filter) {
-  return { all: "All", chats: "Chats", overnight: "Overnight", scheduled: "Scheduled" }[filter];
+  return { all: "All", chats: "Chats", overnight: "Overnight", scheduled: "Routines" }[filter];
 }
 
 function groupByTime(items: readonly ActivityItem[]): [string, ActivityItem[]][] {

@@ -15,7 +15,7 @@ import { OutputSheet } from "./features/chat/OutputSheet";
 import { CitationSheet } from "./features/chat/CitationSheet";
 import { TasksScreen } from "./features/tasks/TasksScreen";
 import { TaskDetailScreen } from "./features/tasks/TaskDetailScreen";
-import { ScheduleTaskSheet } from "./features/tasks/ScheduleTaskSheet";
+import { RoutineSheet } from "./features/tasks/RoutineSheet";
 import { SourcesSelectScreen } from "./features/sources/SourcesSelectScreen";
 import { MoveSheet } from "./features/filing/MoveSheet";
 import { ClusterReviewScreen } from "./features/filing/ClusterReviewScreen";
@@ -139,7 +139,7 @@ function AppNavigator({
             />
             <Stack.Screen
               name="ScheduleTask"
-              component={ScheduleTaskSheet}
+              component={RoutineSheet}
               options={formSheetOptions()}
             />
             <Stack.Screen name="Move" component={MoveSheet} options={formSheetOptions()} />

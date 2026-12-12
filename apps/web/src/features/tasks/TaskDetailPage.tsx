@@ -37,7 +37,7 @@ import { errorMessage, useApi, useQuery } from "~/lib/rpc";
 import { formatDuration } from "~/lib/time";
 import { ActivityItemContextMenu } from "./ActivityItemContextMenu";
 import { runHref, runTime, taskFolderIds, useCloudTasks } from "./activity";
-import { ScheduleTaskDialog } from "./ScheduleTaskDialog";
+import { RoutineDialog } from "./RoutineDialog";
 import { readsLabel } from "./TasksPage";
 import { describeSchedule } from "./schedule";
 import { useDocumentTitle } from "~/lib/document-title";
@@ -119,17 +119,17 @@ export function TaskDetailPage({ taskId }: { taskId: CloudTaskId }) {
     ...(folder
       ? [{ label: folder.name, href: `/notebooks/${folder.id}`, color: folder.color }]
       : []),
-    { label: task?.title ?? "Overnight task" },
+    { label: task?.title ?? "Routine" },
   ];
   const failed = latest?.status === "failed";
-  useDocumentTitle(task?.title ?? "Overnight task");
+  useDocumentTitle(task?.title ?? "Routine");
 
   return (
     <main className="pb-[calc(48px+env(safe-area-inset-bottom))]">
       <PageHeader
         backHref="/tasks"
         crumbs={crumbs}
-        title={task?.title ?? "Overnight task"}
+        title={task?.title ?? "Routine"}
         status={failed ? <span className="text-destructive/85">Didn't finish</span> : undefined}
         actions={[
           { label: "Edit task", icon: Pencil, onSelect: () => setEditing(true), disabled: !task },
@@ -224,7 +224,7 @@ export function TaskDetailPage({ taskId }: { taskId: CloudTaskId }) {
         )}
       </PageColumn>
 
-      <ScheduleTaskDialog
+      <RoutineDialog
         open={editing}
         onOpenChange={setEditing}
         task={task}
