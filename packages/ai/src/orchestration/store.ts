@@ -37,6 +37,24 @@ import { botHasChat, cloudOwnsWorkspace, lockUser } from "./admission.ts";
 
 export const RUN_LEASE_MS = 30_000;
 const MAX_CHILDREN = 8;
+const MAX_DESCENDANTS = 16;
+export const MAX_DEPTH = 4;
+
+async function subtree(tx: DatabaseTransaction, root: BotRunRow) {
+  const rows = [root];
+  let level = [root.id];
+  while (level.length) {
+    // eslint-disable-next-line no-await-in-loop -- Each level depends on the previous set of child IDs.
+    const children = await tx
+      .select()
+      .from(botRun)
+      .where(and(eq(botRun.userId, root.userId), inArray(botRun.parentRunId, level)))
+      .for("update");
+    rows.push(...children);
+    level = children.map((child) => child.id);
+  }
+  return rows;
+}
 const terminal = (status: BotRunStatus): status is BotRunResult["status"] =>
   status === "completed" ||
   status === "failed" ||
@@ -244,9 +262,7 @@ const makeStore = Effect.gen(function* () {
       if (
         !ownsLease(parent, claim, now) ||
         !parent ||
-        parent.botId !== AVA_BOT_ID ||
         parent.cancelRequested ||
-        parent.parentRunId !== null ||
         target === parent.botId
       )
         return undefined;
@@ -260,6 +276,24 @@ const makeStore = Effect.gen(function* () {
           ? { runId: prior.id, threadId: prior.threadId }
           : undefined;
       if (parent.results.length || children.length >= MAX_CHILDREN) return undefined;
+      // User lock serializes sibling dispatches, including the tree-wide budget.
+      let root = parent;
+      for (let depth = 1; root.parentRunId; depth++) {
+        if (depth >= MAX_DEPTH) return undefined;
+        // eslint-disable-next-line no-await-in-loop -- Follow one stored parent pointer at a time.
+        const ancestor = await runForUpdate(tx, root.parentRunId);
+        if (
+          !ancestor ||
+          ancestor.userId !== claim.userId ||
+          ancestor.botId === target ||
+          ancestor.cancelRequested ||
+          terminal(ancestor.status)
+        )
+          return undefined;
+        root = ancestor;
+      }
+      if (root.botId !== AVA_BOT_ID || (await subtree(tx, root)).length > MAX_DESCENDANTS)
+        return undefined;
       const [source] = await tx
         .select({ folderId: ruthThread.folderId })
         .from(ruthThread)
@@ -488,6 +522,69 @@ const makeStore = Effect.gen(function* () {
       return yield* new OrchestrationError({ reason: "The worker no longer owns this turn." });
   });
 
+  async function cancelTree(tx: DatabaseTransaction, row: BotRunRow, now: Date) {
+    const userId = row.userId;
+    const runs = await subtree(tx, row);
+    // The user's answer is a separately leased turn on the waiting child's thread.
+    const waiting = runs.filter((run) => run.status === "needs-input").map((run) => run.threadId);
+    if (waiting.length)
+      runs.push(
+        ...(await tx
+          .select()
+          .from(botRun)
+          .where(
+            and(
+              eq(botRun.userId, userId),
+              inArray(botRun.threadId, waiting),
+              inArray(botRun.status, ["queued", "running"]),
+            ),
+          )
+          .for("update")),
+      );
+    for (const run of runs) {
+      if (run.status === "running") {
+        // eslint-disable-next-line no-await-in-loop -- Mark parents first so settlement cannot resume them.
+        await tx.update(botRun).set({ cancelRequested: true }).where(eq(botRun.id, run.id));
+      } else if (!terminal(run.status)) {
+        // eslint-disable-next-line no-await-in-loop -- Journal cancellation in parent-before-child order.
+        await settle(tx, run, "cancelled", "The user stopped this turn.", now);
+      }
+    }
+  }
+
+  const manageChild = Effect.fn("BotOrchestrator.manageChild")(function* (
+    claim: BotClaim,
+    runId: string,
+    stop: boolean,
+  ) {
+    const now = DateTime.toDateUtc(yield* DateTime.now);
+    const result = yield* transaction(async (tx) => {
+      await lockUser(tx, claim.userId);
+      const caller = await runForUpdate(tx, claim.id);
+      if (!caller || !ownsLease(caller, claim, now) || caller.cancelRequested) return;
+      const [child] = await tx
+        .select()
+        .from(botRun)
+        .where(and(eq(botRun.id, runId), eq(botRun.userId, caller.userId)))
+        .for("update");
+      if (!child?.parentRunId) return;
+      const parent = await runForUpdate(tx, child.parentRunId);
+      if (!parent || parent.userId !== caller.userId || parent.threadId !== caller.threadId) return;
+      if (stop && !terminal(child.status)) await cancelTree(tx, child, now);
+      const current = stop ? await runForUpdate(tx, runId) : child;
+      if (current)
+        return {
+          threadId: current.threadId,
+          status: current.status,
+          stopping: current.cancelRequested && !terminal(current.status),
+          text: current.result ?? "",
+        };
+    });
+    if (!result)
+      return yield* new OrchestrationError({ reason: "Specialist request unavailable." });
+    return result;
+  });
+
   const cancel = Effect.fn("BotOrchestrator.cancel")(function* (userId: UserId, runId: BotRunId) {
     const now = DateTime.toDateUtc(yield* DateTime.now);
     const found = yield* transaction(async (tx) => {
@@ -495,18 +592,7 @@ const makeStore = Effect.gen(function* () {
       const row = await runForUpdate(tx, runId);
       if (!row || row.userId !== userId) return false;
       if (terminal(row.status)) return true;
-      const children = await tx
-        .select()
-        .from(botRun)
-        .where(eq(botRun.parentRunId, row.id))
-        .for("update");
-      for (const run of [row, ...children]) {
-        if (run.status === "running") {
-          await tx.update(botRun).set({ cancelRequested: true }).where(eq(botRun.id, run.id));
-        } else if (!terminal(run.status)) {
-          await settle(tx, run, "cancelled", "The user stopped this turn.", now);
-        }
-      }
+      await cancelTree(tx, row, now);
       return true;
     });
     if (!found) return yield* new NotFound({ entity: "BotRun", id: runId });
@@ -541,6 +627,7 @@ const makeStore = Effect.gen(function* () {
     claimNext,
     finish,
     cancel,
+    manageChild,
     write: (claim: BotClaim, action: (tx: DatabaseTransaction) => Promise<void>) =>
       withClaim(claim, action),
     get: owned,

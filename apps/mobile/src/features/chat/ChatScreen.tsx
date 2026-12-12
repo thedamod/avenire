@@ -155,10 +155,10 @@ function ThreadScreen({ navigation, route, thread, report, runId }: ScreenProps<
   const tracking = waiting || thread.status === "submitted" || thread.status === "streaming";
   const refresh = thread.thread.refetch;
   useEffect(() => {
-    if (!tracking || bot.id !== "ava") return;
+    if (!tracking) return;
     const timer = setInterval(() => void refresh(), 1800);
     return () => clearInterval(timer);
-  }, [refresh, tracking, bot.id]);
+  }, [refresh, tracking]);
   const content = <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top + (report ? 52 : 86)} style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
         <MessageList botName={bot.name} messages={followUps} status={thread.status} loading={!thread.ready && !thread.hydrationError || Boolean(report?.run.loading && !report.run.data)} error={error ? errorMessage(error) : undefined} onRetry={retry} onCitation={onCitation} onOutput={onOutput} timings={thread.entry.timing.turns} startedAt={thread.entry.timing.startedAt} report={reportView} scrollVersion={scrollVersion} bottomInset={tray ? Math.max(0, trayHeight - TRAY_TUCK) + 8 : 0} />

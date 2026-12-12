@@ -3,6 +3,7 @@ import { AppState, Linking, Platform } from "react-native";
 import { call } from "@avenire/client-runtime/rpc";
 import type { UserSettingsPatch } from "@avenire/contracts";
 import { useQuery } from "../../lib/useRpc";
+import {syncDevice} from "../../lib/mobilePush";
 import { loadNotifications, type Notifications } from "../../lib/notifications";
 import { useApi } from "../../state/api";
 import { authClient } from "../../state/auth";
@@ -65,6 +66,7 @@ export function useNotificationPermission() {
     if (!Notifications) return;
     try {
       setPermission(await Notifications.getPermissionsAsync());
+      await syncDevice(Notifications);
       setError(undefined);
     } catch (cause) {
       setError(errorMessage(cause));
@@ -98,7 +100,13 @@ export function useNotificationPermission() {
               ios: { allowAlert: true, allowBadge: true, allowSound: true },
             });
       setPermission(next);
-      setError(undefined);
+      // Delivery failures are separate from the OS permission decision.
+      try {
+        await syncDevice(Notifications);
+        setError(undefined);
+      } catch {
+        setError("Couldn’t register this device. Reopen Notifications to retry.");
+      }
       return (
         next.granted ||
         next.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL ||

@@ -1,3 +1,4 @@
+import { Config, Effect, Option } from "effect";
 import type { ExpoConfig } from "expo/config";
 
 // One env file for the monorepo: the repo-root .env.local (Expo only reads apps/mobile/.env*).
@@ -10,6 +11,11 @@ try {
   // No root env file: fall back to the shell environment.
 }
 
+// EAS file variables resolve to a temporary path during native builds.
+const googleServicesFile = Option.getOrUndefined(
+  Effect.runSync(Config.option(Config.String("GOOGLE_SERVICES_JSON"))),
+);
+
 const config: ExpoConfig = {
   name: "Avenire",
   slug: "avenire",
@@ -21,6 +27,7 @@ const config: ExpoConfig = {
   plugins: [
     "./plugins/with-http-api.cjs",
     "expo-font",
+    "expo-notifications",
     [
       "expo-splash-screen",
       {
@@ -35,6 +42,7 @@ const config: ExpoConfig = {
   ios: { bundleIdentifier: "com.thedamod.avenire" },
   android: {
     package: "com.thedamod.avenire",
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     softwareKeyboardLayoutMode: "resize",
     adaptiveIcon: {
       foregroundImage: "./assets/brand/adaptive-foreground.png",

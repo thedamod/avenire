@@ -5,6 +5,7 @@ import {
   type UserSettings,
   AVA_BOT_ID,
   BotId,
+  BotRunId,
   CloudRunId,
   ThreadId,
   UserId,
@@ -301,7 +302,7 @@ it.effect.skipIf(!withDatabase)(
 );
 
 it.effect.skipIf(!withDatabase)(
-  "runs a specialist through the chat worker, routes its question and resumes the parent once",
+  "runs nested specialists through the chat worker, routes its question and resumes the parent once",
   () =>
     Effect.gen(function* () {
       const { userId, makeThread } = yield* fixture;
@@ -336,6 +337,17 @@ it.effect.skipIf(!withDatabase)(
               expect(input.message).toMatchObject({
                 role: "user",
                 parts: [{ type: "text", text: "Check the notes" }],
+              });
+              yield* Effect.promise(() =>
+                execution!.delegate!(
+                  { botId: "bot_1234567890123456", brief: "Resolve the reading" },
+                  "nested",
+                ),
+              );
+            } else if (turns.length === 3) {
+              expect(execution?.ancestors).toEqual(["researcher", "ava"]);
+              expect(input.message).toMatchObject({
+                parts: [{ type: "text", text: "Resolve the reading" }],
               });
               execution!.onResponse({
                 id: messageId,
@@ -372,9 +384,14 @@ it.effect.skipIf(!withDatabase)(
       }).pipe(Effect.provide(ChatExecutorLive), Effect.provideService(Ruth, fake));
       yield* tick;
       yield* tick;
-      const child = (yield* threads.getThread(userId, parent)).specialists![0]!;
+      yield* tick;
+      const [middle, leaf] = (yield* threads.getThread(userId, parent)).specialists!;
+      const child = leaf!;
+      expect((yield* threads.getThread(userId, middle!.threadId)).parentThreadId).toBe(parent);
       expect(child.question).toBe("Which reading?");
-      expect((yield* threads.getThread(userId, child.threadId)).parentThreadId).toBe(parent);
+      expect((yield* threads.getThread(userId, child.threadId)).parentThreadId).toBe(
+        middle!.threadId,
+      );
       expect((yield* store.submit(userId, request(parent)).pipe(Effect.result))._tag).toBe(
         "Failure",
       );
@@ -387,7 +404,15 @@ it.effect.skipIf(!withDatabase)(
       });
       yield* tick;
       yield* tick;
-      expect(turns).toEqual([parent, child.threadId, child.threadId, parent]);
+      yield* tick;
+      expect(turns).toEqual([
+        parent,
+        middle!.threadId,
+        child.threadId,
+        child.threadId,
+        middle!.threadId,
+        parent,
+      ]);
       expect((yield* threads.getThread(userId, parent)).specialists).toBeUndefined();
       expect((yield* store.get(userId, runId)).result).toBe("Synthesis");
       expect(yield* store.claimNext()).toEqual(Option.none());
@@ -431,6 +456,39 @@ it.effect.skipIf(!withDatabase)(
     }).pipe(
       Effect.scoped,
       Effect.provide(ThreadStoreLive),
+      Effect.provide(TestLayer),
+      Effect.provideService(Crypto.Crypto, fakeCrypto),
+    ),
+);
+
+it.effect.skipIf(!withDatabase)(
+  "scopes child controls, prevents cycles and cancels a nested branch",
+  () =>
+    Effect.gen(function* () {
+      const { userId, makeThread } = yield* fixture;
+      const store = yield* BotOrchestrator;
+      yield* store.submit(userId, request(yield* makeThread()));
+      const root = Option.getOrThrow(yield* store.claimNext());
+      const child = yield* store.delegate(root, researcher, "research", "Check");
+      const middle = Option.getOrThrow(yield* store.claimNext());
+      expect(
+        (yield* store.delegate(middle, AVA_BOT_ID, "loop", "cycle").pipe(Effect.result))._tag,
+      ).toBe("Failure");
+      const leaf = yield* store.delegate(middle, BotId.make("another"), "third", "Source");
+      expect((yield* store.manageChild(root, leaf.runId, true).pipe(Effect.result))._tag).toBe(
+        "Failure",
+      );
+      yield* store.finish(middle, { status: "completed", text: "" });
+      expect((yield* store.manageChild(root, child.runId, false)).status).toBe(
+        "waiting-for-children",
+      );
+      expect((yield* store.manageChild(root, child.runId, true)).status).toBe("cancelled");
+      expect((yield* store.get(userId, BotRunId.make(leaf.runId))).status).toBe("cancelled");
+      yield* store.cancel(userId, BotRunId.make(root.id));
+      yield* store.finish(root, { status: "completed", text: "" });
+      expect(yield* store.claimNext()).toEqual(Option.none());
+    }).pipe(
+      Effect.scoped,
       Effect.provide(TestLayer),
       Effect.provideService(Crypto.Crypto, fakeCrypto),
     ),

@@ -617,7 +617,7 @@ function SettingsSkeleton() {
       {[3, 3, 3, 3].map((rows, group) => (
         <div key={group} className="flex flex-col gap-2 pt-4">
           <Skeleton className="h-4 w-32" />
-          <div className="flex flex-col rounded-[10px] bg-surface-2 md:rounded-none md:bg-transparent">
+          <div className="flex flex-col divide-y divide-border/50 md:divide-y-0">
             {Array.from({ length: rows }, (_, row) => (
               <div
                 key={row}

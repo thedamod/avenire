@@ -145,6 +145,7 @@ export function useAskSession(
             api,
             (client) =>
               client["ruth.createThread"]({
+              botId: "ava",
                 title: text.slice(0, 120),
                 ...(scope.current.folderId
                   ? { folderId: scope.current.folderId }

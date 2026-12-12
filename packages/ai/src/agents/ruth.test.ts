@@ -106,7 +106,7 @@ for (const fullAccess of [false, true]) {
       expect(agent.tools).not.toHaveProperty(name);
     expect(Object.keys(agent.tools).sort()).toEqual(
       Object.keys(ruthToolSpecs)
-        .filter((k) => k !== "delegate_specialist")
+        .filter((k) => !["delegate_specialist", "task_cancel", "task_status"].includes(k))
         .sort(),
     );
   });

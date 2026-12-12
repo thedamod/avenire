@@ -206,7 +206,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
         sandbox: box.sandbox,
         recordingId: id,
         ctx: { userId, runId },
-        title: "Ruth Cloud session recording",
+        title: "Ava Cloud session recording",
       }).pipe(Effect.provideService(AssetStore, assets));
       recording = { id: finalized.asset.id, url: finalized.asset.url };
       // Keep the identity through report commit so a crash can recover the same asset/link.
@@ -292,7 +292,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
       yield* database.use((db) =>
         db
           .insert(ruthThread)
-          .values({ id: proposedThreadId, userId, kind: "ruth-cloud", title: "Ruth Cloud" })
+          .values({ id: proposedThreadId, userId, kind: "ruth-cloud", title: "Ava Cloud" })
           .onConflictDoNothing({
             target: ruthThread.userId,
             where: eq(ruthThread.kind, "ruth-cloud"),
@@ -739,7 +739,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
         });
         const current = yield* cancelled();
         if (current.error) return yield* new RuthCloudError({ runId, reason: current.error });
-        yield* finishReport("succeeded", current.summary ?? result.text ?? "Ruth Cloud finished.");
+        yield* finishReport("succeeded", current.summary ?? result.text ?? "Cloud run finished.");
       });
       const remaining = Math.max(
         1,
@@ -808,7 +808,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
           }
           yield* finishReport(
             cancelledRun ? "cancelled" : "failed",
-            current.summary ?? "Ruth Cloud could not finish this task.",
+            current.summary ?? "Ava Cloud could not finish this task.",
             cancelledRun
               ? undefined
               : (describeFailure(Option.getOrUndefined(error)) ?? "The Cloud executor failed."),

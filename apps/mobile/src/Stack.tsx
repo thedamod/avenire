@@ -1,3 +1,5 @@
+import { useMobilePush, notificationUrl } from "./lib/mobilePush";
+import { loadNotifications } from "./lib/notifications";
 import { DarkTheme, NavigationContainer, type LinkingOptions } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import * as Linking from "expo-linking";
@@ -50,6 +52,28 @@ const paths = {
 };
 const linking: LinkingOptions<RootStackParamList> = {
   prefixes: [Linking.createURL("/"), "avenire://"],
+  async getInitialURL() {
+    const initial = await Linking.getInitialURL();
+    if (initial) return initial;
+    const n = loadNotifications();
+    const response = n?.getLastNotificationResponse();
+    if (!response) return null;
+    n?.clearLastNotificationResponse();
+    return notificationUrl(response.notification.request.content.data) ?? null;
+  },
+  subscribe(listener) {
+    const links = Linking.addEventListener("url", ({ url }) => listener(url));
+    const n = loadNotifications();
+    const taps = n?.addNotificationResponseReceivedListener((response) => {
+      const url = notificationUrl(response.notification.request.content.data);
+      n.clearLastNotificationResponse();
+      if (url) listener(url);
+    });
+    return () => {
+      taps?.remove();
+      links.remove();
+    };
+  },
   // A deep-linked detail or sheet still needs a screen underneath for back/dismiss.
   config: { initialRouteName: "Home", screens: paths },
 };
@@ -132,6 +156,7 @@ function SignedInStack() {
     (client) => client["settings.get"](),
     "settings",
   );
+  useMobilePush(!!data?.onboardingCompletedAt);
   if (loading && !data) return <LoadingSession />;
   if (!data)
     return (

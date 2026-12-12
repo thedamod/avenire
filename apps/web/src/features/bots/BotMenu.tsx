@@ -1,11 +1,13 @@
 "use client";
 
+import { DesktopView } from "./DesktopView";
 import { botActivity, botFor, type Bot } from "@avenire/client-runtime/bots";
 import { call, invalidate } from "@avenire/client-runtime/rpc";
 import type { ChatBot, RuthThread, FolderId } from "@avenire/contracts";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@avenire/ui/components/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@avenire/ui/components/popover";
 import {
+  Shapes,
   ArrowLeft,
   Notebook,
   StickyNote,
@@ -70,6 +72,7 @@ export function BotMenu({ thread, folderId, mode }: Props) {
     }
     setOpen(show);
   };
+  const editor = mode === "desktop" && (page === "Edit bot" || page === "New bot");
   const body = (
     <BotPanel
       key={page}
@@ -89,13 +92,21 @@ export function BotMenu({ thread, folderId, mode }: Props) {
   return (
     <>
       {mode === "desktop" ? (
-        <Popover open={open} onOpenChange={change}>
+        <Popover open={open && !editor} onOpenChange={change}>
           <PopoverTrigger
             className={styles.trigger}
-            aria-label={`Choose a bot, currently ${active.name}`}
+            aria-label={thread ? `Choose a bot, currently ${active.name}` : "Browse bots"}
           >
-            <Avatar bot={active} size={27} />
-            {active.name}
+            {thread ? (
+              <>
+                <Avatar bot={active} size={27} />
+                {active.name}
+              </>
+            ) : (
+              <>
+                <Shapes size={16} /> Bots
+              </>
+            )}
             <ChevronDown size={13} />
           </PopoverTrigger>
           <PopoverContent
@@ -133,7 +144,11 @@ export function BotMenu({ thread, folderId, mode }: Props) {
               </>
             ) : (
               <>
-                <Avatar bot={active} size={46} />
+                <Avatar
+                  interactive={!open && !thread?.specialists?.length}
+                  bot={active}
+                  size={46}
+                />
                 <span>{active.name}</span>
               </>
             )}
@@ -142,6 +157,18 @@ export function BotMenu({ thread, folderId, mode }: Props) {
             aria-describedby={undefined}
             showCloseButton={false}
             className={`${styles.phone} ${page === "Navigation" ? styles.glass : ""}`}
+          >
+            <DialogTitle className="sr-only">{page}</DialogTitle>
+            {body}
+          </DialogContent>
+        </Dialog>
+      )}
+      {editor && (
+        <Dialog open={open} onOpenChange={change}>
+          <DialogContent
+            aria-describedby={undefined}
+            showCloseButton={false}
+            className="flex max-h-[90dvh] max-w-[464px] flex-col overflow-hidden bg-background p-5"
           >
             <DialogTitle className="sr-only">{page}</DialogTitle>
             {body}
@@ -291,7 +318,11 @@ function BotPanel({
               <nav className={styles.botLinks}>
                 {bots.map((item) => (
                   <button key={item.id} onClick={() => choose(item)}>
-                    <Avatar bot={item} size={28} />
+                    <Avatar
+                      working={!!botActivity(item, [], [], data.runs.data).active}
+                      bot={item}
+                      size={28}
+                    />
                     {item.name}
                   </button>
                 ))}
@@ -368,7 +399,7 @@ function BotPanel({
                 return (
                   <button className={styles.choice} key={item.id} onClick={() => choose(item)}>
                     <span className="relative">
-                      <Avatar size={58} bot={item} />
+                      <Avatar working={!!live} size={58} bot={item} />
                       <i
                         aria-label={live ? "Active run" : "No active run"}
                         className={live ? "bg-green-400" : "bg-neutral-500"}
@@ -449,7 +480,7 @@ function BotPanel({
       </div>
       <div className={styles.scroll}>
         <div className={styles.identity}>
-          <Avatar bot={bot} size={mobile ? 74 : 48} />
+          <Avatar working={!!active} bot={bot} size={mobile ? 74 : 48} />
           <div>
             <h2>{bot.name}</h2>
             {(!activity || !mobile) && <p>{bot.role}</p>}
@@ -498,6 +529,7 @@ function BotPanel({
                 )}
               </div>
             )}
+            {active?.status === "running" && <DesktopView key={active.id} runId={active.id} />}
             <h3>Network access by routine</h3>
             {routines.map((t) => (
               <Link onClick={close} key={t.id} className={styles.row} href={`/tasks/${t.id}`}>

@@ -11,6 +11,7 @@ import type { RuthKitServices } from "./library.ts";
 import { tool, type ToolSet } from "ai";
 import type * as Context from "effect/Context";
 import {
+  specialistTaskSpec,
   delegateSpec,
   askUserSpec,
   getPageContextSpec,
@@ -31,6 +32,12 @@ export type RuthToolServices =
   | ChatSandboxes
   | AssetStore;
 export interface RuthTurn {
+  readonly manageChild?:
+    | ((
+        runId: string,
+        stop: boolean,
+      ) => Promise<{ threadId: string; status: string; stopping: boolean; text: string }>)
+    | undefined;
   readonly delegate?:
     | ((
         input: { botId: string; brief: string },
@@ -46,7 +53,15 @@ export interface RuthTurn {
   readonly existingVisuals: PageContextResult["existingVisuals"];
 }
 export const chatToolNames = Object.keys(ruthToolSpecs).filter(
-  (name) => !["load_skill", "get_page_context", "ask_user", "delegate_specialist"].includes(name),
+  (name) =>
+    ![
+      "load_skill",
+      "get_page_context",
+      "ask_user",
+      "delegate_specialist",
+      "task_status",
+      "task_cancel",
+    ].includes(name),
 );
 export const createRuthTools = (
   services: Context.Context<RuthToolServices>,
@@ -95,6 +110,18 @@ export const createRuthTools = (
       }),
     }),
     ask_user: tool(askUserSpec),
+    ...(turn.manageChild
+      ? {
+          task_status: tool({
+            ...specialistTaskSpec(false),
+            execute: ({ runId }) => turn.manageChild!(runId, false),
+          }),
+          task_cancel: tool({
+            ...specialistTaskSpec(true),
+            execute: ({ runId }) => turn.manageChild!(runId, true),
+          }),
+        }
+      : {}),
     ...(turn.delegate
       ? {
           delegate_specialist: tool({

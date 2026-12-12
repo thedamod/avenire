@@ -1,3 +1,4 @@
+import { DesktopView } from "./DesktopView";
 import { botActivity, botFor, type Bot } from "@avenire/client-runtime/bots";
 import { call, invalidate } from "@avenire/client-runtime/rpc";
 import type { UserSettings, FolderId, RuthThread } from "@avenire/contracts";
@@ -96,7 +97,7 @@ export function BotNavigation({
             onPress={() => navigation.navigate("Chat", { threadId: thread.parentThreadId! })}
             style={s.bar}
           >
-            <Text>← Back to {botFor("ava", settings).name}</Text>
+            <Text>← Back to {botFor(thread.parentBotId, settings).name}</Text>
           </Pressable>
         )}
         {thread?.specialists?.map((child) => (
@@ -109,9 +110,17 @@ export function BotNavigation({
               { alignItems: "center", padding: 12, backgroundColor: colors["surface-2"] },
             ]}
           >
-            <Avatar bot={botFor(child.botId, settings)} size={32} />
+            <Avatar
+              working={child.status === "running"}
+              bot={botFor(child.botId, settings)}
+              size={32}
+            />
             <Text style={s.fill} numberOfLines={2}>
-              {botFor(child.botId, settings).name} · {child.question ?? child.status}
+              {botFor(child.botId, settings).name} ·{" "}
+              {child.question ??
+                (child.status === "waiting-for-children"
+                  ? "Waiting for specialists"
+                  : child.status)}
             </Text>
             <Icon name="chevR" size={16} color={colors.fg} />
           </Pressable>
@@ -245,13 +254,6 @@ export function BotOverlay({
   );
   return (
     <>
-      {glass && (
-        <Pressable
-          accessibilityLabel="Dismiss navigation"
-          onPress={close}
-          style={[StyleSheet.absoluteFill, { backgroundColor: "#0005" }]}
-        />
-      )}
       <Animated.View
         {...(!reduced
           ? {
@@ -264,12 +266,6 @@ export function BotOverlay({
         accessibilityViewIsModal
         style={[
           StyleSheet.absoluteFill,
-          glass && {
-            right: "10%",
-            borderTopRightRadius: 24,
-            borderBottomRightRadius: 24,
-            overflow: "hidden",
-          },
           {
             backgroundColor: glass ? "transparent" : colors.bg,
             paddingBottom: Math.max(12, insets.bottom),
@@ -281,13 +277,13 @@ export function BotOverlay({
           <>
             <BlurView
               tint="dark"
-              intensity={80}
+              intensity={98}
               blurTarget={target}
               blurMethod="dimezisBlurViewSdk31Plus"
               style={StyleSheet.absoluteFill}
             />
             <LinearGradient
-              colors={["#303030DE", "#101010B8"]}
+              colors={["#37383CC4", "#1A1B1F99", "#101115AB"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0.35 }}
               style={StyleSheet.absoluteFill}
@@ -393,7 +389,11 @@ export function BotOverlay({
                             setPage("Activity");
                           }}
                         >
-                          <Avatar bot={item} size={glass ? 32 : 52} />
+                          <Avatar
+                            working={!!botActivity(item, [], [], runs.data).active}
+                            bot={item}
+                            size={glass ? 32 : 52}
+                          />
                           <View style={s.fill}>
                             <Text variant="rowTitle">{item.name}</Text>
                             {!glass && !!item.role && (
@@ -443,7 +443,7 @@ export function BotOverlay({
               ) : (
                 <>
                   <View style={s.identity}>
-                    <Avatar bot={bot} size={72} />
+                    <Avatar working={!!active} bot={bot} size={72} />
                     <Text variant="title">{bot.name}</Text>
                     {page !== "Activity" && <Text>{bot.role}</Text>}
                   </View>
@@ -510,6 +510,9 @@ export function BotOverlay({
                         Cloud computer
                       </Text>
                       <Text variant="chat">{active?.taskTitle ?? "No active session"}</Text>
+                      {focused && active?.status === "running" && (
+                        <DesktopView key={active.id} runId={active.id} />
+                      )}
                       <Text variant="section" style={s.section}>
                         Network access by routine
                       </Text>
@@ -652,7 +655,7 @@ const s = StyleSheet.create({
     backgroundColor: colors["surface-4"],
   },
   newChat: {
-    backgroundColor: "#52BAA9",
+    backgroundColor: colors.accent,
     borderRadius: 30,
     minHeight: 48,
     paddingHorizontal: 22,

@@ -22,7 +22,7 @@ import {
   type RuthThreadRow,
 } from "@avenire/database/schema";
 import { newId } from "@avenire/shared/id";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, isNull, sql } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Crypto from "effect/Crypto";
 import * as Effect from "effect/Effect";
@@ -161,6 +161,8 @@ export const ThreadStoreLive = Layer.effect(
           db
             .select({
               parentThread: parent.threadId,
+              parentBot: parent.botId,
+              id: botRun.id,
               thread: botRun.threadId,
               bot: botRun.botId,
               status: botRun.status,
@@ -172,12 +174,13 @@ export const ThreadStoreLive = Layer.effect(
               and(
                 eq(botRun.userId, userId),
                 eq(parent.userId, userId),
-                row.botId === "ava"
-                  ? and(
-                      eq(parent.threadId, threadId),
-                      inArray(parent.status, ["running", "queued", "waiting-for-children"]),
-                    )
-                  : eq(botRun.threadId, threadId),
+                or(
+                  and(
+                    eq(parent.threadId, threadId),
+                    inArray(parent.status, ["running", "queued", "waiting-for-children"]),
+                  ),
+                  eq(botRun.threadId, threadId),
+                ),
               ),
             )
             .orderBy(asc(botRun.requestedAt)),
@@ -185,11 +188,43 @@ export const ThreadStoreLive = Layer.effect(
         .pipe(Effect.mapError(fail("read specialist links")));
       const thread = (yield* wire([row]))[0]!;
       if (!links.length) return thread;
-      if (row.botId !== "ava")
-        return { ...thread, parentThreadId: ThreadId.make(links[0]!.parentThread) };
+      const source = links.find((link) => link.thread === threadId);
+      const children = links
+        .filter((link) => link.parentThread === threadId)
+        .map(({ id, thread, bot, status, result }) => ({ id, thread, bot, status, result }));
+      // Bubble unresolved questions up to Ava, retaining the actual answering thread.
+      let frontier = children
+        .filter((link) => link.status === "waiting-for-children" || link.status === "running")
+        .map((link) => link.id);
+      while (frontier.length) {
+        const nested = yield* database
+          .use((db) =>
+            db
+              .select({
+                id: botRun.id,
+                thread: botRun.threadId,
+                bot: botRun.botId,
+                status: botRun.status,
+                result: botRun.result,
+              })
+              .from(botRun)
+              .where(and(eq(botRun.userId, userId), inArray(botRun.parentRunId, frontier))),
+          )
+          .pipe(Effect.mapError(fail("read nested specialist requests")));
+        for (const link of nested) if (link.status === "needs-input") children.push(link);
+        frontier = nested
+          .filter((link) => link.status === "waiting-for-children" || link.status === "running")
+          .map((link) => link.id);
+      }
       return {
         ...thread,
-        specialists: links.map((child) => ({
+        ...(source
+          ? {
+              parentThreadId: ThreadId.make(source.parentThread),
+              parentBotId: BotId.make(source.parentBot),
+            }
+          : {}),
+        specialists: children.map((child) => ({
           threadId: ThreadId.make(child.thread),
           botId: BotId.make(child.bot),
           status: child.status,

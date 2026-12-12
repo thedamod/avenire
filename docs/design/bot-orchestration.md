@@ -14,19 +14,25 @@ The journal records admission, handoffs, returned child results, status, and str
 
 The command receipt, child-thread linkage, and durable completion delivery follow T3 Code's orchestration v2. An Ava executor can create a child thread and enqueue work with an explicit brief. The child receives its own bot identity and thread and starts with approval bypass off. The parent yields its slot while child work runs. Each child result is recorded once and the parent is automatically queued with the complete set of results.
 
-The production worker exposes `delegate_specialist` to the primary bot when delegation is on and at least one specialist accepts requests. It validates the target against the owner's saved profiles. Each child gets a brief and the parent's page and retrieval scope. Children cannot delegate again. The parent can request up to eight children before synthesis.
+Ava can call `delegate_specialist` when delegation is enabled. A delegated specialist can hand off work to another enabled specialist. Each child receives a self-contained brief, the original page and retrieval scope, and its own thread with Full access off. A branch can run four handoffs deep. No bot can appear twice in the same branch. The worker admits up to eight children per parent and sixteen descendants per request.
+
+The model can call `task_status` and `task_cancel` for direct children of its own thread. The worker checks both the current lease and thread ownership. Stop propagates down the selected branch and includes a pending reply to a specialist. Completed work stays in the journal.
 
 When a specialist asks a question or requests approval, the parent conversation shows a link to the original request. The user answers in the specialist thread. The matching assistant message ID ties the answer to its paused run, including follow-up questions. Approval stays in the original thread. After all children settle, the worker supplies their results to the parent as evidence and continues the original assistant message without resubmitting the user's request.
 
 ## Bot navigation and identity
 
-Open the bot picker on Home or in a chat. On phones, open the glass navigation drawer or tap the chat avatar. Choosing a bot opens its activity and routines. Starting a chat creates a separate thread, carries forward the selected notebook, and leaves Full access off. The original chat keeps its owner. Older clients that omit the bot ID create Ava threads and routines.
+The Home prompt always starts with Ava. To start directly with a specialist, open Bots beside Activity on desktop or open navigation on a phone. In a conversation, use the bot avatar. Choosing a bot opens its activity and routines. Starting a chat creates a separate thread, carries forward the selected notebook, and leaves Full access off. The original chat keeps its owner. Older clients that omit the bot ID create Ava threads and routines.
 
-Settings → Bots and the picker share the same editor. Bot profiles live in the owner's settings. Renaming a bot preserves its ID, history and schedules. Custom IDs must match the shared schema and resolve to a saved profile before creating a thread or routine. Chat and scheduled work use the profile's study instructions. Reports live in the user's shared Cloud thread. Computer shows recent Cloud sessions and network policy per routine.
+Settings → Bots and the picker share the same editor. Bot profiles live in the owner's settings. Renaming a bot preserves its ID, history and schedules. Custom IDs must match the shared schema and resolve to a saved profile before creating a thread or routine. Chat and scheduled work use the profile's study instructions. Reports live in the user's shared Cloud thread. Computer shows recent Cloud sessions and network policy per routine. While open on a running session it requests a fresh, read-only frame every three seconds. The server verifies the owner, worker lease and running Daytona sandbox. Opening this view never starts a computer.
+
+## Mobile notifications
+
+Apply migration 0017 before starting the worker. Build the native app with the Expo notifications plugin and configure push credentials for its EAS project. Android builds read the Firebase configuration from the EAS file variable `GOOGLE_SERVICES_JSON`. Permission comes from onboarding or Settings. Registration belongs to the signed-in session and is removed on sign-out. The worker checks enabled morning reports, pending approvals, bot questions and failed Cloud runs. Push messages contain a generic summary and an in-app destination. They omit study content.
 
 ## Comparison with T3 Code v2
 
-Both systems record commands, link child work, journal events, escalate questions and deliver terminal results to the parent. Avenire limits handoffs to one generation. T3 Code also exposes status and cancellation to the model and supports provider continuation after a restart. Avenire interrupts expired chat leases when replay could repeat a side effect. Cloud has separate checkpoint recovery.
+Both systems record commands, link child work, journal events, escalate questions and deliver terminal results to the parent. Both support nested delegation, status and cancellation. Avenire parks a parent after dispatch and resumes it after its children settle. T3 Code also supports provider continuation after a restart. Avenire interrupts expired chat leases when replay could repeat a side effect. Cloud has separate checkpoint recovery.
 
 ## Verify
 

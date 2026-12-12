@@ -15,7 +15,7 @@ export const botColors = [
   "#ED88B9",
 ] as const;
 export const botShapes = ["Pebble", "Block", "Bloom", "Drop"] as const;
-export const accessories = ["None", "Glasses", "Headphones", "Sprout"] as const;
+export const accessories = ["None", "Glasses", "Headphones", "Sprout", "Bow", "Cap"] as const;
 export const BotProfile = Schema.Struct({
   id: ChatBot,
   name: Schema.NonEmptyString.check(Schema.isMaxLength(32), Schema.isPattern(/\S/)),
@@ -168,3 +168,11 @@ export const SettingsSnapshot = Schema.Struct({
   usage: Usage,
 });
 export type SettingsSnapshot = typeof SettingsSnapshot.Type;
+
+/** Only the authenticated installation can change its Expo registration. */
+export const MobileRegistration = Schema.Struct({
+  token: Schema.NullOr(
+    Schema.String.check(Schema.isPattern(/^(Expo|Exponent)PushToken\[[A-Za-z0-9_-]{8,200}\]$/)),
+  ),
+});
+export type MobileRegistration = typeof MobileRegistration.Type;

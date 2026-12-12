@@ -18,6 +18,7 @@ import {
   type ThreadId,
   type UserId,
 } from "@avenire/contracts";
+import { MAX_DEPTH } from "../orchestration/store.ts";
 import { profilePrompt } from "../prompts/identity.ts";
 import { readProfiles } from "./bot-profile.ts";
 import { Database, type DatabaseTransaction } from "@avenire/database/client";
@@ -68,7 +69,7 @@ export class RuthError extends Schema.TaggedError<RuthError>()("RuthError", {
 }) {
   override get message(): string {
     const detail = this.cause instanceof Error ? this.cause.message : String(this.cause);
-    return `Ruth could not ${this.operation}: ${detail}`;
+    return `Could not ${this.operation}: ${detail}`;
   }
 }
 
@@ -84,6 +85,8 @@ export interface ChatInput {
 }
 
 export interface ChatExecution {
+  readonly manageChild?: RuthTurn["manageChild"];
+  readonly ancestors?: readonly string[];
   readonly delegate?: RuthTurn["delegate"];
   readonly delegatedResults?: readonly BotRunResult[];
   readonly signal: AbortSignal;
@@ -343,9 +346,19 @@ const makeRuth = Effect.gen(function* () {
     const profile = bots.find((b) => b.id === thread.botId);
     const delegate = execution?.delegate;
     const targets =
-      profile?.id === "ava" && profile.delegation && delegate && !resuming
+      profile?.delegation &&
+      (profile.id === "ava" || execution?.ancestors?.includes("ava")) &&
+      delegate &&
+      !resuming &&
+      (execution?.ancestors?.length ?? 0) < MAX_DEPTH
         ? bots
-            .filter((b) => b.id !== "ava" && b.delegation)
+            .filter(
+              (b) =>
+                b.id !== "ava" &&
+                b.id !== profile.id &&
+                !execution?.ancestors?.includes(b.id) &&
+                b.delegation,
+            )
             .map(({ id, name, role }) => ({ id, name, role }))
         : [];
 
@@ -356,6 +369,7 @@ const makeRuth = Effect.gen(function* () {
       fullAccess: thread.fullAccess,
       fast: input.fast,
       turn: {
+        manageChild: execution?.manageChild,
         delegate:
           targets.length && delegate
             ? (args, id) =>

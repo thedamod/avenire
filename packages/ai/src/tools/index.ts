@@ -36,6 +36,20 @@ export const getPageContextSpec = {
   outputSchema: standardSchema(PageContextResult),
 };
 
+export const specialistTaskSpec = (stop: boolean) => ({
+  description: stop
+    ? "Stop your own delegated task and its descendants when the user cancels it."
+    : "Read the current status and result of your own delegated task by run ID.",
+  inputSchema: standardSchema(Schema.Struct({ runId: Schema.NonEmptyString })),
+  outputSchema: standardSchema(
+    Schema.Struct({
+      threadId: Schema.String,
+      status: Schema.String,
+      stopping: Schema.Boolean,
+      text: Schema.String,
+    }),
+  ),
+});
 export const delegateSpec = {
   description:
     "Hand off a self-contained brief to a listed specialist. Call alone, without asking a question or requesting approval in the same step. Wait for the result before replying.",
@@ -83,6 +97,8 @@ export const ruthToolSpecs = {
   load_skill: tool(loadSkillSpec),
   get_page_context: tool(getPageContextSpec),
   ask_user: tool(askUserSpec),
+  task_status: tool(specialistTaskSpec(false)),
+  task_cancel: tool(specialistTaskSpec(true)),
   delegate_specialist: tool(delegateSpec),
 };
 export type RuthTools = typeof ruthToolSpecs;

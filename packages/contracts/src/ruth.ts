@@ -23,6 +23,7 @@ export const RuthThread = Schema.Struct({
   id: ThreadId,
   kind: RuthThreadKind,
   botId: Schema.optionalKey(BotId),
+  parentBotId: Schema.optionalKey(BotId),
   parentThreadId: Schema.optionalKey(ThreadId),
   specialists: Schema.optionalKey(
     Schema.Array(

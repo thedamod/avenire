@@ -1,3 +1,4 @@
+import { MobilePushLive } from "./mobilePush.ts";
 import { RuthLive } from "@avenire/ai/ruth";
 import { BotOrchestratorLive } from "@avenire/ai/orchestration";
 import { ChatExecutorLive, BotWorkerLive } from "@avenire/ai/orchestration/worker";
@@ -44,6 +45,7 @@ const UploadCleanupLive = Layer.effectDiscard(cleanupUploads.pipe(Effect.forkSco
 
 /** A single graph shares infrastructure with the request runtime; the worker owns every background fiber. */
 export const WorkerLive = Layer.mergeAll(
+  MobilePushLive,
   IngestionWorkerLive.pipe(Layer.provide(PipelineLive)),
   ArchivePurgeLive,
   BotWorkerLive.pipe(

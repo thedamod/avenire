@@ -1,11 +1,7 @@
+import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState, type PropsWithChildren } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  StyleSheet,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   Easing,
@@ -65,11 +61,7 @@ export function FeatureOverlay({
         style={{ flex: 1 }}
       >
         <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: "#00000080" },
-            backdrop,
-          ]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: "#00000080" }, backdrop]}
         >
           <Pressable
             accessibilityRole="button"
@@ -85,8 +77,8 @@ export function FeatureOverlay({
           style={[
             {
               position: "absolute",
-              backgroundColor: "#131313",
-              borderColor: "#2A2A2A",
+              backgroundColor: Platform.OS === "ios" ? "#13131377" : "#16171AEF",
+              borderColor: "#FFFFFF29",
               borderWidth: 1,
               overflow: "hidden",
             },
@@ -109,6 +101,17 @@ export function FeatureOverlay({
             surface,
           ]}
         >
+          <BlurView
+            pointerEvents="none"
+            intensity={76}
+            tint="dark"
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={["#FFFFFF10", "#FFFFFF01"]}
+            style={StyleSheet.absoluteFill}
+          />
           {!menu ? (
             <View style={{ alignItems: "center", paddingVertical: 7 }}>
               <View

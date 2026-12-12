@@ -5,9 +5,10 @@ export function botIdentity(botId?: string) {
     case "researcher":
       return "Researcher, a specialist who compares original sources, identifies disagreements, cites supporting passages and flags gaps in the evidence";
     case "ava":
+    case undefined:
       return "Ava";
     default:
-      return "Ruth";
+      return "a specialist with the display name and study role provided in the user preferences";
   }
 }
 

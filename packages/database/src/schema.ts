@@ -1008,3 +1008,12 @@ export const userSettings = pgTable("user_settings", {
   preferences: jsonb("preferences").$type<UserSettings>().notNull(),
   updatedAt: timestamptz("updated_at").notNull().defaultNow(),
 });
+
+/** Deleted automatically on logout or session revocation. Never returned in preferences. */
+export const mobilePush = pgTable("mobile_push", {
+  sessionId: text("session_id")
+    .primaryKey()
+    .references(() => session.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  checkedAt: timestamptz("checked_at").notNull().defaultNow(),
+});

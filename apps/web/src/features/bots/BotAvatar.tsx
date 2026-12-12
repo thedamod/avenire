@@ -1,16 +1,26 @@
 "use client";
 
-import { accessoryPaths, shapePaths, type Bot } from "@avenire/client-runtime/bots";
-import { useEffect, useId, useRef } from "react";
+import { adornment, busyEyes, shapePaths, type Bot } from "@avenire/client-runtime/bots";
+import { useEffect, useRef } from "react";
 
-export function BotAvatar({ bot, size = 40 }: { bot: Bot; size?: number }) {
-  const id = useId();
+export function BotAvatar({
+  bot,
+  size = 40,
+  interactive = false,
+  working = false,
+}: {
+  bot: Bot;
+  size?: number;
+  interactive?: boolean;
+  working?: boolean;
+}) {
+  const trim = adornment(bot);
   const root = useRef<SVGSVGElement>(null);
   const body = useRef<SVGGElement>(null);
   const eyes = useRef<SVGGElement>(null);
   useEffect(() => {
     const svg = root.current;
-    if (!svg || size < 26) return;
+    if (!svg || !interactive || working) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     const pose = (x: number, y: number) => {
@@ -27,7 +37,15 @@ export function BotAvatar({ bot, size = 40 }: { bot: Bot; size?: number }) {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const bounds = svg.getBoundingClientRect();
-        if (!bounds.width) return;
+        if (
+          !bounds.width ||
+          Array.from(document.querySelectorAll("[data-bot-avatar]")).some(
+            (el) => el !== svg && el.getClientRects().length,
+          )
+        ) {
+          reset();
+          return;
+        }
         const dx = e.clientX - bounds.left - bounds.width / 2,
           dy = e.clientY - bounds.top - bounds.height / 2;
         const d = Math.max(bounds.width * 0.7, Math.hypot(dx, dy), 32);
@@ -39,53 +57,54 @@ export function BotAvatar({ bot, size = 40 }: { bot: Bot; size?: number }) {
     window.addEventListener("touchend", reset);
     motion.addEventListener("change", reset);
     return () => {
-      cancelAnimationFrame(frame);
+      reset();
       window.removeEventListener("pointermove", move);
       document.removeEventListener("pointerleave", reset);
       window.removeEventListener("touchend", reset);
       motion.removeEventListener("change", reset);
     };
-  }, [size]);
+  }, [interactive, working]);
   const path = shapePaths[bot.shape];
   return (
     <svg
       ref={root}
+      data-bot-avatar=""
       width={size}
       height={size}
       style={{ overflow: "visible", flexShrink: 0 }}
       viewBox="0 0 40 40"
       aria-hidden
     >
-      <defs>
-        <radialGradient id={id} cx=".34" cy=".22" r=".8">
-          <stop stopColor="white" stopOpacity=".5" />
-          <stop offset=".52" stopColor="white" stopOpacity="0" />
-          <stop offset="1" stopColor="#150728" stopOpacity=".24" />
-        </radialGradient>
-      </defs>
       <g ref={body} style={{ transformOrigin: "center", transition: "transform 230ms ease-out" }}>
         <path d={path} fill={bot.color} />
-        <path d={path} fill={`url(#${id})`} />
         <g ref={eyes} style={{ transition: "transform 105ms ease-out" }}>
-          {[13, 27].map((x) => (
-            <g key={x}>
-              <rect x={x - 1.95} y="17.5" width="3.9" height="7.4" rx="2" fill="#18151f" />
-              <circle cx={x - 0.6} cy="19.2" r=".75" fill="#fff" />
-            </g>
-          ))}
+          {working ? (
+            <path
+              d={busyEyes}
+              stroke="#18151f"
+              strokeWidth={2.4}
+              fill="none"
+              strokeLinecap="round"
+            />
+          ) : (
+            [13, 27].map((x) => (
+              <rect key={x} x={x - 1.95} y="17.5" width="3.9" height="7.4" rx="2" fill="#18151f" />
+            ))
+          )}
         </g>
-        {bot.accessory !== "None" && (
+        {trim.d && (
           <path
-            d={accessoryPaths[bot.accessory]}
-            stroke="#201c26"
-            strokeWidth={bot.accessory === "Headphones" ? 2.6 : 1.55}
-            fill="none"
+            d={trim.d}
+            transform={trim.transform}
+            stroke={trim.ink}
+            strokeWidth={trim.cups ? 2.4 : 1.5}
+            fill={trim.fill}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         )}
-        {bot.accessory === "Headphones" && (
-          <path d="M3 19v7M37 19v7" stroke="#201c26" strokeWidth="5" strokeLinecap="round" />
+        {trim.cups && (
+          <path d={trim.cups} stroke={trim.ink} strokeWidth={5} strokeLinecap="round" />
         )}
       </g>
     </svg>

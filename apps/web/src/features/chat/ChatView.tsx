@@ -255,10 +255,10 @@ export function ChatView({
   const tracking = busy || waiting;
   const refresh = thread.refetch;
   useEffect(() => {
-    if (!threadId || !tracking || bot.id !== "ava") return;
+    if (!threadId || !tracking) return;
     const timer = setInterval(() => void refresh(), 1800);
     return () => clearInterval(timer);
-  }, [tracking, threadId, refresh, bot.id]);
+  }, [tracking, threadId, refresh]);
   const empty = chat.hydrated && rows.length === 0;
 
   return (
@@ -295,7 +295,7 @@ export function ChatView({
           className="mx-auto py-2 text-sm text-foreground-soft"
           href={`/chat/${threadData.parentThreadId}`}
         >
-          ← Back to {botFor("ava", settings).name}
+          ← Back to {botFor(threadData.parentBotId, settings).name}
         </Link>
       )}
       {threadData?.specialists?.map((child) => {
@@ -307,7 +307,7 @@ export function ChatView({
               role="status"
               className="mx-auto flex items-center gap-2 py-2 text-sm"
             >
-              <BotAvatar bot={specialist} size={32} />
+              <BotAvatar working={child.status === "running"} bot={specialist} size={32} />
               {specialist.name} · {child.status}
             </div>
           );
@@ -319,7 +319,13 @@ export function ChatView({
           >
             <BotAvatar bot={specialist} size={32} />
             <strong>{specialist.name}</strong>
-            <span className="flex-1 truncate">{child.question ?? child.status}</span>→
+            <span className="flex-1 truncate">
+              {child.question ??
+                (child.status === "waiting-for-children"
+                  ? "Waiting for specialists"
+                  : child.status)}
+            </span>
+            →
           </Link>
         );
       })}

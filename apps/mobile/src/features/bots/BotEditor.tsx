@@ -1,11 +1,18 @@
-import { accessoryPaths, shapePaths, newBot, type Bot } from "@avenire/client-runtime/bots";
+import {
+  adornment,
+  busyEyes,
+  accessoryPaths,
+  shapePaths,
+  newBot,
+  type Bot,
+} from "@avenire/client-runtime/bots";
 import { profiles, botColors, botShapes, accessories } from "@avenire/contracts";
 import { call, invalidate } from "@avenire/client-runtime/rpc";
 import { generateId } from "ai";
 import { useState } from "react";
 import { Animated, StyleSheet, Switch, TextInput, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-import { Svg, Path, Rect, Defs, RadialGradient, Stop, Circle } from "react-native-svg";
+import { Svg, Path, Rect } from "react-native-svg";
 import { colors } from "../../theme/tokens";
 import { Pressable, Text, Icon, errorMessage } from "../../ui";
 import { useQuery } from "../../lib/useRpc";
@@ -20,10 +27,12 @@ export function BotAvatar({
   bot,
   size,
   interactive = false,
+  working = false,
 }: {
   bot: Bot;
   size: number;
   interactive?: boolean;
+  working?: boolean;
 }) {
   const reduced = useReducedMotion();
   const [gaze] = useState(() => new Animated.ValueXY());
@@ -35,6 +44,7 @@ export function BotAvatar({
   });
   const frame = { width: size, height: size };
   const path = shapePaths[bot.shape];
+  const trim = adornment(bot);
   return (
     <View
       style={frame}
@@ -52,36 +62,45 @@ export function BotAvatar({
     >
       <Animated.View pointerEvents="none" style={[frame, offset(size * 0.045)]}>
         <Svg {...frame} viewBox="0 0 40 40">
-          <Defs>
-            <RadialGradient id="light" cx="34%" cy="22%" r="80%">
-              <Stop stopColor="white" stopOpacity=".5" />
-              <Stop offset=".52" stopColor="white" stopOpacity="0" />
-              <Stop offset="1" stopColor="#150728" stopOpacity=".24" />
-            </RadialGradient>
-          </Defs>
           <Path d={path} fill={bot.color} />
-          <Path d={path} fill="url(#light)" />
-          {bot.accessory !== "None" && (
+          {!!trim.d && (
             <Path
-              d={accessoryPaths[bot.accessory]}
-              fill="none"
-              stroke="#201c26"
-              strokeWidth={bot.accessory === "Headphones" ? 2.6 : 1.55}
+              d={trim.d}
+              transform={trim.transform}
+              stroke={trim.ink}
+              strokeWidth={trim.cups ? 2.4 : 1.5}
+              fill={trim.fill}
               strokeLinecap="round"
+              strokeLinejoin="round"
             />
           )}
-          {bot.accessory === "Headphones" && (
-            <Path d="M3 19v7M37 19v7" stroke="#201c26" strokeWidth={5} strokeLinecap="round" />
+          {!!trim.cups && (
+            <Path d={trim.cups} stroke={trim.ink} strokeWidth={5} strokeLinecap="round" />
           )}
         </Svg>
         <Animated.View style={[StyleSheet.absoluteFill, offset(size * 0.058)]}>
           <Svg {...frame} viewBox="0 0 40 40">
-            {[13, 27].map((x) => (
-              <Rect key={x} x={x - 1.95} y={17.5} width={3.9} height={7.4} rx={2} fill="#18151f" />
-            ))}
-            {[13, 27].map((x) => (
-              <Circle key={x} cx={x - 0.6} cy={19.2} r={0.75} fill="white" />
-            ))}
+            {working ? (
+              <Path
+                d={busyEyes}
+                stroke="#18151f"
+                strokeWidth={2.4}
+                fill="none"
+                strokeLinecap="round"
+              />
+            ) : (
+              [13, 27].map((x) => (
+                <Rect
+                  key={x}
+                  x={x - 1.95}
+                  y={17.5}
+                  width={3.9}
+                  height={7.4}
+                  rx={2}
+                  fill="#18151f"
+                />
+              ))
+            )}
           </Svg>
         </Animated.View>
       </Animated.View>
@@ -147,10 +166,28 @@ export function BotEditor({
                   {active && <Icon name="check" color={colors.bg} size={16} />}
                 </View>
               ) : (
-                <BotAvatar
-                  bot={key === "shape" ? { ...preview, accessory: "None" } : preview}
-                  size={29}
-                />
+                <Svg width={30} height={30} viewBox="0 0 40 40">
+                  {key === "shape" ? (
+                    <Path d={shapePaths[preview.shape]} fill={bot.color} />
+                  ) : (
+                    <Path
+                      d={accessoryPaths[preview.accessory] || "M10 30L30 10"}
+                      transform={
+                        preview.accessory === "Bow"
+                          ? "translate(-8 13)"
+                          : preview.accessory === "Cap" || preview.accessory === "Sprout"
+                            ? "translate(0 12)"
+                            : preview.accessory === "Headphones"
+                              ? "translate(0 8)"
+                              : "translate(0 0)"
+                      }
+                      stroke={colors.fg}
+                      strokeWidth={2.2}
+                      fill="none"
+                      strokeLinecap="round"
+                    />
+                  )}
+                </Svg>
               )}
             </Pressable>
           );
@@ -233,15 +270,14 @@ const s = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
     borderColor: "transparent",
-    backgroundColor: colors["surface-3"],
-    borderRadius: 12,
+    borderRadius: 20,
     height: 46,
   },
   field: {
     fontSize: 16,
     color: colors.fg,
-    padding: 12,
-    backgroundColor: colors["surface-3"],
-    borderRadius: 10,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors["line-2"],
   },
 });

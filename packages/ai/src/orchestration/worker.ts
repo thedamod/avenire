@@ -10,7 +10,13 @@ import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import { Ruth } from "../agents/ruth.ts";
 import { coalesceChunks } from "../cloud/events.ts";
-import { BotOrchestrator, OrchestrationError, type BotClaim, type BotOutcome } from "./store.ts";
+import {
+  MAX_DEPTH,
+  BotOrchestrator,
+  OrchestrationError,
+  type BotClaim,
+  type BotOutcome,
+} from "./store.ts";
 
 export class BotExecutor extends Context.Service<
   BotExecutor,
@@ -33,15 +39,18 @@ export const ChatExecutorLive = Layer.effect(
         if (!isChatBot(claim.botId)) {
           return { status: "failed", text: "This bot has no configured executor." } as const;
         }
-        const parent = claim.parentRunId
-          ? yield* orchestrator
-              .get(UserId.make(claim.userId), BotRunId.make(claim.parentRunId))
-              .pipe(
-                Effect.mapError(
-                  (cause) => new OrchestrationError({ reason: "Parent unavailable", cause }),
-                ),
-              )
-          : undefined;
+        const ancestors: string[] = [];
+        let parent: Pick<BotClaim, "input" | "parentRunId" | "botId"> = claim;
+        while (parent.parentRunId && ancestors.length < MAX_DEPTH) {
+          parent = yield* orchestrator
+            .get(UserId.make(claim.userId), BotRunId.make(parent.parentRunId))
+            .pipe(
+              Effect.mapError(
+                (cause) => new OrchestrationError({ reason: "Parent unavailable", cause }),
+              ),
+            );
+          ancestors.push(parent.botId);
+        }
         const request =
           claim.input.kind === "chat"
             ? claim.input.request
@@ -67,6 +76,11 @@ export const ChatExecutorLive = Layer.effect(
             },
             {
               signal,
+              manageChild: (id, stop) =>
+                Effect.runPromiseWith(context)(orchestrator.manageChild(claim, id, stop), {
+                  signal,
+                }),
+              ancestors,
               delegatedResults: claim.results,
               delegate: async ({ botId, brief }, id) => {
                 const receipt = await Effect.runPromiseWith(context)(

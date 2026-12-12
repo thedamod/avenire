@@ -1170,7 +1170,7 @@ ipcMain.handle("avenire:setup-notifications", (event) => {
   setupNotifications = true;
   new Notification({
     title: "Avenire",
-    body: "You’ll hear from Ruth when your morning report is ready.",
+    body: "You’ll hear from Ava when your morning report is ready.",
   }).show();
   return true;
 });

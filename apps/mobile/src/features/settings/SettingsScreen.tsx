@@ -39,7 +39,7 @@ function Group({ title, foot, children }: PropsWithChildren<{ title?: string; fo
           {title.toUpperCase()}
         </Text>
       ) : null}
-      <View style={{ backgroundColor: "#141414", borderRadius: 10, overflow: "hidden" }}>
+      <View>
         {children}
       </View>
       {foot ? (
@@ -197,7 +197,7 @@ export function SettingsScreen({ navigation }: ScreenProps<"Settings">) {
       if (value && !notifications.granted && !(await notifications.request())) {
         Alert.alert(
           "Notifications are off",
-          "Allow Avenire notifications in your phone's Settings to hear from Ruth.",
+          "Allow Avenire notifications in your phone's Settings to hear from Ava.",
           [
             { text: "Cancel", style: "cancel" },
             {

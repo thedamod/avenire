@@ -1,6 +1,6 @@
 "use client";
 
-import { type Bot, newBot } from "@avenire/client-runtime/bots";
+import { type Bot, newBot, shapePaths, accessoryPaths } from "@avenire/client-runtime/bots";
 import { call } from "@avenire/client-runtime/rpc";
 import { profiles, botColors, botShapes, accessories } from "@avenire/contracts";
 import { Switch } from "@avenire/ui/components/switch";
@@ -62,11 +62,8 @@ export function BotEditor({
           {pending ? "Saving…" : initial.name ? "Save" : "Create"}
         </button>
       </div>
-      <div
-        className={styles.preview}
-        style={{ background: `radial-gradient(closest-side,${bot.color}32,transparent)` }}
-      >
-        <BotAvatar bot={bot} size={108} />
+      <div className={styles.preview}>
+        <BotAvatar interactive bot={bot} size={108} />
       </div>
       <label>
         Name
@@ -89,7 +86,9 @@ export function BotEditor({
               aria-pressed={bot.shape === shape}
               onClick={() => set({ ...bot, shape })}
             >
-              <BotAvatar bot={{ ...bot, shape, accessory: "None" }} size={25} />
+              <svg width={29} height={29} viewBox="0 0 40 40">
+                <path d={shapePaths[shape]} fill={bot.color} />
+              </svg>
             </button>
           ))}
         </div>
@@ -124,7 +123,24 @@ export function BotEditor({
               aria-pressed={accessory === bot.accessory}
               onClick={() => set({ ...bot, accessory })}
             >
-              <BotAvatar bot={{ ...bot, accessory }} size={25} />
+              <svg width={29} height={29} viewBox="0 0 40 40">
+                <path
+                  d={accessoryPaths[accessory] || "M10 30L30 10"}
+                  transform={
+                    accessory === "Bow"
+                      ? "translate(-8 13)"
+                      : accessory === "Cap" || accessory === "Sprout"
+                        ? "translate(0 12)"
+                        : accessory === "Headphones"
+                          ? "translate(0 8)"
+                          : undefined
+                  }
+                  stroke="currentColor"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeWidth={2.2}
+                />
+              </svg>
             </button>
           ))}
         </div>

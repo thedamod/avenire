@@ -32,9 +32,40 @@ export const accessoryPaths = {
   None: "",
   Glasses:
     "M19 21a6 6 0 1 1-12 0a6 6 0 1 1 12 0M33 21a6 6 0 1 1-12 0a6 6 0 1 1 12 0M19 20h2M7 20H4M33 20h3",
-  Headphones: "M3 22C1 -3 39 -3 37 22M3 18v9M37 18v9",
-  Sprout: "M20 10V4Q13 0 12 2Q13 6 20 6Q26 1 28 2Q27 6 20 7",
+  Headphones: "M3 21C1 -3 39 -3 37 21",
+  Sprout: "M20 10Q19 5 23 3M20 7C15 8 12 5 12 2Q18 1 20 7M21 5Q24 -1 29 1Q28 6 21 5Z",
+  Bow: "M27 9Q17 10 21 3Q25 3 27 7Q30 1 34 3Q37 10 29 9L28 11Z",
+  Cap: "M7 12C8 0 28 -2 32 9L7 12Q21 14 38 10L32 9M18 4Q24 4 25 10",
 };
+
+// Anchor the ear cups to the silhouette at eye level and keep hats on the crown.
+export function adornment(bot: Bot) {
+  const { accessory, shape } = bot;
+  const drop = shape === "Drop";
+  const dark = "#201c26";
+  const ink = bot.color === "#FF9976" ? "#523156" : dark;
+  const fill =
+    accessory === "Sprout"
+      ? "#a7dc82"
+      : accessory === "Bow"
+        ? "#ff94ab"
+        : accessory === "Cap"
+          ? "#6973bf"
+          : "none";
+  const d =
+    accessory === "Headphones" && drop ? "M5 22C5 -4 35 -4 35 22" : accessoryPaths[accessory];
+  const cups = accessory === "Headphones" ? (drop ? "M5 19v7M35 19v7" : "M3 19v7M37 19v7") : "";
+  const transform =
+    accessory === "Bow" && drop
+      ? "translate(-3 3)"
+      : accessory === "Sprout" && shape === "Bloom"
+        ? "translate(-2 2)"
+        : accessory === "Cap" && drop
+          ? "translate(0 -1)"
+          : "translate(0 0)";
+  return { d, fill, ink, cups, transform };
+}
+export const busyEyes = "M10 22Q13 16 16 22M24 22Q27 16 30 22";
 export function botActivity(
   bot: Bot,
   threads: readonly RuthThread[] = [],
