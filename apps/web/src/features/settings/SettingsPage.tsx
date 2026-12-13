@@ -309,7 +309,18 @@ function Content({
       <Section id="capture" title="Capture">
         <Row
           title="Share screen with Ava"
-          description="Off by default. When a question needs screen context, Ava can request a snapshot of your entire selected display, including personal or sensitive visible windows, for AI processing. You control what is displayed. Opening the prompt never captures automatically. Turning this off blocks future captures and clears local screen context; answers already in chats remain."
+          description={
+            <>
+              When needed, Ava can send your whole display to AI, including sensitive windows.
+              <details className="mt-1">
+                <summary className="w-fit cursor-pointer text-foreground-soft">
+                  How sharing works
+                </summary>
+                Sharing starts off. Opening the prompt never takes a screenshot. Turning sharing off
+                blocks new screenshots and clears local context. Chat answers stay.
+              </details>
+            </>
+          }
         >
           <Toggle
             label="Share screen with Ava"

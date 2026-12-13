@@ -37,7 +37,7 @@ export const nativeAnnotateSpec = {
 };
 export const nativeVisualizeSpec = {
   description:
-    "For a cart-pole explanation prefer native_diagram. Show a small interactive native 3D explanation over the user's screen. Supply 1..32 colored primitive objects (cube, sphere, cylinder, cone, plane) with position, Euler rotation in degrees and scale vectors. A unit primitive is about 100 scene units. Use a concise title and cameraDistance 200..1500. The user can drag or use arrow keys to rotate. This requests local presentation for the current capture; it does not verify rendering. Include a concise explanation in chat so it remains useful if the figure cannot be displayed. No executable code or external assets are supported.",
+    "Show a small interactive native 3D explanation over the user's screen. Supply 1..32 colored primitive objects (cube, sphere, cylinder, cone, plane) with position, Euler rotation in degrees and scale vectors. A unit primitive is about 100 scene units. Use a concise title and cameraDistance 200..1500. The user can drag or use arrow keys to rotate. This requests local presentation for the current capture; it does not verify rendering. Include a concise explanation in chat so it remains useful if the figure cannot be displayed. No executable code or external assets are supported.",
   inputSchema: standardObjectSchema(
     Schema.Struct({ scene: DesktopNativeScene, interactive: Schema.Boolean }),
   ),
@@ -52,7 +52,7 @@ export const nativeVisualizeSpec = {
 };
 export const nativeDiagramSpec = {
   description:
-    "Show a transparent 2D cart-pole explanation with angle, cart position, pole length and force indicator. Choose light/dark ink to contrast with the screenshot. This is direct-manipulation geometry, not a physics/controller simulation. The user can drag or use arrow keys when interactive. Update parameters with another request to change the model. Current user adjustments are observed on the next submitted turn through native_presentation; execution is requested, not attested by this server tool. Include a concise chat explanation so the answer remains useful if the figure cannot be displayed. No external code/assets or desktop clicks are supported.",
+    "Only for an inverted pendulum on a moving cart (cart-pole). Never substitute this for a hanging, simple or double pendulum. Show a transparent 2D diagram with angle, cart position, pole length and force indicator. Choose light/dark ink to contrast with the screenshot. This is direct-manipulation geometry, not a physics/controller simulation. The user can drag or use arrow keys when interactive. Update parameters with another request to change the model. Current user adjustments are observed on the next submitted turn through native_presentation; execution is requested, not attested by this server tool. Include a concise chat explanation so the answer remains useful if the figure cannot be displayed. No external code/assets or desktop clicks are supported.",
   inputSchema: standardObjectSchema(
     Schema.Struct({ diagram: DesktopNativeDiagram, interactive: Schema.Boolean }),
   ),
