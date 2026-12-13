@@ -3,6 +3,7 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import type { Folder, FolderId } from "@avenire/contracts";
 import { ArrowUp, Plus } from "lucide-react";
+import { Button, buttonVariants } from "@avenire/ui/components/button";
 import { Kbd } from "@avenire/ui/components/kbd";
 import { cn } from "@avenire/ui/lib/utils";
 import { ScopePicker } from "~/features/home/ScopePicker";
@@ -121,7 +122,7 @@ export const NotebookComposer = forwardRef<
               type="button"
               disabled={empty}
               onClick={onAsk}
-              className="inline-flex h-8 items-center gap-2 rounded-full border border-ruth-line bg-ruth-tint pr-1.5 pl-3 text-[13px] font-semibold text-ruth-text transition-colors hover:bg-ruth/20 disabled:opacity-70"
+              className="inline-flex h-8 items-center gap-2 rounded-lg border border-ruth-line bg-ruth-tint pr-1.5 pl-3 text-[13px] font-semibold text-ruth-text transition-colors hover:bg-ruth/20 disabled:opacity-70"
             >
               Ask Ruth
               <Kbd className="h-5 border-b border-ruth-line bg-ruth/15 text-ruth-text">Enter</Kbd>
@@ -147,7 +148,7 @@ export const NotebookComposer = forwardRef<
           if (!container.current?.contains(next)) setFocused(false);
         }}
         className={cn(
-          "pointer-events-auto border border-white/[.07] bg-[rgba(20,20,20,0.88)] backdrop-blur-[16px]",
+          "pointer-events-auto composer-glass",
           open ? "rounded-[24px] p-2 pt-3" : "rounded-[26px] pr-[9px] pl-1",
         )}
       >
@@ -164,15 +165,17 @@ export const NotebookComposer = forwardRef<
           )}
           <div className="min-w-0 flex-1">{field}</div>
           {open ? null : (
-            <button
+            <Button
+              size="icon"
+              variant="ruth"
               type="button"
               aria-label="Ask Ruth"
               disabled={empty}
               onClick={onAsk}
-              className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-full bg-ruth text-ruth-foreground disabled:opacity-60"
+              className="size-[34px]"
             >
               <ArrowUp className="size-4" strokeWidth={2} />
-            </button>
+            </Button>
           )}
         </div>
         {open ? (
@@ -197,11 +200,11 @@ export const NotebookComposer = forwardRef<
               Search
             </button>
             <button
+              className={cn(buttonVariants({ size: "lg" }))}
               type="button"
               disabled={empty}
               onMouseDown={(event) => event.preventDefault()}
               onClick={onAsk}
-              className="h-[34px] rounded-full bg-ruth px-3.5 text-[15px] font-semibold text-ruth-foreground disabled:opacity-60"
             >
               Ask Ruth
             </button>

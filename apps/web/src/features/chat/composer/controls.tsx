@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@avenire/ui/components/button";
 import type { Folder, FolderId } from "@avenire/contracts";
 import {
   DropdownMenu,
@@ -162,29 +163,27 @@ export function SendButton({
   const box = size === 34 ? "size-[34px]" : "size-8";
   if (busy)
     return (
-      <button
+      <Button
+        size="icon"
+        variant="ruth"
         type="button"
         aria-label="Stop"
         onClick={onStop}
-        className={cn(
-          box,
-          "inline-flex shrink-0 items-center justify-center rounded-full bg-ruth text-ruth-foreground transition-opacity hover:opacity-90",
-        )}
+        className={box}
       >
         <Square className="size-3 fill-current" />
-      </button>
+      </Button>
     );
   return (
-    <button
+    <Button
+      size="icon"
+      variant="ruth"
       type="submit"
       aria-label="Send"
       disabled={disabled}
-      className={cn(
-        box,
-        "inline-flex shrink-0 items-center justify-center rounded-full bg-ruth text-ruth-foreground transition-opacity hover:opacity-90 disabled:opacity-40",
-      )}
+      className={box}
     >
       <ArrowUp className="size-4" strokeWidth={2.2} />
-    </button>
+    </Button>
   );
 }

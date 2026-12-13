@@ -21,16 +21,22 @@ const buttonVariants = cva(
         default: "h-8 px-3",
         sm: "h-7 rounded-[7px] px-2.5 text-xs",
         lg: "h-9 px-3.5 text-sm",
-        xl: "h-11 rounded-xl px-4 text-[15px]",
+        xl: "h-11 px-4 text-[15px]",
+        responsive:
+          "h-11 rounded-full px-4 text-[15px] md:h-8 md:rounded-lg md:px-3 md:text-[13px]",
         icon: "size-8 px-0",
         "icon-sm": "size-7 rounded-[7px] px-0",
       },
-      /** `pill` overrides the size's corner radius; used for marketing calls to action. */
+      /** Explicit shape for calls to action outside the standard sizes. */
       shape: {
         default: "",
         pill: "rounded-full",
       },
     },
+    compoundVariants: [
+      { variant: "default", size: ["lg", "xl"], className: "rounded-full" },
+      { variant: "ruth", size: ["icon", "icon-sm"], className: "rounded-full" },
+    ],
     defaultVariants: { variant: "default", size: "default", shape: "default" },
   },
 );

@@ -73,7 +73,7 @@ export function NewNotebookForm({ onCreated }: { onCreated: (folder: Folder) => 
             busy={actions.busy}
             disabled={!name.trim()}
             onPress={() => void create()}
-            style={{ height: 44, borderRadius: 10 }}
+            size="large"
           >
             <Text style={{ color: "#0A0A0A", fontSize: 15, fontWeight: "500" }}>
               Create notebook

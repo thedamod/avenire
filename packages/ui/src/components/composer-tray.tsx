@@ -49,7 +49,7 @@ function ComposerTray({
         data-tone={tone}
         data-collapsed={collapsed ? "" : undefined}
         className={cn(
-          "bg-tray border-sheet-border relative mx-4 -mb-4 flex flex-col gap-2.5 rounded-t-[16px] border border-b-0 px-3.5 pt-3 pb-7",
+          "composer-glass border-sheet-border relative mx-4 -mb-4 flex flex-col gap-2.5 rounded-t-[16px] border border-b-0 px-3.5 pt-3 pb-7",
           className,
         )}
         {...props}

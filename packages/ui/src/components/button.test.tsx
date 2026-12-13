@@ -32,6 +32,21 @@ describe("core primitives", () => {
     expect(screen.getByText("Delete").className).toContain("h-11");
   });
 
+  it("distinguishes compact actions, circular send controls and full primary pills", () => {
+    render(
+      <>
+        <Button size="sm">Approve</Button>
+        <Button size="icon" variant="ruth" aria-label="Send" />
+        <Button size="xl">Continue</Button>
+      </>,
+    );
+    expect(screen.getByText("Approve").className).toContain("rounded-[7px]");
+    expect(screen.getByLabelText("Send").className).toContain("rounded-full");
+    expect(screen.getByLabelText("Send").className).toContain("bg-ruth");
+    expect(screen.getByText("Continue").className).toContain("rounded-full");
+    expect(screen.getByText("Continue").className).toContain("bg-primary");
+  });
+
   it("keeps the shadcn badge variants and maps them onto the chip look", () => {
     render(
       <>

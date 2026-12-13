@@ -66,9 +66,7 @@ const drafts = new Map<string, string>();
 const INLINE_CHROME_PX = 104;
 const MAX_TEXT_HEIGHT = 160;
 
-/** The glass composer surface (radius 24, rgba(17,17,17,.8) + blur 16, white-5% outline). */
-export const composerSurface =
-  "relative z-10 rounded-[24px] bg-[rgba(17,17,17,0.8)] shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_0_0_1px_rgba(255,255,255,0.05)] backdrop-blur-[16px] supports-[not(backdrop-filter:blur(1px))]:bg-[#111]";
+export const composerSurface = "composer-glass relative z-10 rounded-[24px]";
 
 interface Upload {
   readonly id: string;
@@ -362,7 +360,7 @@ export function ChatComposer({
             composerSurface,
             "grid items-center",
             capsule
-              ? "min-h-[52px] grid-cols-[auto_minmax(0,1fr)_auto] gap-0.5 rounded-[26px] pr-[9px] pl-1 max-md:bg-[rgba(20,20,20,0.88)]"
+              ? "min-h-[52px] grid-cols-[auto_minmax(0,1fr)_auto] gap-0.5 rounded-[26px] pr-[9px] pl-1"
               : "grid-cols-[minmax(0,1fr)_auto] gap-x-2 px-3 pt-3 pb-4",
             variant === "compact" && !capsule && "rounded-[20px]",
           )}

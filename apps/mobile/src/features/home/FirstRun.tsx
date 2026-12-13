@@ -129,7 +129,7 @@ export function FirstRun({
           variant="secondary"
           icon="plus"
           onPress={onNew}
-          style={{ height: 44, borderRadius: 10 }}
+          size="large"
         >
           <Text style={{ fontSize: 15, fontWeight: "500", color: "#EDEDED" }}>
             New notebook

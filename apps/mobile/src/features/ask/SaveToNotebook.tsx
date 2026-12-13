@@ -218,7 +218,7 @@ export function SaveToNotebook({
           onPress={() => void save()}
           busy={busy}
           disabled={naming ? !name.trim() : !selected}
-          style={{ height: 44, borderRadius: 10 }}
+          size="large"
         >
           <Text
             style={{

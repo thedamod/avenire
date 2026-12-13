@@ -241,7 +241,7 @@ function RenameDialog({
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={!value.trim()} className="h-11 md:h-8">
+          <Button type="submit" disabled={!value.trim()} size="responsive">
             Rename
           </Button>
         </div>
