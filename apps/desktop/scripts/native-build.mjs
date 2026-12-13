@@ -2,6 +2,8 @@
  * Usage: node scripts/native-build.mjs --qt /absolute/Qt/6.8.3/<kit> [--build /path]
  * Tools must be on PATH. No Python interpreter is involved in the application runtime.
  */
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { cp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { resolve, dirname, join } from "node:path";
@@ -50,6 +52,23 @@ run("cmake", ["--install", build, "--config", "Release"]);
 await cp(join(desktop, "resources/licenses"), join(stage, "licenses"), {
   recursive: true,
 });
+// Expand shared upstream texts offline. Refuse to package a changed or missing notice.
+const qt = join(stage, "licenses/Qt-6.8.3");
+const notices = join(desktop, "resources/qt-notices");
+for (const { module, noticeSha256 } of JSON.parse(readFileSync(join(qt, "sources.json"), "utf8"))) {
+  const name = module + "-NOTICES.txt";
+  const notice = readFileSync(join(notices, name), "utf8").replace(
+    /^@include ([\w.-]+)$/gm,
+    (_, file) =>
+      readFileSync(join(existsSync(join(qt, file)) ? qt : notices, file), "utf8").replace(
+        /\n$/,
+        "",
+      ),
+  );
+  if (createHash("sha256").update(notice).digest("hex") !== noticeSha256)
+    throw new Error("Unexpected contents in " + name);
+  writeFileSync(join(qt, name), notice);
+}
 if (process.platform === "darwin") {
   // Retain the native bundle layout and its portable framework install names. Electron
   // resolves this alias before spawning so Qt recognizes its bundle resources.

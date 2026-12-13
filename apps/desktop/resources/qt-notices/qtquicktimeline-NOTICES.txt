@@ -1,0 +1,23 @@
+Qt qtquicktimeline 6.8.3 licensing and third-party attributions
+Versioned upstream source: https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtquicktimeline-everywhere-src-6.8.3.tar.xz
+SHA-256: b2ba57fa4fb929d3cd103dff65dd7a62dc2e3852f9a4fddd081e4a759b684fdd
+
+
+===== qtquicktimeline-everywhere-src-6.8.3/LICENSES/BSD-3-Clause.txt =====
+
+@include BSD-3-Clause.txt
+
+
+===== qtquicktimeline-everywhere-src-6.8.3/LICENSES/GFDL-1.3-no-invariants-only.txt =====
+
+@include GFDL-1.3-no-invariants-only.txt
+
+
+===== qtquicktimeline-everywhere-src-6.8.3/LICENSES/GPL-3.0-only.txt =====
+
+@include GPL-3.0-only.txt
+
+
+===== qtquicktimeline-everywhere-src-6.8.3/LICENSES/LicenseRef-Qt-Commercial.txt =====
+
+@include LicenseRef-Qt-Commercial.txt
