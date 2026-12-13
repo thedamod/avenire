@@ -8,244 +8,138 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 
 const namespace = "com.thedamod.avenire.essentialkey";
-const ownedActivities = [
-  "KeyInputActivity",
-  "AvaActivity",
-  "AvaEntryActivity",
-  "CaptureShareActivity",
-];
 const generatePolicy = require("../native/essential-key/generate-policy.cjs");
 const generateDesign = require("../native/essential-key/generate-design.cjs");
+
+const named = (name) => ({ $: { "android:name": name } });
+const component = (name, exported) => ({
+  "android:name": `${namespace}.${name}`,
+  "android:enabled": "@bool/ava_supported",
+  "android:exported": String(exported),
+});
+const service = (name, permission, label) => ({
+  $: {
+    ...component(name, true),
+    ...(label && { "android:label": label }),
+    "android:permission": `android.permission.${permission}`,
+  },
+});
+const activity = (name, label, theme) => ({
+  ...component(name, true),
+  "android:label": label,
+  "android:theme": `@android:style/Theme.${theme}`,
+  "android:excludeFromRecents": "true",
+  "android:taskAffinity": "",
+});
+const intent = (actions, category = "DEFAULT") => ({
+  action: actions.map((action) => named(`android.intent.action.${action}`)),
+  category: [named(`android.intent.category.${category}`)],
+});
+const registration = (action, name, resource) => ({
+  "intent-filter": [{ action: [named(action)] }],
+  "meta-data": [{ $: { "android:name": name, "android:resource": `@xml/${resource}` } }],
+});
+
+function registerComponents(app, key, enabled, entries, legacy = []) {
+  const owned = new Set([...entries.map((entry) => entry.$["android:name"]), ...legacy]);
+  app[key] = (app[key] ?? []).filter((entry) => !owned.has(entry.$["android:name"]));
+  if (enabled) app[key].push(...entries);
+}
+
 module.exports = function withEssentialKey(config, { enabled = false } = {}) {
   config = withAndroidManifest(config, (config) => {
-    const app = config.modResults.manifest.application[0];
-    app.service = (app.service ?? []).filter(
-      (s) =>
-        ![
-          `${namespace}.EssentialKeyService`,
-          `${namespace}.AvaTaskService`,
-          `${namespace}.CaptureJobService`,
-          `${namespace}.AvaAssistService`,
-          `${namespace}.AvaAssistSessionService`,
-          `${namespace}.AvaAssistRecognitionService`,
-        ].includes(s.$["android:name"]),
-    );
-    app.activity = (app.activity ?? []).filter(
-      (a) => !ownedActivities.some((name) => a.$["android:name"] === `${namespace}.${name}`),
-    );
-    app.receiver = (app.receiver ?? []).filter(
-      (r) => r.$["android:name"] !== `${namespace}.AvaWidget`,
-    );
-    const queries = (config.modResults.manifest.queries ??= []);
-    // Visibility is limited to web handlers and launchable apps; never QUERY_ALL_PACKAGES.
-    // Query entries are added idempotently by their exact shapes below.
-    for (const query of [
+    const manifest = config.modResults.manifest;
+    const app = manifest.application[0];
+    registerComponents(app, "service", enabled, [
       {
-        intent: [
-          {
-            action: [{ $: { "android:name": "android.intent.action.VIEW" } }],
-            category: [{ $: { "android:name": "android.intent.category.BROWSABLE" } }],
-            data: [{ $: { "android:scheme": "https" } }],
-          },
-        ],
+        ...service("AvaAssistService", "BIND_VOICE_INTERACTION", "Ava"),
+        ...registration(
+          "android.service.voice.VoiceInteractionService",
+          "android.voice_interaction",
+          "ava_assist",
+        ),
       },
+      service("AvaAssistSessionService", "BIND_VOICE_INTERACTION"),
       {
-        intent: [
-          {
-            action: [{ $: { "android:name": "android.intent.action.MAIN" } }],
-            category: [{ $: { "android:name": "android.intent.category.HOME" } }],
-          },
-        ],
+        ...service("AvaAssistRecognitionService", "BIND_SPEECH_RECOGNITION_SERVICE"),
+        ...registration(
+          "android.speech.RecognitionService",
+          "android.speech",
+          "ava_assist_recognizer",
+        ),
       },
+      service("CaptureJobService", "BIND_JOB_SERVICE"),
+      { $: component("AvaTaskService", false) },
       {
-        intent: [
-          {
-            action: [{ $: { "android:name": "android.intent.action.MAIN" } }],
-            category: [{ $: { "android:name": "android.intent.category.LAUNCHER" } }],
-          },
-        ],
+        ...service("EssentialKeyService", "BIND_ACCESSIBILITY_SERVICE", "Avenire Ava"),
+        ...registration(
+          "android.accessibilityservice.AccessibilityService",
+          "android.accessibilityservice",
+          "essential_key_service",
+        ),
       },
-    ]) {
-      const index = queries.findIndex((q) => JSON.stringify(q) === JSON.stringify(query));
-      if (enabled && index < 0) queries.push(query);
-    }
-    if (!enabled) return config;
-    app.service.push(
-      {
-        $: {
-          "android:name": `${namespace}.AvaAssistService`,
-          "android:enabled": "@bool/ava_supported",
-          "android:label": "Ava",
-          "android:permission": "android.permission.BIND_VOICE_INTERACTION",
-          "android:exported": "true",
-        },
-        "intent-filter": [
-          { action: [{ $: { "android:name": "android.service.voice.VoiceInteractionService" } }] },
-        ],
-        "meta-data": [
-          {
-            $: {
-              "android:name": "android.voice_interaction",
-              "android:resource": "@xml/ava_assist",
-            },
-          },
-        ],
-      },
-      {
-        $: {
-          "android:name": `${namespace}.AvaAssistSessionService`,
-          "android:enabled": "@bool/ava_supported",
-          "android:permission": "android.permission.BIND_VOICE_INTERACTION",
-          "android:exported": "true",
-        },
-      },
-      {
-        $: {
-          "android:name": `${namespace}.AvaAssistRecognitionService`,
-          "android:enabled": "@bool/ava_supported",
-          "android:permission": "android.permission.BIND_SPEECH_RECOGNITION_SERVICE",
-          "android:exported": "true",
-        },
-        "intent-filter": [
-          { action: [{ $: { "android:name": "android.speech.RecognitionService" } }] },
-        ],
-        "meta-data": [
-          {
-            $: {
-              "android:name": "android.speech",
-              "android:resource": "@xml/ava_assist_recognizer",
-            },
-          },
-        ],
-      },
-    );
-    app.activity.push({
-      $: {
-        "android:name": `${namespace}.CaptureShareActivity`,
-        "android:enabled": "@bool/ava_supported",
-        "android:label": "Avenire",
-        "android:theme": "@android:style/Theme.Translucent.NoTitleBar",
-        "android:exported": "true",
-        "android:excludeFromRecents": "true",
-        "android:taskAffinity": "",
-      },
-      "intent-filter": [
+    ]);
+    const assist = intent(["ASSIST"]);
+    assist.action.push(named("com.thedamod.avenire.OPEN_AVA"));
+    registerComponents(
+      app,
+      "activity",
+      enabled,
+      [
         {
-          action: ["android.intent.action.SEND", "android.intent.action.SEND_MULTIPLE"].map(
-            (name) => ({ $: { "android:name": name } }),
-          ),
-          category: [{ $: { "android:name": "android.intent.category.DEFAULT" } }],
-          data: [
-            "application/pdf",
-            "image/*",
-            "audio/*",
-            "video/*",
-            "text/*",
-            "application/msword",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          ].map((type) => ({ $: { "android:mimeType": type } })),
-        },
-      ],
-    });
-    app.activity.push({
-      $: {
-        "android:name": `${namespace}.AvaEntryActivity`,
-        "android:enabled": "@bool/ava_supported",
-        "android:label": "Ava",
-        "android:theme": "@android:style/Theme.NoDisplay",
-        "android:exported": "true",
-        "android:excludeFromRecents": "true",
-        "android:taskAffinity": "",
-        "android:noHistory": "true",
-      },
-      "intent-filter": [
-        {
-          action: [
-            { $: { "android:name": "android.intent.action.ASSIST" } },
-            { $: { "android:name": "com.thedamod.avenire.OPEN_AVA" } },
+          $: activity("CaptureShareActivity", "Avenire", "Translucent.NoTitleBar"),
+          "intent-filter": [
+            {
+              ...intent(["SEND", "SEND_MULTIPLE"]),
+              data: [
+                "application/pdf",
+                "image/*",
+                "audio/*",
+                "video/*",
+                "text/*",
+                "application/msword",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              ].map((type) => ({ $: { "android:mimeType": type } })),
+            },
           ],
-          category: [{ $: { "android:name": "android.intent.category.DEFAULT" } }],
         },
-      ],
-    });
-    app.receiver.push({
-      $: {
-        "android:name": `${namespace}.AvaWidget`,
-        "android:enabled": "@bool/ava_supported",
-        "android:label": "Ask Ava",
-        "android:exported": "false",
-      },
-      "intent-filter": [
-        { action: [{ $: { "android:name": "android.appwidget.action.APPWIDGET_UPDATE" } }] },
-      ],
-      "meta-data": [
         {
-          $: {
-            "android:name": "android.appwidget.provider",
-            "android:resource": "@xml/ava_widget_info",
-          },
+          $: { ...activity("AvaEntryActivity", "Ava", "NoDisplay"), "android:noHistory": "true" },
+          "intent-filter": [assist],
         },
       ],
-    });
-    config.modResults.manifest["uses-permission"] ??= [];
-    if (
-      !config.modResults.manifest["uses-permission"].some(
-        (p) => p.$["android:name"] === "android.permission.WAKE_LOCK",
-      )
-    )
-      config.modResults.manifest["uses-permission"].push({
-        $: { "android:name": "android.permission.WAKE_LOCK" },
-      });
-    app.service.push({
-      $: {
-        "android:name": `${namespace}.CaptureJobService`,
-        "android:permission": "android.permission.BIND_JOB_SERVICE",
-        "android:exported": "true",
-        "android:enabled": "@bool/ava_supported",
+      [`${namespace}.KeyInputActivity`, `${namespace}.AvaActivity`],
+    );
+    registerComponents(app, "receiver", enabled, [
+      {
+        $: { ...component("AvaWidget", false), "android:label": "Ask Ava" },
+        ...registration(
+          "android.appwidget.action.APPWIDGET_UPDATE",
+          "android.appwidget.provider",
+          "ava_widget_info",
+        ),
       },
-    });
-    for (const permission of [
-      "android.permission.RECEIVE_BOOT_COMPLETED",
-      "android.permission.ACCESS_NETWORK_STATE",
+    ]);
+    const queries = (manifest.queries ??= []);
+    if (!enabled) return config;
+    // Only web handlers and launchable apps need to be visible.
+    for (const filter of [
+      { ...intent(["VIEW"], "BROWSABLE"), data: [{ $: { "android:scheme": "https" } }] },
+      intent(["MAIN"], "HOME"),
+      intent(["MAIN"], "LAUNCHER"),
     ]) {
-      if (
-        !config.modResults.manifest["uses-permission"].some(
-          (p) => p.$["android:name"] === permission,
-        )
-      )
-        config.modResults.manifest["uses-permission"].push({ $: { "android:name": permission } });
+      const query = { intent: [filter] };
+      if (!queries.some((entry) => JSON.stringify(entry) === JSON.stringify(query)))
+        queries.push(query);
     }
-    app.service.push({
-      $: {
-        "android:name": `${namespace}.AvaTaskService`,
-        "android:exported": "false",
-        "android:enabled": "@bool/ava_supported",
-      },
-    });
-    app.service.push({
-      $: {
-        "android:name": `${namespace}.EssentialKeyService`,
-        "android:enabled": "@bool/ava_supported",
-        "android:label": "Avenire Ava",
-        "android:permission": "android.permission.BIND_ACCESSIBILITY_SERVICE",
-        "android:exported": "true",
-      },
-      "intent-filter": [
-        {
-          action: [{ $: { "android:name": "android.accessibilityservice.AccessibilityService" } }],
-        },
-      ],
-      "meta-data": [
-        {
-          $: {
-            "android:name": "android.accessibilityservice",
-            "android:resource": "@xml/essential_key_service",
-          },
-        },
-      ],
-    });
+    const permissions = (manifest["uses-permission"] ??= []);
+    for (const permission of ["WAKE_LOCK", "RECEIVE_BOOT_COMPLETED", "ACCESS_NETWORK_STATE"]) {
+      const name = `android.permission.${permission}`;
+      if (!permissions.some((entry) => entry.$["android:name"] === name))
+        permissions.push(named(name));
+    }
     return config;
   });
   config = withMainApplication(config, (config) => {
