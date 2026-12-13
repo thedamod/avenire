@@ -121,7 +121,8 @@ function Primary({
       onPress={onPress}
       busy={busy}
       disabled={disabled}
-      style={[styles.primary, white && { backgroundColor: "#FFFFFF" }]}
+      size="large"
+      style={white ? { backgroundColor: "#FFFFFF" } : {}}
     >
       <Text style={styles.primaryText}>{children}</Text>
     </Button>
@@ -561,7 +562,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 30, lineHeight: 36, fontWeight: "600", letterSpacing: -0.6, color: colors.fg },
   description: { fontSize: 15, lineHeight: 22, color: colors["fg-2"] },
   footer: { paddingHorizontal: 24, gap: 14 },
-  primary: { height: 44, borderRadius: 10, paddingHorizontal: 16 },
   primaryText: { fontSize: 15, lineHeight: 18, fontWeight: "500", color: "#0A0A0A" },
   secondary: { height: 20, minWidth: 44, alignSelf: "center" },
   secondaryText: { fontSize: 15, lineHeight: 20, color: colors["fg-2"] },

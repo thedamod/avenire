@@ -1,17 +1,68 @@
 import { useEffect } from "react";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
 import Animated, {
   cancelAnimation,
   Easing,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { useMotionPreference } from "./useMotionPreference";
 
-// Composite a single oversized native layer. No JS frame loop or full-screen blur.
+// Composite soft native layers. Keep the expensive gradient rasterization out of the frame loop.
+function Glow({
+  color,
+  phase,
+  offset,
+  bottom = false,
+}: {
+  color: string;
+  phase: SharedValue<number>;
+  offset: number;
+  bottom?: boolean;
+}) {
+  const { width, height } = useWindowDimensions();
+  const motion = useAnimatedStyle(() => {
+    const t = phase.value;
+    return {
+      transform: [
+        { translateX: width * (0.25 * Math.sin(t + offset) + 0.12 * Math.cos(2 * t - offset)) },
+        { translateY: height * 0.075 * Math.cos(2 * t + offset) },
+      ],
+    };
+  });
+  return (
+    <Animated.View
+      style={[
+        {
+          position: "absolute",
+          left: "-30%",
+          width: "160%",
+          height: "72%",
+          top: bottom ? "59%" : "-31%",
+        },
+        motion,
+      ]}
+    >
+      <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <Defs>
+          <RadialGradient id="glow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={color} />
+            <Stop offset=".4" stopColor={color} stopOpacity=".78" />
+            <Stop offset=".78" stopColor={color} stopOpacity=".13" />
+            <Stop offset="1" stopColor={color} stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100" height="100" fill="url(#glow)" />
+      </Svg>
+    </Animated.View>
+  );
+}
+
 export function DawnBackdrop({ dimmed }: { dimmed: boolean }) {
   const reduced = useMotionPreference();
   const focused = useIsFocused();
@@ -26,38 +77,19 @@ export function DawnBackdrop({ dimmed }: { dimmed: boolean }) {
     }
     return () => cancelAnimation(phase);
   }, [focused, reduced, phase]);
-  const motion = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: 24 * Math.sin(phase.value) },
-      { translateY: 26 * Math.cos(phase.value) },
-      { scale: 1.025 + 0.025 * Math.sin(phase.value * 2) },
-    ],
-  }));
   return (
-    <Animated.View
+    <View
       pointerEvents="none"
       accessible={false}
-      style={[{ position: "absolute", inset: "-10%", opacity: dimmed ? 0.55 : 0.96 }, motion]}
+      style={[
+        StyleSheet.absoluteFill,
+        { overflow: "hidden", backgroundColor: "#03050a", opacity: dimmed ? 0.55 : 0.96 },
+      ]}
     >
-      <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
-        <Defs>
-          <LinearGradient id="dawn" x1="0" y1="0" x2="0" y2="100%">
-            <Stop offset=".06" stopColor="#a6f8e4" />
-            <Stop offset=".2" stopColor="#00bcb7" />
-            <Stop offset=".44" stopColor="#06374a" />
-            <Stop offset=".62" stopColor="#303970" />
-            <Stop offset=".8" stopColor="#849ff4" />
-            <Stop offset=".94" stopColor="#efccf6" />
-          </LinearGradient>
-          <RadialGradient id="ink" cx="50%" cy="50%" rx="90%" ry="41%">
-            <Stop offset=".42" stopColor="#03050a" />
-            <Stop offset="1" stopColor="#03050a" stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
-        {["dawn", "ink"].map((id) => (
-          <Rect key={id} width="100" height="100" fill={`url(#${id})`} />
-        ))}
-      </Svg>
-    </Animated.View>
+      <Glow phase={phase} color="#00bcb7" offset={0.8} />
+      <Glow phase={phase} color="#a6f8e4" offset={3.7} />
+      <Glow phase={phase} color="#849ff4" offset={4.3} bottom />
+      <Glow phase={phase} color="#efccf6" offset={1.9} bottom />
+    </View>
   );
 }

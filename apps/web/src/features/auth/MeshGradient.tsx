@@ -27,21 +27,39 @@ const FRAGMENT = `
   uniform vec2 u_mouse;
   uniform vec3 u_colors[5];
 
+  // Soft ellipses overlap like light diffusing through frosted glass.
+  float blob(vec2 p, vec2 center, vec2 spread) {
+    vec2 d = (p - center) / spread;
+    return exp(-dot(d, d));
+  }
+
   void main() {
-    vec2 p = v_uv - 0.5;
     float t = u_time;
     float aspect = u_resolution.x / u_resolution.y;
-    // Drift the edges independently, leaving the lettering over dark glass.
-    vec2 q = p - vec2(0.084 * sin(0.83*t), 0.032 * cos(0.91*t)) - 0.022 * u_mouse;
-    q.y += 0.024 * sin(5.0*q.x + t);
-    q.x *= clamp(0.32 + 0.20 * aspect, 0.4, 0.72);
-    float radius = length(q);
-    float top = smoothstep(-0.14, 0.18, q.y);
-    vec3 light = mix(u_colors[3], u_colors[1], top);
-    vec3 pearl = mix(u_colors[4], u_colors[2], top);
-    float depth = radius + 0.035 * top;
-    vec3 col = mix(u_colors[0], light, smoothstep(0.205, 0.49, depth));
-    col = mix(col, pearl, smoothstep(0.385, 0.61, depth));
+    float width = clamp(0.62 + 0.28 * aspect, 0.75, 1.32);
+    vec2 p = v_uv - 0.5 - 0.025 * u_mouse;
+    // A flowing distortion keeps the merged silhouettes from staying circular.
+    p += vec2(0.055, 0.038) * sin(p.yx * vec2(7.0, 9.0) + vec2(t, -0.8*t));
+    p.y += 0.024 * sin(5.0*p.x + 4.0*p.y + t*1.24);
+    p.x *= width;
+
+    vec2 tide = vec2(0.24*sin(0.82*t), 0.06*cos(0.67*t));
+    float teal = blob(p, vec2(-0.30, 0.41) + tide, vec2(0.48, 0.24));
+    float aqua = blob(p, vec2(0.36 + 0.12*cos(0.77*t), 0.42 - 0.085*sin(0.87*t)), vec2(0.39, 0.27));
+    float mint = blob(p, vec2(0.44*cos(0.91*t), 0.56 + 0.055*sin(t)), vec2(0.48, 0.21));
+    float blue = blob(p, vec2(-0.38 + 0.21*cos(t), -0.42 + 0.11*sin(0.68*t)), vec2(0.39, 0.24));
+    float violet = blob(p, vec2(0.35 + 0.20*sin(t), -0.39 + 0.08*cos(1.15*t)), vec2(0.36, 0.25));
+    float lilac = blob(p, vec2(0.33*sin(t*0.92), -0.55 + 0.08*cos(t)), vec2(0.52, 0.22));
+
+    vec3 col = mix(u_colors[0], u_colors[3], 0.42 * smoothstep(0.18, 0.57, -p.y));
+    col = mix(col, u_colors[1], 0.42 * smoothstep(0.18, 0.57, p.y));
+    col = mix(col, u_colors[1], smoothstep(0.04, 1.2, teal + 0.84*aqua));
+    col = mix(col, u_colors[2], smoothstep(0.04, 1.0, mint + 0.24*teal));
+    col = mix(col, u_colors[3], smoothstep(0.06, 1.2, blue + 0.38*violet));
+    col = mix(col, u_colors[4], smoothstep(0.02, 1.1, lilac + 0.82*violet));
+    // Keep contrast fixed under the wordmark while light passes behind it.
+    float ink = blob(v_uv - vec2(0.5, 0.54), vec2(0.0), vec2(0.45, 0.22));
+    col = mix(col, u_colors[0], 0.94*smoothstep(0.1, 0.68, ink));
     // Dither the slow transitions in screen space so the frost never shimmers.
     float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
     gl_FragColor = vec4(col + (grain - 0.5) * 0.012, 1.0);
