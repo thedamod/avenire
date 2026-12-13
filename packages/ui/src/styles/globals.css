@@ -859,6 +859,8 @@ html[data-scrollbars-active="true"] ::-webkit-scrollbar-thumb:hover {
 /* List rows that enter/leave (usePresenceList): height via grid rows, never measured. */
 @utility presence-item {
   display: grid;
+  /* Long unbroken previews must not widen the row beyond the list. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
   overflow: clip;
   overflow-clip-margin: 2px;

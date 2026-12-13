@@ -1,3 +1,6 @@
+"use client";
+
+import { useScrollFade } from "@avenire/ui/components/scroll-fade";
 import type { FolderColor } from "@avenire/contracts";
 import { cn } from "@avenire/ui/lib/utils";
 import { notebookColor } from "./notebook-style";
@@ -29,6 +32,7 @@ export function NotebookTag({
   color: FolderColor | null | undefined;
   className?: string;
 }) {
+  const fade = useScrollFade<HTMLSpanElement>("x");
   return (
     <span
       className={cn(
@@ -37,7 +41,13 @@ export function NotebookTag({
       )}
     >
       <NotebookSwatch color={color} />
-      <span className="truncate">{name}</span>
+      <span
+        ref={fade}
+        title={name}
+        className="edge-fade-x min-w-0 overflow-hidden whitespace-nowrap [--edge-fade-size:16px]"
+      >
+        {name}
+      </span>
     </span>
   );
 }
