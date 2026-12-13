@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@avenire/ui/lib/utils";
 
-/** Ink, indigo, periwinkle, orchid and lilac from the landing page's Dawn ramp. */
-const MESH_COLORS = ["#090920", "#3b3fa8", "#abc4ff", "#a85bea", "#d9b8ff"] as const;
+/** Mint light above ink, with periwinkle and lilac from the landing page below. */
+const MESH_COLORS = ["#03050a", "#00bcb7", "#a6f8e4", "#849ff4", "#efccf6"] as const;
 
 const VERTEX = `
   attribute vec2 a_position;
@@ -27,33 +27,24 @@ const FRAGMENT = `
   uniform vec2 u_mouse;
   uniform vec3 u_colors[5];
 
-  float bloom(vec2 p, vec2 radius) {
-    vec2 q = p / radius;
-    return exp(-dot(q, q));
-  }
-
   void main() {
-    // Keep positions relative to the viewport, correcting only the radii for aspect.
     vec2 p = v_uv - 0.5;
-    float aspect = u_resolution.x / u_resolution.y;
-    vec2 scale = sqrt(vec2(aspect, 1.0 / aspect));
     float t = u_time;
-    vec2 drift = 0.10 * vec2(sin(t * 0.82), cos(t * 0.67)) + 0.025 * u_mouse;
-    vec2 q = p - drift;
-    q.y += 0.095 * sin(5.2 * q.x + t * 0.71) - 0.38 * q.x;
-    q.x += 0.075 * sin(6.0 * q.y - t * 0.61);
-    float haze = bloom(q * scale, vec2(0.58, 0.36));
-    float cool = bloom((q - vec2(-0.29, 0.21)) * scale, vec2(0.30, 0.16));
-    float warm = bloom((q - vec2(0.29, -0.22)) * scale, vec2(0.34, 0.21));
-    float rim = bloom((q - vec2(0.40, -0.13)) * scale, vec2(0.23, 0.09));
-    vec3 col = mix(u_colors[0], u_colors[1], haze);
-    col = mix(col, vec3(0.478, 0.424, 0.941), 0.66 * smoothstep(0.04, 0.65, cool + warm));
-    col = mix(col, u_colors[2], cool);
-    col = mix(col, u_colors[3], warm);
-    col = mix(col, u_colors[4], 0.88 * rim);
-    // Reserve contrast beneath the white lettering as the light moves behind it.
-    col = mix(col, u_colors[0], 0.72 * bloom(p, vec2(0.42, 0.24)));
-    gl_FragColor = vec4(col, 1.0);
+    float aspect = u_resolution.x / u_resolution.y;
+    // Drift the edges independently, leaving the lettering over dark glass.
+    vec2 q = p - vec2(0.084 * sin(0.83*t), 0.032 * cos(0.91*t)) - 0.022 * u_mouse;
+    q.y += 0.024 * sin(5.0*q.x + t);
+    q.x *= clamp(0.32 + 0.20 * aspect, 0.4, 0.72);
+    float radius = length(q);
+    float top = smoothstep(-0.14, 0.18, q.y);
+    vec3 light = mix(u_colors[3], u_colors[1], top);
+    vec3 pearl = mix(u_colors[4], u_colors[2], top);
+    float depth = radius + 0.035 * top;
+    vec3 col = mix(u_colors[0], light, smoothstep(0.205, 0.49, depth));
+    col = mix(col, pearl, smoothstep(0.385, 0.61, depth));
+    // Dither the slow transitions in screen space so the frost never shimmers.
+    float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
+    gl_FragColor = vec4(col + (grain - 0.5) * 0.012, 1.0);
   }
 `;
 
@@ -63,10 +54,8 @@ const hexToRgb = (hex: string) => {
 };
 
 /** Same composition before the first frame and when WebGL is unavailable. */
-const STATIC_MESH = `radial-gradient(ellipse 46% 28% at center, ${MESH_COLORS[0]}ee, transparent),
-  radial-gradient(ellipse 49% 40% at 18% 25%, ${MESH_COLORS[2]}, transparent),
-  radial-gradient(ellipse 52% 43% at 82% 72%, ${MESH_COLORS[3]}, transparent),
-  radial-gradient(ellipse at center, ${MESH_COLORS[1]}, ${MESH_COLORS[0]})`;
+const STATIC_MESH = `radial-gradient(ellipse 88% 48% at center, ${MESH_COLORS[0]} 40%, transparent),
+  linear-gradient(${MESH_COLORS[2]}, ${MESH_COLORS[1]} 14%, #06374a 44%, #303970 65%, ${MESH_COLORS[3]} 88%, ${MESH_COLORS[4]})`;
 
 /**
  * Animated mesh gradient. Kept cheap: renders at a fraction of device pixels (the image is

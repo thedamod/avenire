@@ -1,16 +1,18 @@
 "use client";
-import { useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { MeshGradient } from "./MeshGradient";
 import { wordmark } from "./wordmark";
 
-export function Wordmark() {
+export function Wordmark({ frosted = false }: { frosted?: boolean }) {
+  const id = useId();
   const svg = useRef<SVGSVGElement>(null);
   const startedHere = useRef(false);
   useLayoutEffect(() => {
+    const key = frosted ? "avenire-welcome" : "avenire-wordmark";
     let played = false;
     try {
-      played = sessionStorage.getItem("avenire-wordmark") === "1";
-      sessionStorage.setItem("avenire-wordmark", "1");
+      played = sessionStorage.getItem(key) === "1";
+      sessionStorage.setItem(key, "1");
     } catch {
       /* Storage can be disabled. */
     }
@@ -54,7 +56,7 @@ export function Wordmark() {
       pop.cancel();
       reduce.removeEventListener("change", stop);
     };
-  }, []);
+  }, [frosted]);
   return (
     <svg
       ref={svg}
@@ -63,13 +65,32 @@ export function Wordmark() {
       role="img"
       aria-label="Avenire"
       fill="none"
-      stroke="white"
+      stroke={frosted ? `url(#${id})` : "white"}
       strokeWidth={wordmark.strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d={wordmark.path} />
-      <path className="auth-wordmark-dot" d={wordmark.dot} />
+      {frosted && (
+        <defs>
+          <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="68" x2="0" y2="154">
+            <stop stopColor="#e1fff8" />
+            <stop offset=".38" stopColor="#97f7e5" />
+            <stop offset=".72" stopColor="#47decd" />
+            <stop offset="1" stopColor="#1fb5b6" />
+          </linearGradient>
+          <filter id={`${id}-edge`} colorInterpolationFilters="sRGB">
+            <feOffset in="SourceAlpha" dy="1" result="inset" />
+            <feComposite in="SourceAlpha" in2="inset" operator="out" result="rim" />
+            <feFlood floodColor="#fff" floodOpacity=".55" />
+            <feComposite in2="rim" operator="in" />
+            <feComposite in2="SourceGraphic" operator="atop" />
+          </filter>
+        </defs>
+      )}
+      <g filter={frosted ? `url(#${id}-edge)` : undefined}>
+        <path d={wordmark.path} />
+        <path className="auth-wordmark-dot" d={wordmark.dot} />
+      </g>
     </svg>
   );
 }

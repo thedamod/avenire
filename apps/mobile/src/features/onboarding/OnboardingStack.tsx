@@ -198,7 +198,7 @@ function BrandedStep({
 function WelcomeScreen({ navigation }: StepProps<"Welcome">) {
   return (
     <BrandedStep footer={<Primary white onPress={() => navigation.navigate("About")} />}>
-      <Wordmark animate />
+      <Wordmark animate frosted />
       <Text style={styles.welcomeCopy}>Your study material, worked on while you're away.</Text>
     </BrandedStep>
   );

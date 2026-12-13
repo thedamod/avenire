@@ -310,7 +310,7 @@
   inset: 0;
 }
 .onboarding-mesh-dim {
-  background: rgb(9 9 32 / 0.12);
+  background: rgb(9 9 32 / 0.04);
 }
 .onboarding-mesh canvas {
   display: block;
@@ -467,7 +467,7 @@
   opacity: 1;
 }
 .onboarding-branded:not(.onboarding-complete) .onboarding-brand-content {
-  top: -22px;
+  top: 0;
 }
 
 /* Web /onboarding only (`.onboarding-web`); the desktop setup window keeps the rules above. */
