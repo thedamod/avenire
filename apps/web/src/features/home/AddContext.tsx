@@ -7,6 +7,7 @@ import { ScrollFade } from "@avenire/ui/components/scroll-fade";
 import { Checkbox } from "@avenire/ui/components/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@avenire/ui/components/popover";
 import { cn } from "@avenire/ui/lib/utils";
+import { useLibrary } from "~/features/library/LibraryProvider";
 import { FileKindIcon } from "~/components/app";
 
 /** "+ Add context": pin specific notes or sources to the question. */
@@ -22,6 +23,7 @@ export function AddContextButton({
   /** Phone: icon only. */
   compact?: boolean;
 }) {
+  const library = useLibrary();
   const [filter, setFilter] = useState("");
   const matches = useMemo(() => {
     const needle = filter.trim().toLowerCase();
@@ -32,8 +34,10 @@ export function AddContextButton({
   const chosen = new Set(selected);
 
   return (
-    <Popover onOpenChange={(open) => !open && setFilter("")}>
+    <Popover onOpenChange={(open) => (open ? library.requestFiles() : setFilter(""))}>
       <PopoverTrigger
+        onPointerEnter={library.requestFiles}
+        onFocus={library.requestFiles}
         aria-label="Add context"
         className={cn(
           "inline-flex shrink-0 items-center gap-2 rounded-lg text-[13px] text-foreground-soft transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
@@ -72,7 +76,14 @@ export function AddContextButton({
               </label>
             </li>
           ))}
-          {matches.length === 0 ? (
+          {library.error && !library.files ? (
+            <li>
+              <button type="button" onClick={library.refetch} className="px-2 py-3 text-sm">
+                Retry loading files
+              </button>
+            </li>
+          ) : null}
+          {matches.length === 0 && library.files ? (
             <li className="px-2 py-3 text-[13px] text-muted-foreground">Nothing matches.</li>
           ) : null}
         </ScrollFade>

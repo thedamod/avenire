@@ -38,7 +38,7 @@ export function TasksPage() {
   const [editing, setEditing] = useState<CloudTask>();
 
   const activity = useActivity("tasks-page", " · ");
-  const folders = useQuery((client) => client["library.listFolders"](), "tasks-page-folders");
+  const folders = useQuery((client) => client["library.listFolders"](), "library-folders");
   const approvals = useQuery(
     (client) => client["cloud.listPendingApprovals"]({}),
     "tasks-page-approvals",

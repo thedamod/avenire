@@ -9,7 +9,6 @@ import { NotebookTag, RelativeTime } from "~/components/app";
 import { FileRow } from "~/features/library/FileRow";
 import { PresenceRows } from "~/features/library/PresenceRows";
 import type { Selection } from "~/features/library/useSelection";
-import { ListSkeleton } from "./states";
 
 export function notePreview(note: LibraryFile): string {
   const by =
@@ -50,7 +49,9 @@ export function NotesTab({
         </Button>
       </div>
       {notes === undefined ? (
-        <ListSkeleton rows={4} />
+        <span role="status" className="sr-only">
+          Fetching notes
+        </span>
       ) : notes.length === 0 ? (
         <EmptyLine>No notes yet. Write one, or save an answer from Ruth.</EmptyLine>
       ) : (

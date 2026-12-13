@@ -55,22 +55,29 @@ export function useApi(): ClientRuntime {
   return api;
 }
 
+const inactive = () => () => {};
 export function useQuery<T, E>(
   fn: (client: AvenireRpcClient) => Effect.Effect<T, E>,
   queryKey: string,
+  enabled = true,
 ) {
   const runtime = useApi();
   // The key defines resource identity; inline loaders change on every render.
   // eslint-disable-next-line react/memo-dependencies
-  const query = useMemo(() => cachedQuery(runtime, queryKey, fn), [runtime, queryKey]);
+  const query = useMemo(() => cachedQuery(runtime, queryKey, fn), [runtime, queryKey, enabled]);
   // Capture this render's loader so changing keys cannot redirect an older cached request.
   useEffect(() => {
     query.setLoader((signal) => call(runtime, fn, { signal }));
   });
-  const snapshot = useSyncExternalStore(query.subscribe, query.getSnapshot, query.getSnapshot);
+  const snapshot = useSyncExternalStore(
+    enabled ? query.subscribe : inactive,
+    query.getSnapshot,
+    query.getSnapshot,
+  );
   const refetch = useCallback(() => query.fetch(true), [query]);
 
   useEffect(() => {
+    if (!enabled) return;
     void query.fetch();
     const refresh = () => {
       if (document.visibilityState === "visible") void query.fetch();
@@ -83,7 +90,7 @@ export function useQuery<T, E>(
       window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [query]);
+  }, [query, enabled]);
 
   return { ...snapshot, refetch, setData: query.setData };
 }

@@ -14,8 +14,8 @@ export interface LibraryIndex {
 
 /** Active notebooks and files for pickers, mentions and approval labels. */
 export function useLibraryIndex(): LibraryIndex {
-  const folders = useQuery((client) => client["library.listFolders"](), "chat-folders");
-  const files = useQuery((client) => client["library.listFiles"]({}), "chat-files");
+  const folders = useQuery((client) => client["library.listFolders"](), "library-folders");
+  const files = useQuery((client) => client["library.listFiles"]({}), "library-files");
   return useMemo(() => {
     const activeFolders = (folders.data ?? [])
       .filter((folder) => folder.archivedAt === null)

@@ -55,7 +55,7 @@ function ChatItemContextMenu({
   children: ReactElement;
 }) {
   const api = useApi();
-  const threads = useQuery((client) => client["ruth.listThreads"](), "library-threads");
+  const threads = useQuery((client) => client["ruth.listThreads"](), "library-threads", false);
   const [dialog, setDialog] = useState<"rename" | "delete">();
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);

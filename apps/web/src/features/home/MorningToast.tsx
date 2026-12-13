@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import type { CloudRun } from "@avenire/contracts";
+import type { HomeRun } from "@avenire/contracts";
 import { ArrowRight, ChevronRight, Moon } from "lucide-react";
 import { useQuery } from "~/lib/rpc";
 import { NightSky } from "~/components/app/NightSky";
@@ -11,7 +11,7 @@ import { runTime } from "~/features/tasks/activity";
 const DAY = 24 * 60 * 60 * 1000;
 
 /** The run the toast talks about: the latest one that finished in the last 24 hours. */
-export function pickToastRun(runs: readonly CloudRun[] | undefined, now = Date.now()) {
+export function pickToastRun(runs: readonly HomeRun[] | undefined, now = Date.now()) {
   const recent = (runs ?? [])
     .filter((run) => run.finishedAt && now - Date.parse(run.finishedAt) < DAY)
     .filter(
@@ -25,7 +25,7 @@ export function pickToastRun(runs: readonly CloudRun[] | undefined, now = Date.n
  * Persistent banner on home: what Ruth made overnight (01 / M01), or a calm grey note when
  * the run didn't finish (03 / M02). Quiet days show nothing.
  */
-export function MorningToast({ runs }: { runs: readonly CloudRun[] | undefined }) {
+export function MorningToast({ runs }: { runs: readonly HomeRun[] | undefined }) {
   const run = useMemo(() => pickToastRun(runs), [runs]);
   // Animate only when the runs land after home painted; a cached visit shows it in place.
   const [late] = useState(() => runs === undefined);
@@ -71,7 +71,7 @@ function sentence(items: readonly string[]): string {
   return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
-function ReportToast({ run }: { run: CloudRun }) {
+function ReportToast({ run }: { run: HomeRun }) {
   const approvals = useQuery(
     (client) => client["cloud.listPendingApprovals"]({ runId: run.id }),
     `toast-approvals-${run.id}`,
@@ -122,7 +122,7 @@ function ReportToast({ run }: { run: CloudRun }) {
   );
 }
 
-function FailedToast({ run }: { run: CloudRun }) {
+function FailedToast({ run }: { run: HomeRun }) {
   const reason = run.error?.split(/(?<=\.)\s/)[0]?.trim();
   return (
     <Link

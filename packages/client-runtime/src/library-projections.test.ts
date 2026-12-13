@@ -49,3 +49,15 @@ it("indexes latest attempts, rejects replay rollback and prunes nonvisible files
   expect(jobs.get(fileId)).toBe(job);
   expect(pruneJobs(jobs, new Set()).size).toBe(0);
 });
+
+it("refreshes Home when files or chat titles change once per invalidation and detaches", () => {
+  const runtime = {};
+  const refresh = vi.fn();
+  const stop = subscribeLibraryProjection(runtime, "home-cloud-runs", refresh);
+  invalidateLibrary(runtime, ["files"]);
+  invalidateLibrary(runtime, ["threads"]);
+  invalidateLibrary(runtime, ["files", "threads"]);
+  stop();
+  invalidateLibrary(runtime, ["files", "threads"]);
+  expect(refresh).toHaveBeenCalledTimes(3);
+});

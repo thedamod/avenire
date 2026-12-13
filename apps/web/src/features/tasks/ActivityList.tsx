@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { memo } from "react";
-import type { CloudRun, Folder, FolderId } from "@avenire/contracts";
+import type { HomeRun, Folder, FolderId } from "@avenire/contracts";
 import { Cloud, MessageSquare, Moon } from "lucide-react";
 import { cn } from "@avenire/ui/lib/utils";
 import { NotebookTag, RelativeTime } from "~/components/app";
@@ -19,7 +19,7 @@ export function RunStatus({
   pending = 0,
   detailed = false,
 }: {
-  run: CloudRun;
+  run: HomeRun;
   pending?: number | undefined;
   /** Tasks page: "Finished · 3 made". */
   detailed?: boolean | undefined;

@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { call, invalidateLibrary } from "@avenire/client-runtime/rpc";
-import type { CloudRun, FileId, LibraryFile } from "@avenire/contracts";
+import type { HomeRun, FileId, LibraryFile } from "@avenire/contracts";
 import type { ScreenProps } from "../../navigation";
 import { useApi } from "../../state/api";
 import {
@@ -20,8 +20,6 @@ import {
   Screen,
   ScrollFade,
   SectionHeader,
-  Skeleton,
-  SkeletonRow,
   Text,
   ThreadRow,
   errorMessage,
@@ -44,7 +42,8 @@ import { SourcesTab } from "./SourcesTab";
 type Tab = "notebooks" | "notes" | "sources";
 export function HomeScreen({ navigation }: ScreenProps<"Home">) {
   const api = useApi();
-  const library = useHomeLibrary();
+  const [filesRequested, setFilesRequested] = useState(false);
+  const library = useHomeLibrary(filesRequested);
   const activity = useHomeActivity(library.folders);
   const [tab, setTab] = useState<Tab>("notebooks");
   const [menu, setMenu] = useState(false);
@@ -58,6 +57,10 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, []);
+  // Keep the collection subscribed after the first visit so switching tabs reuses it.
+  useEffect(() => {
+    if (tab !== "notebooks") setFilesRequested(true);
+  }, [tab]);
   const refreshRef = useRef(() => {});
   refreshRef.current = () => {
     library.refetch();
@@ -72,11 +75,11 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
     }, []),
   );
   const firstRun =
-    library.loaded &&
-    library.files?.length === 0 &&
+    activity.noteCount === 0 &&
+    activity.sourceCount === 0 &&
     library.folders?.length === 0;
   const toast = recentToastRun(activity.runs, now);
-  const openRun = (run: CloudRun) => {
+  const openRun = (run: HomeRun) => {
     if (run.status === "succeeded" && activity.cloudThread)
       navigation.navigate("Chat", { threadId: activity.cloudThread.id, runId: run.id });
     else navigation.navigate("TaskDetail", { taskId: run.taskId });
@@ -196,12 +199,12 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
                   {
                     value: "notes",
                     label: "Notes",
-                    count: library.notes?.length,
+                    count: library.notes?.length ?? activity.noteCount,
                   },
                   {
                     value: "sources",
                     label: "Sources",
-                    count: library.sources?.length,
+                    count: library.sources?.length ?? activity.sourceCount,
                   },
                 ] as const
               ).map((item) => (
@@ -301,33 +304,24 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
                   <NewNotebookTile
                     onPress={() => navigation.navigate("NewNotebook")}
                   />
-                  {library.folders === undefined && !library.error
-                    ? [0, 1, 2].map((index) => (
-                        <Skeleton
-                          key={index}
-                          width={120}
-                          height={156}
-                          radius={8}
-                        />
-                      ))
-                    : library.folders?.map((folder) => (
-                        <NotebookCover
-                          key={folder.id}
-                          title={folder.name}
-                          color={coverColors[folder.color]}
-                          drawing={coverDrawings[folder.cover]}
-                          {...(folder.cover === "none"
-                            ? { figure: <View /> }
-                            : {})}
-                          notes={folder.noteCount}
-                          sources={folder.sourceCount}
-                          onPress={() =>
-                            navigation.navigate("Notebook", {
-                              folderId: folder.id,
-                            })
-                          }
-                        />
-                      ))}
+                  {library.folders?.map((folder) => (
+                    <NotebookCover
+                      key={folder.id}
+                      title={folder.name}
+                      color={coverColors[folder.color]}
+                      drawing={coverDrawings[folder.cover]}
+                      {...(folder.cover === "none"
+                        ? { figure: <View /> }
+                        : {})}
+                      notes={folder.noteCount}
+                      sources={folder.sourceCount}
+                      onPress={() =>
+                        navigation.navigate("Notebook", {
+                          folderId: folder.id,
+                        })
+                      }
+                    />
+                  ))}
                 </ScrollView>
               </View>
             )
@@ -348,9 +342,7 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
                   New note
                 </Button>
               </View>
-              {library.notes === undefined && !library.error ? (
-                [0, 1, 2, 3].map((index) => <SkeletonRow key={index} />)
-              ) : !library.notes?.length && !library.error ? (
+              {library.notes === undefined ? null : !library.notes?.length && !library.error ? (
                 <EmptyState
                   title="No notes yet."
                   description="Write a note, or save one of Ruth's answers."
@@ -458,12 +450,6 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
                 navigation.navigate("Move", { fileIds: [fileId] })
               }
             />
-          ) : !library.error ? (
-            <>
-              <SkeletonRow />
-              <SkeletonRow />
-              <SkeletonRow />
-            </>
           ) : null}
           {tab === "notebooks" ? (
             <>
@@ -485,13 +471,7 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
                   />
                 </View>
               ) : null}
-              {activity.items === undefined && !activity.error ? (
-                <>
-                  <SkeletonRow />
-                  <SkeletonRow />
-                  <SkeletonRow />
-                </>
-              ) : activity.items?.length === 0 ? (
+              {activity.items?.length === 0 ? (
                 <View
                   style={{
                     marginHorizontal: 20,

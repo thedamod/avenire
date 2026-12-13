@@ -1,9 +1,11 @@
+import { homeSummary } from "./homeSummary.ts";
 import { defaultNotebookAppearance, markdownPreview } from "@avenire/shared/notebook";
 /** The ownership boundary for the application's library, capture receipts. */
 import {
   type CreateFolderRequest,
   type UpdateFolderRequest,
   type ApiError,
+  type HomeSummary,
   CaptureId,
   type CaptureSnapshot,
   Conflict,
@@ -58,6 +60,7 @@ import { makeLibraryFeatures, purgeAt, type LibraryFeatures } from "./libraryFea
 import { toApiError } from "./apiErrors.ts";
 
 export interface LibraryOperations extends LibraryFeatures {
+  readonly home: (userId: UserId) => Effect.Effect<HomeSummary, ApiError>;
   readonly getFolder: (userId: UserId, id: FolderId) => Effect.Effect<Folder, ApiError>;
   readonly updateFolder: (
     userId: UserId,
@@ -238,21 +241,20 @@ export const LibraryLive = Layer.effect(
     ) {
       const rows = yield* database.use((db) =>
         db
-          .select()
-          .from(folder)
-          .where(
-            and(
-              eq(folder.userId, userId),
-              archived ? isNotNull(folder.archivedAt) : isNull(folder.archivedAt),
+          .select({
+            folder,
+            fileCount: sql<number>`count(${file.id})::int`,
+            noteCount: sql<number>`count(*) filter (where ${file.kind} = 'note')::int`,
+            newest: sql<Date>`greatest(${folder.updatedAt}, max(${file.updatedAt}))`.mapWith(
+              folder.updatedAt,
             ),
+          })
+          .from(folder)
+          .leftJoin(
+            fileFolder,
+            and(eq(fileFolder.folderId, folder.id), eq(fileFolder.userId, userId)),
           )
-          .orderBy(asc(folder.name), asc(folder.id)),
-      );
-      const members = yield* database.use((db) =>
-        db
-          .select({ folderId: fileFolder.folderId, kind: file.kind, updatedAt: file.updatedAt })
-          .from(fileFolder)
-          .innerJoin(
+          .leftJoin(
             file,
             and(
               eq(file.id, fileFolder.fileId),
@@ -260,27 +262,28 @@ export const LibraryLive = Layer.effect(
               ne(file.placement, "archived"),
             ),
           )
-          .where(eq(fileFolder.userId, userId)),
+          .where(
+            and(
+              eq(folder.userId, userId),
+              archived ? isNotNull(folder.archivedAt) : isNull(folder.archivedAt),
+            ),
+          )
+          .groupBy(folder.id)
+          .orderBy(asc(folder.name), asc(folder.id)),
       );
-      return rows.map((row) => {
-        const files = members.filter((f) => f.folderId === row.id);
-        const noteCount = files.filter((f) => f.kind === "note").length;
-        return {
-          id: FolderId.make(row.id),
-          name: row.name,
-          suggested: row.suggested,
-          color: row.color,
-          cover: row.cover,
-          archivedAt: row.archivedAt?.toISOString() ?? null,
-          fileCount: files.length,
-          noteCount,
-          sourceCount: files.length - noteCount,
-          createdAt: row.createdAt.toISOString(),
-          updatedAt: new Date(
-            Math.max(row.updatedAt.getTime(), ...files.map((f) => f.updatedAt.getTime())),
-          ).toISOString(),
-        };
-      });
+      return rows.map(({ folder: row, fileCount, noteCount, newest }) => ({
+        id: FolderId.make(row.id),
+        name: row.name,
+        suggested: row.suggested,
+        color: row.color,
+        cover: row.cover,
+        archivedAt: row.archivedAt?.toISOString() ?? null,
+        fileCount,
+        noteCount,
+        sourceCount: fileCount - noteCount,
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: newest.toISOString(),
+      }));
     });
     const getFolder = Effect.fn(function* (userId: UserId, id: FolderId) {
       const row = (yield* listFolders(userId)).find((f) => f.id === id);
@@ -322,6 +325,7 @@ export const LibraryLive = Layer.effect(
       return jobToContract(row.job);
     });
     return Library.of({
+      home: (userId) => homeSummary(database, userId).pipe(Effect.mapError(toApiError)),
       ...makeLibraryFeatures(database, storage, crypto, getFile, listFolders, wireFiles),
       getFolder: (userId, id) => getFolder(userId, id).pipe(Effect.mapError(toApiError)),
       updateFolder: (userId, input) =>

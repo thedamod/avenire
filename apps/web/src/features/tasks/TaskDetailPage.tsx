@@ -51,7 +51,7 @@ export function TaskDetailPage({ taskId }: { taskId: CloudTaskId }) {
     (client) => client["cloud.listRuns"]({ taskId, limit: 30 }),
     `task-detail-runs-${taskId}`,
   );
-  const folders = useQuery((client) => client["library.listFolders"](), "task-detail-folders");
+  const folders = useQuery((client) => client["library.listFolders"](), "library-folders");
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);

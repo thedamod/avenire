@@ -49,7 +49,6 @@ import { useLocalSet } from "~/lib/localSet";
 import { formatTimestamp } from "~/lib/time";
 import { useNow } from "~/lib/useNow";
 import { EmptyLine } from "./NotesTab";
-import { ListSkeleton } from "./states";
 
 export type SourceFilter = "all" | "unfiled" | "pdf" | "video" | "web" | "image";
 
@@ -177,7 +176,9 @@ export function SourcesTab({
       </div>
 
       {sources === undefined ? (
-        <ListSkeleton rows={5} />
+        <span role="status" className="sr-only">
+          Fetching sources
+        </span>
       ) : (
         <div className={cn(late && "enter-fade", "flex flex-col gap-3")}>
           {groups.processing.length ? (
