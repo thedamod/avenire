@@ -105,7 +105,6 @@ export function OnboardingScreen({
         <>
           <MeshGradient
             className="onboarding-mesh"
-            paused
             initialTime={step === "done" ? 7.875 : 2}
             resolutionScale={0.35}
           />

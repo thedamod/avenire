@@ -4,7 +4,7 @@ import {
   type NativeStackScreenProps,
 } from "@react-navigation/native-stack";
 import type { OnboardingPreferences, UserSettings } from "@avenire/contracts";
-import { Image } from "expo-image";
+import { DawnBackdrop } from "./DawnBackdrop";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path, Rect } from "react-native-svg";
@@ -179,19 +179,8 @@ function BrandedStep({
   dimmed = false,
 }: PropsWithChildren<{ footer: ReactNode; dimmed?: boolean }>) {
   return (
-    <View style={[styles.flex, { backgroundColor: "#06111F" }]}>
-      <Image
-        source={
-          dimmed
-            ? require("../../../assets/onboarding/mesh-dim.jpg")
-            : require("../../../assets/onboarding/mesh-welcome.jpg")
-        }
-        contentFit="cover"
-        contentPosition={{ left: "30%", top: "50%" }}
-        pointerEvents="none"
-        accessible={false}
-        style={StyleSheet.absoluteFill}
-      />
+    <View style={[styles.flex, { backgroundColor: "#090920", overflow: "hidden" }]}>
+      <DawnBackdrop dimmed={dimmed} />
       <Screen style={{ backgroundColor: "transparent" }}>
         <ScrollView
           style={styles.flex}
