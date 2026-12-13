@@ -226,11 +226,12 @@ function BotPanel({
   const [draft] = useState(() => (page === "New bot" ? blankBot() : bot));
   const router = useRouter();
   const data = useActivityData("tasks");
-  const { routines, sessions, active, history } = botActivity(
+  const { routines, sessions, active, history, runDetail } = botActivity(
     bot,
     data.threads.data,
     data.tasks.data,
     data.runs.data,
+    bots,
   );
   const [starting, setStarting] = useState(false);
   const [filter, setFilter] = useState<"All" | "Chats" | "Runs">("All");
@@ -534,7 +535,9 @@ function BotPanel({
               <div className={styles.row}>
                 {row(
                   active ? active.taskTitle : "No active session",
-                  active?.status ?? "A scheduled run starts the computer.",
+                  active
+                    ? runDetail(active, active.status)
+                    : "A scheduled run starts the computer.",
                   <Monitor size={20} />,
                 )}
               </div>
@@ -558,7 +561,10 @@ function BotPanel({
               <Link onClick={close} key={run.id} className={styles.row} href={runHref(run)}>
                 {row(
                   run.taskTitle,
-                  `${new Date(run.scheduledFor).toLocaleDateString()} · ${run.status}`,
+                  runDetail(
+                    run,
+                    `${new Date(run.scheduledFor).toLocaleDateString()} · ${run.status}`,
+                  ),
                 )}
               </Link>
             ))}

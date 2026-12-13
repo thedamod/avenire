@@ -26,6 +26,14 @@ The Home prompt always starts with Ava. To start directly with a specialist, ope
 
 Settings → Bots and the picker share the same editor. Bot profiles live in the owner's settings. Renaming a bot preserves its ID, history and schedules. Custom IDs must match the shared schema and resolve to a saved profile before creating a thread or routine. Chat and scheduled work use the profile's study instructions. Reports live in the user's shared Cloud thread. Computer shows recent Cloud sessions and network policy per routine. While open on a running session it requests a fresh, read-only frame every three seconds. The server verifies the owner, worker lease and running Daytona sandbox. Opening this view never starts a computer.
 
+## Routines
+
+Choose **New routine** on Home or Activity, write one instruction and select **Create routine**. Ava owns the routine. A user can also schedule directly from a specialist’s profile. The name comes from the first sentence unless the user supplies one under More options. New morning routines include captures and uploads from the previous 24 hours. Existing calendar-day selections keep their original window.
+
+In chat, the top-level bot can propose a routine with `schedule_routine`. The confirmation includes its prompt, source selection, time zone and ready time. Even Full access requires confirmation. Replaying the same approved call returns the original routine. The scheduler starts work two hours before the requested delivery time.
+
+For a fresh Ava routine, the worker may assign one eligible specialist to execute the run. Ava handles the run if the choice is unavailable, ambiguous or busy. The worker checks eligibility and the lease before saving the executor. Both profiles show the session. Direct specialist routines, the built-in digest, ad hoc runs and checkpoint recovery skip routing.
+
 ## Mobile notifications
 
 Apply migration 0017 before starting the worker. Build the native app with the Expo notifications plugin and configure push credentials for its EAS project. Android builds read the Firebase configuration from the EAS file variable `GOOGLE_SERVICES_JSON`. Permission comes from onboarding or Settings. Registration belongs to the signed-in session and is removed on sign-out. The worker checks enabled morning reports, pending approvals, bot questions and failed Cloud runs. Push messages contain a generic summary and an in-app destination. They omit study content.

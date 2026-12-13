@@ -520,7 +520,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
         return;
       }
       const bots = yield* readProfiles(database, userId);
-      run.botId = yield* routeRoutine(database,run,task,bots,selectSpecialist(models));
+      run.botId = yield* routeRoutine(database, run, task, bots, selectSpecialist(models));
       const modelName = run.modelName ?? task.model ?? "ruth-core";
       if (!RUTH_MODEL_NAMES.includes(modelName as (typeof RUTH_MODEL_NAMES)[number]))
         return yield* new RuthCloudError({ runId, reason: "The task model is not registered." });

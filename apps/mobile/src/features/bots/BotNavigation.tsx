@@ -171,11 +171,12 @@ export function BotOverlay({
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string>();
   const { threads, runs, tasks } = useBotActivity();
-  const { history, routines, sessions, active } = botActivity(
+  const { history, routines, sessions, active, runDetail } = botActivity(
     bot,
     threads.data,
     tasks.data,
     runs.data,
+    bots,
   );
   const glass = page === "Navigation" && !draft;
   const focused = useIsFocused();
@@ -509,7 +510,9 @@ export function BotOverlay({
                       <Text variant="section" style={s.section}>
                         Cloud computer
                       </Text>
-                      <Text variant="chat">{active?.taskTitle ?? "No active session"}</Text>
+                      <Text variant="chat">
+                        {active ? runDetail(active, active.taskTitle) : "No active session"}
+                      </Text>
                       {focused && active?.status === "running" && (
                         <DesktopView key={active.id} runId={active.id} />
                       )}
@@ -543,7 +546,7 @@ export function BotOverlay({
                       {sessions.slice(0, 6).map((run) =>
                         row(
                           run.taskTitle,
-                          run.summary || run.status,
+                          runDetail(run, run.summary || run.status),
                           "laptop",
                           () => {
                             close();

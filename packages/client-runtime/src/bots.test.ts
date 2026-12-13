@@ -7,6 +7,7 @@ import {
   CreateThreadRequest,
   ThreadId,
   type CloudRun,
+  type CloudTask,
   type RuthThread,
 } from "@avenire/contracts";
 import { botActivity, botFor } from "./bots.ts";
@@ -41,6 +42,28 @@ const run: CloudRun = {
 };
 
 describe("bot navigation", () => {
+  it("keeps a delegated routine visible on Ava’s computer with its executor", () => {
+    const task: CloudTask = {
+      id: run.taskId,
+      botId: "ava",
+      title: run.taskTitle,
+      prompt: "Compare readings",
+      timeZone: "UTC",
+      schedule: { _tag: "cron", expression: "0 5 * * *" },
+      preHydration: [],
+      delivery: { email: false },
+      enabled: true,
+      builtin: null,
+      nextRunAt: null,
+      lastRunAt: null,
+      createdAt: run.scheduledFor,
+      updatedAt: run.scheduledFor,
+    };
+    const owner = botActivity(botFor(), [], [task], [run]);
+    expect(owner.active).toEqual(run);
+    expect(owner.history[0]?.detail).toBe("Researcher · running");
+    expect(botActivity(botFor("researcher"), [], [task], [run]).routines).toEqual([]);
+  });
   it("allows only registered bot IDs on new threads", () => {
     const accepts = Schema.is(CreateThreadRequest);
     expect(accepts({})).toBe(true);

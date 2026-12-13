@@ -74,11 +74,19 @@ export function botActivity(
   threads: readonly RuthThread[] = [],
   tasks: readonly CloudTask[] = [],
   runs: readonly CloudRun[] = [],
+  bots: readonly BotProfile[] = defaultBots,
 ) {
   const owns = (item: { botId?: string }) => (item.botId ?? "ava") === bot.id;
   const chats = threads.filter((t) => t.kind === "chat" && owns(t));
   const routines = tasks.filter(owns);
-  const sessions = runs.filter(owns);
+  // Ava retains the routine and the live session remains visible after a handoff.
+  const ownedIds = new Set(routines.map((task) => task.id));
+  const sessions = runs.filter((run) => owns(run) || ownedIds.has(run.taskId));
+  const runDetail = (run: CloudRun, detail: string) => {
+    if (owns(run)) return detail;
+    const executor = bots.find((profile) => profile.id === run.botId);
+    return `${executor?.name ?? "Specialist"} · ${detail}`;
+  };
   const active = sessions.find((run) => run.status === "running" || run.status === "provisioning");
   const history = [
     ...chats.map((thread) => ({
@@ -92,15 +100,18 @@ export function botActivity(
       kind: "run" as const,
       run,
       title: run.taskTitle,
-      detail: run.summary || run.error || run.status,
+      detail: runDetail(run, run.summary || run.error || run.status),
       at: run.finishedAt ?? run.startedAt ?? run.scheduledFor,
     })),
   ].sort((a, b) => b.at.localeCompare(a.at));
-  return { chats, routines, sessions, active, history };
+  return { chats, routines, sessions, active, history, runDetail };
 }
 
 export const routineIdeas = [
-  { label: "Recap", prompt: "Summarize my latest captures and highlight what I should review next." },
+  {
+    label: "Recap",
+    prompt: "Summarize my latest captures and highlight what I should review next.",
+  },
   {
     label: "Quiz",
     prompt: "Make a short practice quiz from my latest notes, with answers at the end.",
