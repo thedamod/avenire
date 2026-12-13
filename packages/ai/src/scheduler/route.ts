@@ -10,7 +10,7 @@ import { generateText } from "ai";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import { RUTH_FAST_MODEL, type RuthModels } from "../models/index.ts";
-import { botHasChat, chatQueuedBefore, lockUser } from "../orchestration/admission.ts";
+import { botHasChat, lockUser } from "../orchestration/admission.ts";
 
 export const selectSpecialist =
   (models: RuthModels["Service"]) => async (prompt: string, signal: AbortSignal) => {
@@ -79,8 +79,7 @@ export const routeRoutine = Effect.fn("Cloud.routeRoutine")(function* (
       .where(eq(userSettings.userId, run.userId));
     if (
       !routineSpecialists(profiles(settings?.preferences)).some((b) => b.id === choice) ||
-      (await botHasChat(tx, run.userId, choice)) ||
-      (await chatQueuedBefore(tx, run.userId, choice, run.notBefore))
+      (await botHasChat(tx, run.userId, choice, run.notBefore))
     )
       return run.botId;
     const [claimed] = await tx

@@ -217,6 +217,12 @@ it.effect.skipIf(!withDatabase)(
       expect((yield* store.chunks(claim, [{ type: "finish" }]).pipe(Effect.result))._tag).toBe(
         "Failure",
       );
+      // An entire batch waiting behind the due Cloud run must not block another bot.
+      for (let n = 0; n < 100; n++) yield* store.submit(userId, request(threadId));
+      const other = yield* store.submit(userId, request(yield* makeThread(researcher)));
+      const independent = Option.getOrThrow(yield* store.claimNext());
+      expect(independent.id).toBe(other.runId);
+      yield* store.finish(independent, { status: "completed", text: "Done" });
       expect(Option.isSome(yield* claimRun(cloudRunId, userId, now))).toBe(true);
       yield* store.submit(userId, request(threadId));
       expect(yield* store.claimNext()).toEqual(Option.none());

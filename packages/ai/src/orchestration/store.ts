@@ -33,7 +33,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { botHasChat, cloudOwnsWorkspace, lockUser } from "./admission.ts";
+import { cloudOwnsWorkspace, lockUser } from "./admission.ts";
 
 export const RUN_LEASE_MS = 30_000;
 const MAX_CHILDREN = 8;
@@ -351,15 +351,7 @@ const makeStore = Effect.gen(function* () {
           return;
         }
         // Chat's tool calls may have acted before a worker died. Never re-run an uncertain turn.
-        const [child] = await tx
-          .select({ id: botRun.id })
-          .from(botRun)
-          .where(eq(botRun.parentRunId, row.id))
-          .limit(1);
-        if (child && row.results.length === 0) {
-          await parkForChildren(tx, row, now);
-          return;
-        }
+        if (await parkForChildren(tx, row, now)) return;
         await settle(tx, row, "interrupted", "The worker stopped before this turn finished.", now);
       });
     }
@@ -367,48 +359,39 @@ const makeStore = Effect.gen(function* () {
 
   const claimNext = Effect.fn("BotOrchestrator.claimNext")(function* () {
     const now = DateTime.toDateUtc(yield* DateTime.now);
-    const candidates = yield* query((db) =>
-      db
-        .select({ id: botRun.id, userId: botRun.userId })
-        .from(botRun)
-        .where(sql`${botRun.status} = 'queued'
+    // Filter before limiting the batch, then recheck after taking the admission lock.
+    // A due routine has priority only when the user's workspace is free.
+    const occupied = sql`select 1 from ${cloudRun} where ${cloudRun.userId} = ${botRun.userId}
+      and ${cloudOwnsWorkspace}`;
+    const eligible = sql`${botRun.status} = 'queued'
         and not exists (select 1 from bot_run parked where parked.thread_id = ${botRun.threadId}
           and parked.id <> ${botRun.id} and (parked.status = 'waiting-for-children'
           or (parked.status = 'queued' and jsonb_array_length(parked.results) > 0)))
         and not exists (select 1 from bot_run active where active.user_id = ${botRun.userId}
           and active.bot_id = ${botRun.botId} and active.status = 'running')
-        and not exists (select 1 from ${cloudRun} where ${cloudRun.userId} = ${botRun.userId}
-          and ${cloudRun.botId} = ${botRun.botId} and ${cloudOwnsWorkspace})`)
+        and not exists (${occupied} and ${cloudRun.botId} = ${botRun.botId})
+        and (exists (${occupied}) or not exists (
+          select 1 from ${cloudRun} where ${cloudRun.userId} = ${botRun.userId}
+          and ${cloudRun.botId} = ${botRun.botId} and ${cloudRun.status} = 'scheduled'
+          and ${lte(cloudRun.notBefore, now)} and ${cloudRun.notBefore} <= ${botRun.queuedAt}
+        ))`;
+    const candidates = yield* query((db) =>
+      db
+        .select({ id: botRun.id, userId: botRun.userId })
+        .from(botRun)
+        .where(eligible)
         .orderBy(asc(botRun.queuedAt), asc(botRun.id))
         .limit(100),
     );
     for (const candidate of candidates) {
       const claim = yield* transaction(async (tx) => {
         await lockUser(tx, candidate.userId);
-        const row = await runForUpdate(tx, candidate.id);
-        if (row?.status !== "queued" || (await botHasChat(tx, row.userId, row.botId))) return;
-        const [cloud] = await tx
-          .select({ botId: cloudRun.botId })
-          .from(cloudRun)
-          .where(and(eq(cloudRun.userId, row.userId), cloudOwnsWorkspace))
-          .limit(1);
-        if (cloud?.botId === row.botId) return;
-        if (!cloud) {
-          const [earlierCloud] = await tx
-            .select({ id: cloudRun.id })
-            .from(cloudRun)
-            .where(
-              and(
-                eq(cloudRun.userId, row.userId),
-                eq(cloudRun.botId, row.botId),
-                eq(cloudRun.status, "scheduled"),
-                lte(cloudRun.notBefore, now),
-                lte(cloudRun.notBefore, row.queuedAt),
-              ),
-            )
-            .limit(1);
-          if (earlierCloud) return;
-        }
+        const [row] = await tx
+          .select()
+          .from(botRun)
+          .where(and(eq(botRun.id, candidate.id), eligible))
+          .for("update");
+        if (!row) return;
         const lease = randomUUID();
         const leaseExpiresAt = new Date(now.getTime() + RUN_LEASE_MS);
         await tx
@@ -440,12 +423,20 @@ const makeStore = Effect.gen(function* () {
     });
 
   const parkForChildren = async (tx: DatabaseTransaction, row: BotRunRow, now: Date) => {
+    if (row.results.length) return false;
+    const [child] = await tx
+      .select({ id: botRun.id })
+      .from(botRun)
+      .where(eq(botRun.parentRunId, row.id))
+      .limit(1);
+    if (!child) return false;
     await tx
       .update(botRun)
       .set({ status: "waiting-for-children", lease: null, leaseExpiresAt: null })
       .where(eq(botRun.id, row.id));
     await appendEvents(tx, row.id, [status("waiting-for-children")]);
     await queueParent(tx, row, now);
+    return true;
   };
 
   const finish = Effect.fn("BotOrchestrator.finish")(function* (
@@ -461,15 +452,7 @@ const makeStore = Effect.gen(function* () {
         await settle(tx, row, "cancelled", "The user stopped this turn.", now);
         return true;
       }
-      const [child] = await tx
-        .select({ id: botRun.id })
-        .from(botRun)
-        .where(eq(botRun.parentRunId, row.id))
-        .limit(1);
-      if (child && row.results.length === 0) {
-        await parkForChildren(tx, row, now);
-        return true;
-      }
+      if (await parkForChildren(tx, row, now)) return true;
       const message = row.input.kind === "chat" ? row.input.request.message : null;
       const replyId =
         message &&

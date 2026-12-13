@@ -19,12 +19,7 @@ import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 import { type CloudClaim, RuthCloud, RuthCloudError } from "../agents/cloud.ts";
-import {
-  botHasChat,
-  chatQueuedBefore,
-  cloudOwnsWorkspace,
-  lockUser,
-} from "../orchestration/admission.ts";
+import { botHasChat, cloudOwnsWorkspace, lockUser } from "../orchestration/admission.ts";
 import { nextOccurrence } from "./occurrence.ts";
 
 export { nextOccurrence, validateSchedule } from "./occurrence.ts";
@@ -127,16 +122,13 @@ export const claimRun = Effect.fn("CloudScheduler.claimRun")(function* (
       .where(and(eq(cloudRun.id, runId), eq(cloudRun.userId, userId)))
       .for("update");
     if (!candidate) return [];
-    if (await botHasChat(tx, userId, candidate.botId)) return [];
     const cleanupOnly = ["succeeded", "failed", "cancelled"].includes(candidate.status);
     if (cleanupOnly && (!candidate.leasedBy || candidate.usage.cleanupComplete)) return [];
     const date = DateTime.toDateUtc(now);
-    if (
-      candidate.status === "scheduled" &&
-      (candidate.notBefore > date ||
-        ((!candidate.leasedBy || candidate.usage.cleanupComplete) &&
-          (await chatQueuedBefore(tx, userId, candidate.botId, candidate.notBefore))))
-    )
+    if (candidate.status === "scheduled" && candidate.notBefore > date) return [];
+    const queued =
+      candidate.status === "scheduled" && (!candidate.leasedBy || candidate.usage.cleanupComplete);
+    if (await botHasChat(tx, userId, candidate.botId, queued ? candidate.notBefore : undefined))
       return [];
     if (candidate.status !== "scheduled" && !leaseExpired(candidate.leaseExpiresAt ?? null, date))
       return [];
