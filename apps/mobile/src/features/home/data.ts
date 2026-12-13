@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import type {
-  CloudRun,
+  HomeRun,
   FileId,
   Folder,
   FolderColor,
@@ -9,11 +9,7 @@ import type {
   LibraryFile,
   RuthThread,
 } from "@avenire/contracts";
-import {
-  call,
-  invalidateLibrary,
-  updateLatestJob,
-} from "@avenire/client-runtime/rpc";
+import { call, invalidateLibrary, updateLatestJob } from "@avenire/client-runtime/rpc";
 import { useQuery, useStream } from "../../lib/useRpc";
 import { useApi } from "../../state/api";
 import type { CoverDrawing } from "../../ui";
@@ -40,15 +36,9 @@ export const coverDrawings: Record<FolderCover, CoverDrawing> = {
   none: "research",
 };
 
-export function useHomeLibrary() {
-  const folders = useQuery(
-    (client) => client["library.listFolders"](),
-    "library-folders",
-  );
-  const files = useQuery(
-    (client) => client["library.listFiles"]({}),
-    "library-files",
-  );
+export function useHomeLibrary(loadFiles = true) {
+  const folders = useQuery((client) => client["library.listFolders"](), "library-folders");
+  const files = useQuery((client) => client["library.listFiles"]({}), "library-files", loadFiles);
   const activeFolders = useMemo(
     () =>
       folders.data
@@ -74,56 +64,36 @@ export function useHomeLibrary() {
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     [activeFiles],
   );
-  const sources = useMemo(
-    () => activeFiles?.filter((file) => file.kind !== "note"),
-    [activeFiles],
-  );
+  const sources = useMemo(() => activeFiles?.filter((file) => file.kind !== "note"), [activeFiles]);
   return {
     folders: activeFolders,
     files: activeFiles,
     notes,
     sources,
     folderById,
-    error: folders.error ?? files.error,
+    error: folders.error ?? (loadFiles ? files.error : undefined),
     loaded: activeFolders !== undefined && activeFiles !== undefined,
     refetch: () => {
       void folders.refetch();
-      void files.refetch();
+      if (loadFiles) void files.refetch();
     },
   };
 }
 
 export type HomeActivity =
   | { kind: "chat"; at: string; thread: RuthThread; folder: Folder | undefined }
-  | { kind: "run"; at: string; run: CloudRun; folder: Folder | undefined };
+  | { kind: "run"; at: string; run: HomeRun; folder: Folder | undefined };
 
 export function useHomeActivity(folders: readonly Folder[] | undefined) {
-  const threads = useQuery(
-    (client) => client["ruth.listThreads"](),
-    "library-threads",
-  );
-  const runs = useQuery(
-    (client) => client["cloud.listRuns"]({ limit: 50 }),
+  const { data, error, refetch } = useQuery(
+    (client) => client["library.home"](),
     "home-cloud-runs",
   );
-  const tasks = useQuery(
-    (client) => client["cloud.listTasks"](),
-    "activity-cloud-tasks",
-  );
   const items = useMemo<HomeActivity[] | undefined>(() => {
-    if (threads.data === undefined && runs.data === undefined) return undefined;
+    if (!data) return undefined;
     const folderById = new Map(folders?.map((folder) => [folder.id, folder]));
-    const taskFolders = new Map(
-      tasks.data?.map((task) => [
-        task.id,
-        task.preHydration.flatMap(
-          ({ selector }) =>
-            selector.explicit?.folderIds ?? selector.filters?.folderIds ?? [],
-        )[0],
-      ]),
-    );
     return [
-      ...(threads.data ?? [])
+      ...data.threads
         .filter((thread) => thread.kind === "chat")
         .map((thread): HomeActivity => ({
           kind: "chat",
@@ -131,39 +101,33 @@ export function useHomeActivity(folders: readonly Folder[] | undefined) {
           thread,
           folder: thread.folderId ? folderById.get(thread.folderId) : undefined,
         })),
-      ...(runs.data ?? []).map((run): HomeActivity => ({
+      ...data.runs.map((run): HomeActivity => ({
         kind: "run",
         at: run.finishedAt ?? run.startedAt ?? run.scheduledFor,
         run,
-        folder: folderById.get(run.folderId ?? taskFolders.get(run.taskId)!),
+        folder: run.folderId ? folderById.get(run.folderId) : undefined,
       })),
     ].sort((a, b) => b.at.localeCompare(a.at));
-  }, [threads.data, runs.data, tasks.data, folders]);
+  }, [data, folders]);
   return {
     items,
-    runs: runs.data,
-    cloudThread: threads.data?.find((thread) => thread.kind === "ruth-cloud"),
-    error: threads.error ?? runs.error ?? tasks.error,
-    refetch: () => {
-      void threads.refetch();
-      void runs.refetch();
-      void tasks.refetch();
-    },
+    runs: data?.runs,
+    noteCount: data?.noteCount,
+    sourceCount: data?.sourceCount,
+    cloudThread: data?.threads.find((thread) => thread.kind === "ruth-cloud"),
+    error,
+    refetch,
   };
 }
 
-export function recentToastRun(
-  runs: readonly CloudRun[] | undefined,
-  now: number,
-) {
+export function recentToastRun(runs: readonly HomeRun[] | undefined, now: number) {
   return runs
     ?.filter(
       (run) =>
         run.finishedAt &&
         now - Date.parse(run.finishedAt) < 86_400_000 &&
         now >= Date.parse(run.finishedAt) &&
-        ((run.status === "succeeded" && run.assets.length > 0) ||
-          run.status === "failed"),
+        ((run.status === "succeeded" && run.assets.length > 0) || run.status === "failed"),
     )
     .sort((a, b) => b.finishedAt!.localeCompare(a.finishedAt!))[0];
 }
@@ -174,14 +138,7 @@ export type SourceState =
       kind: "password" | "paywall" | "login" | "paused" | "failed";
       reason: string;
     };
-const working = new Set([
-  "queued",
-  "extracting",
-  "chunking",
-  "embedding",
-  "graphing",
-  "foldering",
-]);
+const working = new Set(["queued", "extracting", "chunking", "embedding", "graphing", "foldering"]);
 const stageLabels: Record<string, string> = {
   queued: "Waiting to read",
   extracting: "Reading",
@@ -249,9 +206,7 @@ export function sourceState(
 
 export function useSourceJobs(files: readonly LibraryFile[] | undefined) {
   const api = useApi();
-  const [jobs, setJobs] = useState<ReadonlyMap<FileId, IngestionJob>>(
-    () => new Map(),
-  );
+  const [jobs, setJobs] = useState<ReadonlyMap<FileId, IngestionJob>>(() => new Map());
   const [error, setError] = useState<unknown>();
   const [attempt, setAttempt] = useState(0);
   const visible = useRef(files);

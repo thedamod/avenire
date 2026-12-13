@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import type {
-  CloudRun,
+  HomeRun,
   CloudTask,
   CloudTaskId,
   FolderId,
@@ -28,7 +28,7 @@ export type ActivityItem =
       readonly folderId: FolderId | null;
       readonly at: string;
       readonly href: string;
-      readonly run: CloudRun;
+      readonly run: HomeRun;
     };
 
 /** First notebook a task reads, for the row's notebook chip. */
@@ -41,7 +41,7 @@ export function taskFolderIds(rules: readonly HydrationRule[]): FolderId[] {
   return [...ids];
 }
 
-export function runTime(run: CloudRun): string {
+export function runTime(run: HomeRun): string {
   return run.finishedAt ?? run.startedAt ?? run.scheduledFor;
 }
 
@@ -58,13 +58,13 @@ function lowerFirst(text: string) {
 }
 
 /** Where a run row goes: the morning report when it produced something, else the task. */
-export function runHref(run: CloudRun): string {
+export function runHref(run: HomeRun): string {
   return run.status === "succeeded" ? `/report/${run.id}` : `/tasks/${run.taskId}`;
 }
 
 export function buildActivity(
   threads: readonly RuthThread[],
-  runs: readonly CloudRun[],
+  runs: readonly HomeRun[],
   tasks: readonly CloudTask[],
   separator?: string,
 ): ActivityItem[] {
@@ -86,12 +86,31 @@ export function buildActivity(
     kind: "run",
     id: run.id,
     title: runTitle(run.taskTitle, separator),
-    folderId: taskFolder.get(run.taskId) ?? null,
+    folderId: taskFolder.get(run.taskId) ?? run.folderId,
     at: runTime(run),
     href: runHref(run),
     run,
   }));
   return [...chats, ...overnight].sort((a, b) => b.at.localeCompare(a.at));
+}
+
+export function useHomeActivity() {
+  const { data, refetch, error } = useQuery(
+    (client) => client["library.home"](),
+    "home-cloud-runs",
+  );
+  const items = useMemo(
+    () => data && buildActivity(data.threads, data.runs, []).slice(0, 5),
+    [data],
+  );
+  useEffect(() => {
+    if (!data?.active) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void refetch();
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [data?.active, refetch]);
+  return { data, items, error, refetch };
 }
 
 /** Threads, runs and tasks in parallel. Run lists have no live projection; call `refetch`. */

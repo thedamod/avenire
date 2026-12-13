@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ThemeProvider, useTheme } from "next-themes";
 import { Toaster } from "sonner";
 import { TooltipProvider } from "@avenire/ui/components/tooltip";
-import { makeClientRuntime, type ClientRuntime } from "@avenire/client-runtime/rpc";
+import { makeClientRuntime } from "@avenire/client-runtime/rpc";
 import { initBrowserAnalytics } from "@avenire/shared/observability-browser";
 import { ApiContext } from "~/lib/rpc";
 import { useDesktopCapture } from "~/features/capture/useDesktopCapture";
@@ -39,30 +39,45 @@ function DesktopCaptureListener() {
 }
 
 function ApplicationProviders({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [runtime, setRuntime] = useState<ClientRuntime>();
+  const home = usePathname() === "/";
+  const [mounted, setMounted] = useState(false);
+  // The runtime is lazy. Rendering the Home controls on the server opens no RPC
+  // connections. Browser-only routes keep their existing mount boundary.
+  const [runtime] = useState(() =>
+    makeClientRuntime({
+      baseUrl: typeof window === "undefined" ? "" : window.location.origin,
+    }),
+  );
+  const active = useRef(false);
 
   useEffect(() => {
-    const api = makeClientRuntime({ baseUrl: window.location.origin });
-    setRuntime(api);
+    active.current = true;
+    setMounted(true);
     initBrowserAnalytics({
       key: process.env.NEXT_PUBLIC_POSTHOG_KEY,
       host: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com",
       surface: window.avenire ? "desktop" : "web",
     });
-    return () => void api.dispose();
-  }, []);
+    return () => {
+      // Strict Mode immediately reconnects the same provider during its effect probe.
+      active.current = false;
+      queueMicrotask(() => {
+        if (!active.current) void runtime.dispose();
+      });
+    };
+  }, [runtime]);
 
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
       <TooltipProvider delayDuration={400}>
         <DesktopFrame>
           <ApiContext.Provider value={runtime}>
-            {runtime ? (
+            {home || mounted ? (
               children
             ) : (
               <main className="min-h-screen bg-background" aria-label="Loading" />
             )}
-            {runtime ? <DesktopCaptureListener /> : null}
+            {mounted ? <DesktopCaptureListener /> : null}
             <AppToaster />
           </ApiContext.Provider>
         </DesktopFrame>

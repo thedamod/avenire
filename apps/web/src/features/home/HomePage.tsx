@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FileId, FolderId } from "@avenire/contracts";
 import { HeaderMenu, headerMenuButton } from "~/components/app/HeaderMenu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@avenire/ui/components/tabs";
@@ -14,7 +14,7 @@ import { useIngestionJobs } from "~/features/library/ingestion";
 import { useSelection } from "~/features/library/useSelection";
 import { DesktopTitlebar, useTitlebarSlots } from "~/features/desktop/titlebar";
 import { ActivityList } from "~/features/tasks/ActivityList";
-import { useActivity } from "~/features/tasks/activity";
+import { useHomeActivity } from "~/features/tasks/activity";
 import { ScheduleTaskDialog } from "~/features/tasks/ScheduleTaskDialog";
 import { useLocalSet } from "~/lib/localSet";
 import { ClusterReview, REVIEWED_CLUSTERS } from "./ClusterReview";
@@ -30,7 +30,7 @@ import {
   parseSourceFilter,
   type SourceFilter,
 } from "./SourcesTab";
-import { ErrorRow, ListSkeleton } from "./states";
+import { ErrorRow } from "./states";
 
 type HomeTab = "notebooks" | "notes" | "sources";
 
@@ -47,8 +47,11 @@ export function HomePage() {
   const filter = parseSourceFilter(params.get("filter"));
   const reviewing = params.get("review") === "clusters";
 
-  const { folders, files, folderById, error, refetch, actions } = useLibrary();
-  const activity = useActivity("home");
+  const { folders, files, folderById, error, refetch, actions, requestFiles } = useLibrary();
+  const activity = useHomeActivity();
+  useEffect(() => {
+    if (tab !== "notebooks" || query || reviewing) requestFiles();
+  }, [tab, query, reviewing, requestFiles]);
   const { jobs, retry } = useIngestionJobs(files);
   const selection = useSelection();
   const reviewed = useLocalSet(REVIEWED_CLUSTERS);
@@ -112,8 +115,9 @@ export function HomePage() {
 
   if (reviewing) return <ClusterReview clusters={clusters} />;
 
-  const loaded = folders !== undefined && files !== undefined;
-  const firstRun = loaded && folders.length === 0 && files.length === 0;
+  const noteCount = notes?.length ?? activity.data?.noteCount;
+  const sourceCount = sources?.length ?? activity.data?.sourceCount;
+  const firstRun = folders?.length === 0 && noteCount === 0 && sourceCount === 0;
   const visibleIds: FileId[] =
     tab === "notes"
       ? (notes ?? []).map((file) => file.id)
@@ -184,7 +188,7 @@ export function HomePage() {
         ) : (
           <>
             <div className="mt-2 md:mt-5 md:empty:hidden">
-              <MorningToast runs={activity.runs.data} />
+              <MorningToast runs={activity.data?.runs} />
             </div>
             <Tabs
               value={tab}
@@ -195,10 +199,10 @@ export function HomePage() {
             >
               <TabsList className="-mx-4 w-auto gap-[22px] px-4 md:mx-0 md:gap-6 md:px-0">
                 <HomeTabTrigger value="notebooks" label="Notebooks" count={folders?.length} />
-                <HomeTabTrigger value="notes" label="Notes" count={notes?.length} />
-                <HomeTabTrigger value="sources" label="Sources" count={sources?.length} />
+                <HomeTabTrigger value="notes" label="Notes" count={noteCount} />
+                <HomeTabTrigger value="sources" label="Sources" count={sourceCount} />
               </TabsList>
-              {error && !loaded ? <ErrorRow error={error} onRetry={refetch} /> : null}
+              {error && (!folders || !files) ? <ErrorRow error={error} onRetry={refetch} /> : null}
               <TabsContent value="notebooks" className="flex flex-col gap-4">
                 {clusters.length ? (
                   <div className="flex items-center gap-3 border-l-2 border-ruth-line py-1 pl-3 text-[13px]">
@@ -256,9 +260,7 @@ export function HomePage() {
               {activity.items === undefined ? (
                 activity.error ? (
                   <ErrorRow error={activity.error} onRetry={activity.refetch} />
-                ) : (
-                  <ListSkeleton rows={3} />
-                )
+                ) : null
               ) : activity.items.length === 0 ? (
                 <div className="rounded-[10px] border border-dashed border-input px-5 py-8 text-center">
                   <p className="text-[13.5px] text-foreground-soft">No chats or tasks yet.</p>
@@ -267,7 +269,7 @@ export function HomePage() {
                   </p>
                 </div>
               ) : (
-                <ActivityList items={activity.items.slice(0, 5)} folderById={folderById} />
+                <ActivityList items={activity.items} folderById={folderById} />
               )}
             </section>
           </>
@@ -298,8 +300,14 @@ function HomeTabTrigger({
   label: string;
   count: number | undefined;
 }) {
+  const { requestFiles } = useLibrary();
   return (
-    <TabsTrigger value={value} className="gap-1.5 text-[15px] md:text-[13.5px]">
+    <TabsTrigger
+      onPointerEnter={value === "notebooks" ? undefined : requestFiles}
+      onFocus={value === "notebooks" ? undefined : requestFiles}
+      value={value}
+      className="gap-1.5 text-[15px] md:text-[13.5px]"
+    >
       {label}
       <span className="text-[13px] font-normal text-muted-foreground md:text-xs">
         {count ?? ""}

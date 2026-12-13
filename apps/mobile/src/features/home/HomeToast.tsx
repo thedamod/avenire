@@ -8,7 +8,7 @@ import Animated, {
   FadeOutUp,
   ReduceMotion,
 } from "react-native-reanimated";
-import type { CloudRun } from "@avenire/contracts";
+import type { HomeRun } from "@avenire/contracts";
 import { Icon, Pressable, Text } from "../../ui";
 import { nightArtSvg } from "../../ui/nightArt";
 
@@ -17,7 +17,7 @@ export function HomeToast({
   run,
   onPress,
 }: {
-  run: CloudRun;
+  run: HomeRun;
   onPress: () => void;
 }) {
   const id = useId().replace(/:/g, "");

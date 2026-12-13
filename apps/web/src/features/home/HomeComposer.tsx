@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FileId, Folder, FolderId, LibraryFile } from "@avenire/contracts";
 import { ArrowUp } from "lucide-react";
 import { Kbd } from "@avenire/ui/components/kbd";
@@ -27,7 +27,8 @@ export interface ComposerProps {
   hidden?: boolean;
 }
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+const subscribePlatform = () => () => {};
+const applePlatform = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
 /**
  * The home composer. Desktop: a borderless 22px field with a tool row (01). Phone: a capsule
@@ -36,6 +37,7 @@ const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigat
 export function HomeComposer(props: ComposerProps) {
   const { value, onValueChange, onSearch, onAsk, onEscape, hidden } = props;
   const isMobile = useIsMobile();
+  const isMac = useSyncExternalStore(subscribePlatform, applePlatform, () => false);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState(false);

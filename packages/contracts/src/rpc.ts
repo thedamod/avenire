@@ -64,7 +64,32 @@ export const SubmitCaptureResult = Schema.Struct({
 });
 export type SubmitCaptureResult = typeof SubmitCaptureResult.Type;
 
+/** Home displays titles, counts and timestamps, never messages, file bodies or task prompts. */
+export const HomeRun = Schema.Struct({
+  id: CloudRun.fields.id,
+  taskId: CloudRun.fields.taskId,
+  taskTitle: Schema.String,
+  folderId: CloudRun.fields.folderId,
+  status: CloudRun.fields.status,
+  scheduledFor: Schema.String,
+  startedAt: CloudRun.fields.startedAt,
+  finishedAt: CloudRun.fields.finishedAt,
+  error: CloudRun.fields.error,
+  summary: CloudRun.fields.summary,
+  assets: Schema.Array(Schema.Struct({ title: Schema.String })),
+});
+export type HomeRun = typeof HomeRun.Type;
+export const HomeSummary = Schema.Struct({
+  noteCount: Schema.Int,
+  sourceCount: Schema.Int,
+  threads: Schema.Array(RuthThread),
+  runs: Schema.Array(HomeRun),
+  active: Schema.Boolean,
+});
+export type HomeSummary = typeof HomeSummary.Type;
+
 export class LibraryRpcs extends RpcGroup.make(
+  Rpc.make("library.home", { success: HomeSummary, error: ApiError }),
   Rpc.make("library.recordFileEvent", {
     payload: { fileId: FileId, kind: Schema.Literal("opened") },
     error: ApiError,

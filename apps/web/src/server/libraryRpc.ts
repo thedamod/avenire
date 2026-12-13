@@ -7,6 +7,10 @@ import { Library } from "./library.ts";
 
 /** The same ownership boundary serves RPC and REST. */
 export const LibraryHandlersLive = LibraryRpcs.toLayer({
+  "library.home": () =>
+    Effect.gen(function* () {
+      return yield* (yield* Library).home((yield* CurrentUser).id);
+    }).pipe(sanitizeApiDefects),
   "library.getFile": ({ fileId }) =>
     Effect.gen(function* () {
       return yield* (yield* Library).getFile((yield* CurrentUser).id, fileId);

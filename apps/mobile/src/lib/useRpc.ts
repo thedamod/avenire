@@ -36,6 +36,7 @@ async function callWithRetry<T, E>(
 export function useQuery<T, E>(
   fn: (client: AvenireRpcClient) => Effect.Effect<T, E>,
   queryKey: string,
+  enabled = true,
 ) {
   const runtime = useApi();
   const fnRef = useRef(fn);
@@ -63,6 +64,7 @@ export function useQuery<T, E>(
   );
 
   useEffect(() => {
+    if (!enabled) return;
     void refetch();
     const unsubscribe = subscribeLibraryProjection(runtime, queryKey, () => {
       void refetch();
@@ -71,7 +73,7 @@ export function useQuery<T, E>(
       request.current.cancel();
       unsubscribe();
     };
-  }, [refetch, runtime, queryKey]);
+  }, [enabled, refetch, runtime, queryKey]);
 
   return { data, error, loading, refetch, setData };
 }

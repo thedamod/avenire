@@ -109,6 +109,7 @@ export const LibraryRpcService = Layer.succeed(Library, {
     provideLibrary(Effect.flatMap(Library, (service) => service.listTrash(...args))),
   emptyTrash: (...args) =>
     provideLibrary(Effect.flatMap(Library, (service) => service.emptyTrash(...args))),
+  home: (...args) => provideLibrary(Effect.flatMap(Library, (service) => service.home(...args))),
   listFiles: (...args) =>
     provideLibrary(Effect.flatMap(Library, (service) => service.listFiles(...args))),
   submitCapture: (...args) =>

@@ -3,7 +3,7 @@ import type { FileId, IngestionJob } from "@avenire/contracts";
 export type LibraryProjection = "files" | "folders" | "trash" | "notes" | "threads" | "settings";
 const subscriptions = new WeakMap<
   object,
-  Set<{ projection: LibraryProjection; refresh: () => void }>
+  Set<{ projections: readonly LibraryProjection[]; refresh: () => void }>
 >();
 
 export function libraryProjection(queryKey: string): LibraryProjection | undefined {
@@ -20,10 +20,12 @@ export function subscribeLibraryProjection(
   refresh: () => void,
 ): () => void {
   const projection = libraryProjection(queryKey);
-  if (!projection) return () => {};
+  const projections: readonly LibraryProjection[] =
+    queryKey === "home-cloud-runs" ? ["files", "threads"] : projection ? [projection] : [];
+  if (!projections.length) return () => {};
   let entries = subscriptions.get(runtime);
   if (!entries) subscriptions.set(runtime, (entries = new Set()));
-  const entry = { projection, refresh };
+  const entry = { projections, refresh };
   entries.add(entry);
   return () => {
     entries.delete(entry);
@@ -35,7 +37,7 @@ export function invalidateLibrary(
   projections: readonly LibraryProjection[] = ["files", "folders", "notes", "trash"],
 ): void {
   for (const entry of subscriptions.get(runtime) ?? []) {
-    if (projections.includes(entry.projection)) entry.refresh();
+    if (entry.projections.some((name) => projections.includes(name))) entry.refresh();
   }
 }
 

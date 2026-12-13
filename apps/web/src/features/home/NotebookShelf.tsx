@@ -5,7 +5,6 @@ import { memo } from "react";
 import type { Folder } from "@avenire/contracts";
 import { Plus } from "lucide-react";
 import { ScrollFade } from "@avenire/ui/components/scroll-fade";
-import { Skeleton } from "@avenire/ui/components/skeleton";
 import { NotebookCover } from "~/components/app";
 import { useApi } from "~/lib/rpc";
 import { NotebookItemContextMenu } from "~/features/notebook/NotebookItemContextMenu";
@@ -38,11 +37,9 @@ export function NotebookShelf({
         New notebook
       </button>
       {after}
-      {folders === undefined
-        ? Array.from({ length: 4 }, (_, index) => (
-            <Skeleton key={index} className={`${tile} rounded-[3px_8px_8px_3px]`} />
-          ))
-        : folders.map((folder) => <ShelfCover key={folder.id} folder={folder} />)}
+      {folders?.map((folder) => (
+        <ShelfCover key={folder.id} folder={folder} />
+      ))}
     </ScrollFade>
   );
 }

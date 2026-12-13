@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type {
   FileId,
@@ -14,10 +14,10 @@ import type {
 import { call, invalidateLibrary } from "@avenire/client-runtime/rpc";
 import { errorMessage, useApi, useQuery } from "~/lib/rpc";
 import { plural } from "~/components/app";
-import { LibraryPrefetch } from "./LibraryPrefetch";
 
 export interface LibraryState {
   readonly folders: readonly Folder[] | undefined;
+  readonly requestFiles: () => void;
   /** Active files (notes and sources), newest first. */
   readonly files: readonly LibraryFile[] | undefined;
   readonly folderById: ReadonlyMap<FolderId, Folder>;
@@ -58,12 +58,17 @@ function byNewest(a: LibraryFile, b: LibraryFile) {
   return b.createdAt.localeCompare(a.createdAt);
 }
 
-/** Loads notebooks and files once (in parallel) for everything below it, with optimistic actions. */
+/** The shelf needs only folders. File consumers opt in to the shared collection. */
 export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const api = useApi();
   const router = useRouter();
   const folders = useQuery((client) => client["library.listFolders"](), "library-folders");
-  const files = useQuery((client) => client["library.listFiles"]({}), "library-files");
+  const pathname = usePathname();
+  const [requested, setRequested] = useState(false);
+  const requestFiles = useCallback(() => setRequested(true), []);
+  const needsFiles =
+    requested || pathname.startsWith("/sources/") || pathname.startsWith("/notebooks/");
+  const files = useQuery((client) => client["library.listFiles"]({}), "library-files", needsFiles);
 
   const activeFiles = useMemo(
     () => files.data?.filter((file) => file.placement !== "archived").toSorted(byNewest),
@@ -87,9 +92,9 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const refetchFolders = folders.refetch;
 
   const refetch = useCallback(() => {
-    void refetchFiles();
+    if (needsFiles) void refetchFiles();
     void refetchFolders();
-  }, [refetchFiles, refetchFolders]);
+  }, [needsFiles, refetchFiles, refetchFolders]);
 
   const actions = useMemo<LibraryActions>(
     () => ({
@@ -283,7 +288,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
               source: "user",
             }),
           );
-          setFiles((previous) => (previous ? [note, ...previous] : [note]));
+          setFiles((previous) => (previous ? [note, ...previous] : undefined));
           invalidateLibrary(api, ["files", "folders", "notes"]);
           router.push(`/notes/${note.id}`);
         } catch (cause) {
@@ -316,19 +321,25 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<LibraryState>(
     () => ({
       folders: activeFolders,
-      files: activeFiles,
+      requestFiles,
+      files: needsFiles ? activeFiles : undefined,
       folderById,
-      error: folders.error ?? files.error,
+      error: folders.error ?? (needsFiles ? files.error : undefined),
       refetch,
       actions,
     }),
-    [activeFolders, activeFiles, folderById, folders.error, files.error, refetch, actions],
+    [
+      requestFiles,
+      needsFiles,
+      activeFolders,
+      activeFiles,
+      folderById,
+      folders.error,
+      files.error,
+      refetch,
+      actions,
+    ],
   );
 
-  return (
-    <LibraryContext.Provider value={value}>
-      {children}
-      <LibraryPrefetch />
-    </LibraryContext.Provider>
-  );
+  return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;
 }
