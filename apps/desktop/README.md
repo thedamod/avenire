@@ -190,3 +190,14 @@ Shortcut onboarding tests exercise real temporary Lua/legacy config files and th
 handlers with a mocked compositor boundary. They cover explicit consent, conflicts, persistence,
 ownership-aware removal and rollback; live compositor reload and cold-launch behavior still
 need verification in a desktop session.
+
+### Qt notices
+
+The six upstream notices are stored together in `resources/qt-notices-6.8.3.tar.xz`.
+Inspect them with `cmake -E tar xf /path/to/qt-notices-6.8.3.tar.xz` in an empty directory.
+The build verifies each unpacked file against `noticeSha256` in the Qt source manifest
+and ships the plain text. To repack from that directory with GNU tar, run
+
+```sh
+LC_ALL=C tar --format=ustar --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=0644 -cJf qt-notices-6.8.3.tar.xz *-NOTICES.txt
+```
