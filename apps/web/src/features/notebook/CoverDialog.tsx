@@ -137,7 +137,7 @@ export function CoverDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" className="h-11 md:h-8">
+            <Button type="submit" size="responsive">
               Save cover
             </Button>
           </div>

@@ -592,7 +592,7 @@
   .onboarding-web .onboarding-primary,
   .onboarding-web .onboarding-skip {
     height: 44px;
-    border-radius: 10px;
+    border-radius: 999px;
     font-size: 15px;
   }
   /* Hello and done: the brand block centred, the button at the bottom. */

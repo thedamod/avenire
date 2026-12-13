@@ -46,12 +46,7 @@ export const FileChangesTray = memo(function FileChangesTray({
       >
         Skip all
       </Button>
-      <Button
-        size="sm"
-        disabled={deciding}
-        onClick={() => onDecideAll("accept")}
-        className="md:bg-ruth md:text-ruth-foreground md:hover:bg-ruth/90"
-      >
+      <Button size="sm" disabled={deciding} onClick={() => onDecideAll("accept")} variant="ruth">
         Accept all
       </Button>
     </>

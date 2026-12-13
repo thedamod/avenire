@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FileId, Folder, FolderId, LibraryFile } from "@avenire/contracts";
 import { ArrowUp } from "lucide-react";
+import { Button, buttonVariants } from "@avenire/ui/components/button";
 import { Kbd } from "@avenire/ui/components/kbd";
 import { cn } from "@avenire/ui/lib/utils";
 import { registerHomeComposer } from "~/components/app";
@@ -116,7 +117,7 @@ export function HomeComposer(props: ComposerProps) {
               type="button"
               disabled={empty}
               onClick={onAsk}
-              className="inline-flex h-8 items-center gap-2 rounded-full border border-ruth-line bg-ruth-tint pr-1.5 pl-3 text-[13px] font-semibold text-ruth-text transition-colors hover:bg-ruth/20 disabled:opacity-70"
+              className="inline-flex h-8 items-center gap-2 rounded-lg border border-ruth-line bg-ruth-tint pr-1.5 pl-3 text-[13px] font-semibold text-ruth-text transition-colors hover:bg-ruth/20 disabled:opacity-70"
             >
               Ask Ruth
               <Kbd className="h-5 border-b border-ruth-line bg-ruth/15 text-ruth-text">Enter</Kbd>
@@ -137,7 +138,7 @@ export function HomeComposer(props: ComposerProps) {
         if (!container.current?.contains(next)) setFocused(false);
       }}
       className={cn(
-        "fixed inset-x-3 bottom-[calc(18px+env(safe-area-inset-bottom))] z-30 border border-sheet-border bg-[#161616]/90 backdrop-blur-[16px]",
+        "fixed inset-x-3 bottom-[calc(18px+env(safe-area-inset-bottom))] z-30 composer-glass",
         open ? "rounded-[24px] p-2 pt-3" : "rounded-[27px] px-1.5",
         hidden && "hidden",
       )}
@@ -154,15 +155,17 @@ export function HomeComposer(props: ComposerProps) {
         )}
         <div className="min-w-0 flex-1">{field}</div>
         {open ? null : (
-          <button
+          <Button
+            size="icon"
+            variant="ruth"
             type="button"
             aria-label="Ask Ruth"
             disabled={empty}
             onClick={onAsk}
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-ruth text-ruth-foreground disabled:opacity-60"
+            className="size-9"
           >
             <ArrowUp className="size-4" strokeWidth={2} />
-          </button>
+          </Button>
         )}
       </div>
       {open ? (
@@ -191,11 +194,11 @@ export function HomeComposer(props: ComposerProps) {
               Search
             </button>
             <button
+              className={cn(buttonVariants({ size: "lg" }))}
               type="button"
               disabled={empty}
               onMouseDown={(event) => event.preventDefault()}
               onClick={onAsk}
-              className="h-[34px] rounded-full bg-ruth px-3.5 text-[15px] font-semibold text-ruth-foreground disabled:opacity-60"
             >
               Ask Ruth
             </button>

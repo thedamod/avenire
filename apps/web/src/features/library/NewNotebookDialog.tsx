@@ -176,7 +176,7 @@ function NewNotebookForm({
           <Button type="button" variant="ghost" className="hidden md:inline-flex" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={!name.trim() || busy} className="h-11 md:h-8">
+          <Button type="submit" disabled={!name.trim() || busy} size="responsive">
             Create notebook
           </Button>
         </div>

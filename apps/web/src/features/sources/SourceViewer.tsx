@@ -478,7 +478,7 @@ function SourceCardFallback({
         <button
           type="button"
           onClick={onOpenOriginal}
-          className="motion-press inline-flex h-11 w-fit items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[15px] font-medium text-primary-foreground md:h-8 md:px-3 md:text-[13px]"
+          className="motion-press inline-flex h-11 w-fit items-center gap-1.5 rounded-full md:rounded-lg bg-primary px-3.5 text-[15px] font-medium text-primary-foreground md:h-8 md:px-3 md:text-[13px]"
         >
           Open original
           <ArrowUpRight className="size-3.5" aria-hidden="true" />
