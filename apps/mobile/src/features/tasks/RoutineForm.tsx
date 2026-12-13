@@ -1,14 +1,8 @@
 import { useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { call } from "@avenire/client-runtime/rpc";
-import { BotAvatar, useBotSettings } from "../bots/BotEditor";
-import {
-  botFor,
-  delegationOptions,
-  routineIdeas,
-  routineTitle,
-} from "@avenire/client-runtime/bots";
-import type { ChatBot, CloudTask, FolderId } from "@avenire/contracts";
+import { BotAvatar } from "../bots/BotEditor";
+import { routineIdeas } from "@avenire/client-runtime/bots";
+import type { ChatBot, CloudTask } from "@avenire/contracts";
 import { useApi } from "../../state/api";
 import { colors } from "../../theme/tokens";
 import {
@@ -31,14 +25,14 @@ import {
   READY_TIMES,
   formatClock,
   captureLabel,
-  fromRules,
-  fromSchedule,
   repeatLabel,
-  toRules,
-  toSchedule,
-  type Repeat,
 } from "@avenire/client-runtime/schedule";
-import { TASK_OUTPUTS, readTaskOutputs, writeTaskOutputs, type TaskOutput } from "./task-outputs";
+import {
+  TASK_OUTPUTS,
+  routineDraft,
+  routineForm,
+  toggleChoice,
+} from "@avenire/client-runtime/routine";
 
 const outputIcons: readonly IconName[] = ["doc", "quiz", "lines", "widget", "video", "image"];
 function OptionButton({
@@ -97,36 +91,12 @@ export function RoutineForm({
   onSaved?: (task: CloudTask) => void;
 }) {
   const api = useApi();
-  const preferences = useBotSettings();
-  const bot = botFor(botId, preferences);
   const { folders, settings } = useScheduleData();
-  const [delegate, setDelegate] = useState(task?.delegateTo ?? "auto");
-  const delegates = delegationOptions(preferences);
-  const canDelegate = botId === "ava" && !task?.builtin && bot.delegation;
-  const selected = delegates.find((option) => option.value === delegate);
-  const [initial] = useState(() => ({
-    ...(task
-      ? fromSchedule(task.schedule)
-      : {
-          repeat: "weeknights" as Repeat,
-          readyBy: undefined,
-        }),
-    ...(task ? fromRules(task.preHydration) : { folderIds: [] as FolderId[], captures: true }),
-    ...(task ? readTaskOutputs(task.prompt) : { instructions: "", outputs: [] as TaskOutput[] }),
-  }));
-  const [title, setTitle] = useState(task?.title ?? "");
-  const [instructions, setInstructions] = useState(initial.instructions);
-  const [outputs, setOutputs] = useState<TaskOutput[]>(initial.outputs);
-  const [folderIds, setFolderIds] = useState<FolderId[]>(initial.folderIds);
-  const [captures, setCaptures] = useState(initial.captures);
   const [network, setNetwork] = useState(task?.network ?? "packages");
-  const [repeat, setRepeat] = useState<Repeat>(initial.repeat);
-  const [customTime, setReadyBy] = useState(initial.readyBy);
-  const readyBy = customTime ?? settings.data?.settings.resultsReadyBy ?? "07:00";
-  const [scopeChanged, setScopeChanged] = useState(false);
-  const [scheduleChanged, setScheduleChanged] = useState(false);
-  const [email, setEmail] = useState(task?.delivery.email ?? false);
-  const [keepWorkspace, setKeepWorkspace] = useState((task?.workspace ?? "keep") === "keep");
+  const [draft, setDraft] = useState(() => routineDraft(task));
+  const edit = (patch: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...patch }));
+  const { instructions, outputs, repeat, folderIds, captures } = draft;
+  const form = routineForm(draft, botId, settings.data?.settings, task);
   const [advanced, setAdvanced] = useState(false);
   const [more, setMore] = useState(false);
   const [choice, setChoice] = useState<"repeat" | "time" | "delegate">();
@@ -134,8 +104,6 @@ export function RoutineForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const locked = useRef(false);
-  const prompt = writeTaskOutputs(instructions, outputs);
-  const valid = instructions.trim().length > 0 && prompt.length > 0 && prompt.length <= 20_000;
   const activeFolders = (folders.data ?? []).filter(
     (folder) => folder.archivedAt === null || folderIds.includes(folder.id),
   );
@@ -143,33 +111,12 @@ export function RoutineForm({
     ? activeFolders
     : activeFolders.filter((folder, i) => i < 2 || folderIds.includes(folder.id));
   async function save() {
-    if (!valid || locked.current) return;
+    if (!form.valid || locked.current) return;
     locked.current = true;
     setBusy(true);
     setError(undefined);
-    const input = {
-      ...(canDelegate && selected ? { delegateTo: delegate === "auto" ? null : delegate } : {}),
-      title: routineTitle(title, instructions),
-      prompt,
-      network,
-      schedule: task && !scheduleChanged ? task.schedule : toSchedule(repeat, readyBy),
-      timeZone:
-        task && !scheduleChanged
-          ? task.timeZone
-          : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-      preHydration:
-        task && !scopeChanged
-          ? task.preHydration
-          : toRules(folderIds, captures, task?.preHydration),
-      delivery: { email },
-      workspace: keepWorkspace ? ("keep" as const) : ("delete" as const),
-    };
     try {
-      const saved = task
-        ? await call(api, (client) => client["cloud.updateTask"]({ taskId: task.id, patch: input }))
-        : await call(api, (client) =>
-            client["cloud.createTask"]({ ...input, botId, enabled: true }),
-          );
+      const saved = await form.save(api, network);
       onSaved?.(saved);
       onClose();
     } catch (cause) {
@@ -195,19 +142,17 @@ export function RoutineForm({
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <BotAvatar bot={bot} size={38} />
-            <Text color="fg">{bot.name}</Text>
-            {canDelegate ? (
-              <Text variant="meta">{selected?.label ?? "Specialist unavailable"}</Text>
-            ) : null}
+            <BotAvatar bot={form.bot} size={38} />
+            <Text color="fg">{form.bot.name}</Text>
+            {form.canDelegate ? <Text variant="meta">{form.delegateLabel}</Text> : null}
           </View>
           <Input
             accessibilityLabel="Routine instructions"
             value={instructions}
-            onChangeText={setInstructions}
+            onChangeText={(instructions) => edit({ instructions })}
             maxLength={20_000}
             multiline
-            placeholder={`What should ${bot.name} do for you?`}
+            placeholder={`What should ${form.bot.name} do for you?`}
             style={styles.multiline}
           />
           {!task && !instructions ? (
@@ -217,7 +162,7 @@ export function RoutineForm({
                   key={idea.label}
                   label={idea.label}
                   selected={false}
-                  onPress={() => setInstructions(idea.prompt)}
+                  onPress={() => edit({ instructions: idea.prompt })}
                 />
               ))}
             </View>
@@ -239,23 +184,18 @@ export function RoutineForm({
                   label={folder.name}
                   swatch={notebookColor(folder.color)}
                   selected={folderIds.includes(folder.id)}
-                  onPress={() => {
-                    setScopeChanged(true);
-                    setFolderIds((ids) =>
-                      ids.includes(folder.id)
-                        ? ids.filter((id) => id !== folder.id)
-                        : [...ids, folder.id],
-                    );
-                  }}
+                  onPress={() =>
+                    edit({
+                      folderIds: toggleChoice(folderIds, folder.id),
+                      scopeChanged: true,
+                    })
+                  }
                 />
               ))}
               <OptionButton
                 label={captureLabel(task?.preHydration)}
                 selected={captures}
-                onPress={() => {
-                  setScopeChanged(true);
-                  setCaptures(!captures);
-                }}
+                onPress={() => edit({ captures: !captures, scopeChanged: true })}
               />
               <OptionButton
                 label="The web"
@@ -291,7 +231,7 @@ export function RoutineForm({
           </Pressable>
           {advanced ? (
             <>
-              {canDelegate && (
+              {form.canDelegate && (
                 <View style={{ gap: 8 }}>
                   <Text variant="label">Delegation</Text>
                   <Button
@@ -301,19 +241,19 @@ export function RoutineForm({
                     accessibilityLabel="Choose delegation"
                   >
                     <Text color="fg" style={{ flex: 1 }}>
-                      {selected?.label ?? "Specialist unavailable"}
+                      {form.delegateLabel}
                     </Text>
                     <Icon name="chevD" size={12} />
                   </Button>
-                  <Text variant="meta">{bot.name} takes over if the specialist is busy.</Text>
+                  <Text variant="meta">{form.bot.name} takes over if the specialist is busy.</Text>
                 </View>
               )}
               <Input
                 label="Routine name"
                 maxLength={200}
-                value={title}
-                onChangeText={setTitle}
-                placeholder={instructions ? routineTitle("", instructions) : "Optional"}
+                value={draft.title}
+                onChangeText={(title) => edit({ title })}
+                placeholder={form.placeholder}
               />
               <View style={{ gap: 8 }}>
                 <Text variant="label">Include in the report</Text>
@@ -324,13 +264,7 @@ export function RoutineForm({
                       label={output}
                       icon={outputIcons[index]!}
                       selected={outputs.includes(output)}
-                      onPress={() =>
-                        setOutputs((items) =>
-                          items.includes(output)
-                            ? items.filter((item) => item !== output)
-                            : [...items, output],
-                        )
-                      }
+                      onPress={() => edit({ outputs: toggleChoice(outputs, output) })}
                     />
                   ))}
                 </View>
@@ -352,8 +286,8 @@ export function RoutineForm({
                 </View>
                 <View style={{ minHeight: 44, justifyContent: "center" }}>
                   <Switch
-                    value={email}
-                    onValueChange={setEmail}
+                    value={draft.email}
+                    onValueChange={(email) => edit({ email })}
                     accessibilityLabel="Email me when it's ready"
                   />
                 </View>
@@ -370,23 +304,23 @@ export function RoutineForm({
                 }}
               >
                 <View style={{ flex: 1 }}>
-                  <Text color="fg">Keep {bot.name}’s workspace</Text>
+                  <Text color="fg">Keep {form.bot.name}’s workspace</Text>
                   <Text variant="meta">
                     Off deletes the sandbox after each run. Your report and files stay.
                   </Text>
                 </View>
                 <View style={{ minHeight: 44, justifyContent: "center" }}>
                   <Switch
-                    value={keepWorkspace}
-                    onValueChange={setKeepWorkspace}
-                    accessibilityLabel={`Keep ${bot.name}’s workspace`}
+                    value={draft.keepWorkspace}
+                    onValueChange={(keepWorkspace) => edit({ keepWorkspace })}
+                    accessibilityLabel={`Keep ${form.bot.name}’s workspace`}
                   />
                 </View>
               </View>
             </>
           ) : null}
           {error ? <ErrorState message={error} /> : null}
-          {prompt.length > 20_000 ? (
+          {form.prompt.length > 20_000 ? (
             <ErrorState message="Instructions and output choices must fit within 20,000 characters." />
           ) : null}
         </ScrollView>
@@ -422,7 +356,7 @@ export function RoutineForm({
             style={{ flex: 1, height: 36 }}
           >
             <Text color="fg" style={{ flex: 1, fontSize: 14 }}>
-              By {formatClock(readyBy)}
+              By {formatClock(form.readyBy)}
             </Text>
             <Icon name="chevD" size={12} />
           </Button>
@@ -431,7 +365,7 @@ export function RoutineForm({
           accessibilityLabel={task ? "Save changes" : "Create routine"}
           hitSlop={6}
           busy={busy}
-          disabled={!valid}
+          disabled={!form.valid}
           onPress={() => void save()}
           style={{ height: 44, borderRadius: 22 }}
         >
@@ -441,9 +375,9 @@ export function RoutineForm({
       <ChoiceSheet
         title="Delegation"
         visible={choice === "delegate"}
-        value={delegate}
-        options={delegates}
-        onChange={setDelegate}
+        value={draft.delegate}
+        options={form.delegates}
+        onChange={(delegate) => edit({ delegate })}
         onClose={() => setChoice(undefined)}
       />
       <ChoiceSheet
@@ -454,23 +388,17 @@ export function RoutineForm({
           value,
           label: repeatLabel(value),
         }))}
-        onChange={(value) => {
-          setRepeat(value);
-          setScheduleChanged(true);
-        }}
+        onChange={(value) => edit({ repeat: value, scheduleChanged: true })}
         onClose={() => setChoice(undefined)}
       />
       <ChoiceSheet
         title="Ready by"
         visible={choice === "time"}
-        value={readyBy}
-        options={[...new Set([...READY_TIMES, readyBy])]
+        value={form.readyBy}
+        options={[...new Set([...READY_TIMES, form.readyBy])]
           .sort()
           .map((value) => ({ value, label: formatClock(value) }))}
-        onChange={(value) => {
-          setReadyBy(value);
-          setScheduleChanged(true);
-        }}
+        onChange={(value) => edit({ readyBy: value, scheduleChanged: true })}
         onClose={() => setChoice(undefined)}
       />
     </View>

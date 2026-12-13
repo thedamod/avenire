@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./routine": "./src/routine.ts",
     "./schedule": "./src/schedule.ts",
     "./bots": "./src/bots.ts",
     "./chat-run": {
