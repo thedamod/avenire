@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { memo, useCallback } from "react";
 import type { FileId, LibraryFile } from "@avenire/contracts";
+import { useScrollFade } from "@avenire/ui/components/scroll-fade";
 import { Checkbox } from "@avenire/ui/components/checkbox";
 import { cn } from "@avenire/ui/lib/utils";
 import { FileKindIcon } from "~/components/app";
@@ -52,6 +53,9 @@ export const FileRow = memo(function FileRow({
   onToggle: (id: FileId) => void;
   className?: string;
 }) {
+  const fadeTitle = useScrollFade<HTMLSpanElement>("x");
+  const fadePreview = useScrollFade<HTMLSpanElement>("x");
+  const hasNotebookColumn = aside !== undefined;
   const toggle = useCallback(() => onToggle(file.id), [onToggle, file.id]);
   const { handlers, consumeClick } = useLongPress(toggle);
 
@@ -70,6 +74,7 @@ export const FileRow = memo(function FileRow({
         data-selected={selected || undefined}
         className={cn(
           "group/row relative flex items-center gap-3 px-4 py-3 transition-colors select-none hover:bg-hover data-[selected]:bg-surface-3 md:gap-4 md:py-0 md:min-h-[54px]",
+          hasNotebookColumn && "md:grid md:grid-cols-[24px_minmax(0,1fr)_minmax(0,24%)_5rem]",
           className,
         )}
         {...handlers}
@@ -102,26 +107,33 @@ export const FileRow = memo(function FileRow({
           className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/50 md:py-2.5"
         >
           <span
+            ref={fadeTitle}
             title={file.title}
-            className="min-w-0 truncate text-[15px] leading-5 font-medium md:text-[13.5px]"
+            className="edge-fade-x min-w-0 overflow-hidden whitespace-nowrap text-[15px] leading-5 font-medium md:text-[13.5px]"
           >
             {title ?? file.title}
           </span>
           {subtitle ? (
-            <span className="truncate text-[13px] leading-4 text-muted-foreground md:text-[12.5px]">
+            <span
+              ref={fadePreview}
+              title={typeof subtitle === "string" ? subtitle : undefined}
+              className="edge-fade-x min-w-0 overflow-hidden whitespace-nowrap text-[13px] leading-4 text-muted-foreground md:text-[12.5px]"
+            >
               {subtitle}
             </span>
           ) : null}
           {below}
         </Link>
-        {aside ? (
-          <div className="relative z-10 hidden min-w-0 shrink-0 md:flex md:w-[200px]">{aside}</div>
+        {hasNotebookColumn ? (
+          <div className="relative z-10 hidden min-w-0 items-center md:flex [&>*]:max-w-full">
+            {aside}
+          </div>
         ) : null}
         {trailing ? (
           <div
             className={cn(
               "relative shrink-0 self-start pt-0.5 md:self-center md:pt-0",
-              aside && "md:w-16 md:text-right",
+              hasNotebookColumn && "md:text-right",
             )}
           >
             {trailing}
