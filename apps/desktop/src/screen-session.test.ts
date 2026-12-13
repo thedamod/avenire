@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 // Exercise the real IPC handlers; replace only the desktop, transport and native boundaries.
 const mocks = vi.hoisted(() => {
@@ -204,6 +204,9 @@ vi.mock("electron", () => ({
     isDestroyed = () => false;
     isFocused = () => false;
     isVisible = () => true;
+    getBounds = () => ({ x: 0, y: 0, width: 400, height: 420 });
+    getOpacity = () => 1;
+    setOpacity = vi.fn();
     loadURL = async () => {};
     loadFile = async (path: string) => {
       this.webContents.mainFrame.url = pathToFileURL(path).href;
@@ -258,48 +261,29 @@ vi.mock("electron", () => ({
     destroy = vi.fn();
   },
 }));
-afterEach(() => {
-  mocks.appEvents.get("before-quit")?.();
-});
+function frame(data = "png") {
+  return {
+    screenId: mocks.activeScreen,
+    data,
+    mimeType: "image/png",
+    capturedAt: "now",
+    width: 100,
+    height: 100,
+  };
+}
 
-it("keeps disabled screen reads discoverable without native startup; checks owner, operator and revocation", async () => {
-  await import("./main.ts");
-  await vi.waitFor(() => {
-    expect(mocks.startupErrors).toEqual([]);
-    expect(mocks.shortcuts.has("Alt+Space")).toBe(true);
-  });
-  const main = mocks.windows[0]!;
-  const appSender = { sender: main.webContents, senderFrame: main.webContents.mainFrame };
-  mocks.ipc.get("avenire:capture-ready")!(appSender, true, "screen-owner");
-  mocks.nativeEnabled = true;
-  mocks.shortcuts.get("Alt+Space")!();
-  const prompt = mocks.windows.at(-1)! as any;
-  prompt.webContents.mainFrame.url = "https://app.avenire.space/prompt";
-  prompt.isVisible = () => true;
-  prompt.getOpacity = () => 1;
-  prompt.setOpacity = vi.fn();
-  const event = { sender: prompt.webContents, senderFrame: prompt.webContents.mainFrame };
-  const context = async () =>
-    (await mocks.ipc.get("avenire:prompt-capture-context")!(event)) as any;
-  const read = async () =>
-    mocks.ipc.get("avenire:read-screen")!(event, (await context()).sessionId) as Promise<any>;
-  expect(mocks.ipc.get("avenire:native-overlay-available")!(event)).toBe(true);
-  expect(mocks.nativeCreated).not.toHaveBeenCalled();
-  expect(mocks.session.fetch).not.toHaveBeenCalled();
-  const grant = { userId: "screen-owner", sessionId: "screen-session", enabled: false };
-  mocks.session.fetch.mockImplementation(async () => Response.json(grant));
-  expect(await read()).toMatchObject({
-    status: "disabled",
-    message: expect.stringContaining("Settings → Capture"),
-  });
-  expect(mocks.nativeCreated).not.toHaveBeenCalled();
-  expect(mocks.nativeCapture).not.toHaveBeenCalled();
-  mocks.nativeEnabled = false;
-  await expect(read()).rejects.toThrow("operator");
-  expect(mocks.nativeCreated).not.toHaveBeenCalled();
-  mocks.nativeEnabled = true;
-  grant.enabled = true;
-  prompt.getBounds = () => ({ x: 0, y: 0, width: 400, height: 420 });
+beforeEach(() => {
+  vi.resetModules();
+  vi.resetAllMocks();
+  mocks.windows.length = mocks.startupErrors.length = 0;
+  mocks.shortcuts.clear();
+  mocks.ipc.clear();
+  mocks.appEvents.clear();
+  mocks.setupCompleted = true;
+  mocks.nativeEnabled = mocks.wayland = mocks.hyprland = false;
+  mocks.activeScreen = "left";
+  mocks.pointer = { x: -100, y: 100 };
+  mocks.nativeCapture.mockImplementation(async () => frame());
   mocks.nativeRequest.mockImplementation(async (method, params: any) => {
     if (method === "select_screen") mocks.activeScreen = params.screenId;
     return method === "get_cursor"
@@ -322,47 +306,85 @@ it("keeps disabled screen reads discoverable without native startup; checks owne
           sceneTitle: "",
         };
   });
-  mocks.nativeCapture.mockImplementation(async () => ({
-    screenId: mocks.activeScreen,
-    data: "png",
-    mimeType: "image/png",
-    capturedAt: "now",
-    width: 100,
-    height: 100,
-  }));
+});
+
+function sender({ webContents }: Electron.BrowserWindow) {
+  return { sender: webContents, senderFrame: webContents.mainFrame };
+}
+
+function currentPrompt() {
+  const prompt = mocks.windows.at(-1)!;
+  prompt.webContents.mainFrame.url = "https://app.avenire.space/prompt";
+  const event = sender(prompt);
+  const context = () => mocks.ipc.get("avenire:prompt-capture-context")!(event);
+  const read = async () =>
+    mocks.ipc.get("avenire:read-screen")!(event, (await context()).sessionId);
+  return { prompt, event, context, read };
+}
+
+afterEach(() => {
+  mocks.appEvents.get("before-quit")?.();
+});
+
+it("keeps disabled screen reads discoverable without native startup; checks owner, operator and revocation", async () => {
+  await import("./main.ts");
+  await vi.waitFor(() => {
+    expect(mocks.startupErrors).toEqual([]);
+    expect(mocks.shortcuts.has("Alt+Space")).toBe(true);
+  });
+  const appSender = sender(mocks.windows[0]!);
+  mocks.ipc.get("avenire:capture-ready")!(appSender, true, "screen-owner");
+  mocks.nativeEnabled = true;
+  mocks.shortcuts.get("Alt+Space")!();
+  const { prompt, event, context, read } = currentPrompt();
+  expect(mocks.ipc.get("avenire:native-overlay-available")!(event)).toBe(true);
+  expect(mocks.nativeCreated).not.toHaveBeenCalled();
+  expect(mocks.session.fetch).not.toHaveBeenCalled();
+  const grant = { userId: "screen-owner", sessionId: "screen-session", enabled: false };
+  mocks.session.fetch.mockImplementation(async () => Response.json(grant));
+  expect(await read()).toMatchObject({
+    status: "disabled",
+    message: expect.stringContaining("Settings → Capture"),
+  });
+  expect(mocks.nativeCreated).not.toHaveBeenCalled();
+  expect(mocks.nativeCapture).not.toHaveBeenCalled();
+  mocks.nativeEnabled = false;
+  await expect(read()).rejects.toThrow("operator");
+  expect(mocks.nativeCreated).not.toHaveBeenCalled();
+  mocks.nativeEnabled = true;
+  grant.enabled = true;
   expect((await read()).capture).toMatchObject({ data: "png", screenId: "left" });
   mocks.pointer = { x: 100, y: 100 };
   expect((await read()).capture).toMatchObject({ data: "png", screenId: "right" });
   expect(mocks.nativeRequest).toHaveBeenCalledWith("select_screen", { screenId: "right" });
   expect(mocks.nativeCreated).toHaveBeenCalledOnce();
   mocks.nativeCapture.mockImplementationOnce(async () => {
-    const screenId = mocks.activeScreen;
+    const captured = frame();
     mocks.pointer = { x: -100, y: 100 };
-    return {
-      screenId,
-      data: "png",
-      mimeType: "image/png",
-      capturedAt: "now",
-      width: 100,
-      height: 100,
-    };
+    return captured;
   });
   // Pointer movement during acquisition cannot relabel a frame from another monitor.
   expect((await read()).capture.screenId).toBe("right");
+  const annotate = mocks.ipc.get("avenire:native-overlay-annotate")!;
+  const session = (await context()).sessionId;
+  const item = { id: "mark", kind: "label", x: 0.5, y: 0.5 };
+  await expect(annotate(event, session, [{ ...item, text: "x".repeat(513) }])).rejects.toThrow();
+  await expect(annotate(event, session, [{ ...item, color: "red" }])).rejects.toThrow();
+  expect(mocks.nativeRequest).not.toHaveBeenCalledWith("annotate", expect.anything());
+  await annotate(event, session, [item]);
+  expect(mocks.nativeRequest).toHaveBeenCalledWith("annotate", { items: [item] });
+
   // Remove must discard the retained pixels and interactive figure, even on refocus.
-  const beforeRemove = await context();
-  await mocks.ipc.get("avenire:native-overlay-clear")!(event, beforeRemove.sessionId);
+  await mocks.ipc.get("avenire:native-overlay-clear")!(event, session);
   expect(mocks.nativeDisposed).toHaveBeenCalledOnce();
   expect((await context()).capture).toBeNull();
-  await expect(
-    mocks.ipc.get("avenire:read-screen")!(event, beforeRemove.sessionId),
-  ).rejects.toThrow("Stale");
+  await expect(mocks.ipc.get("avenire:read-screen")!(event, session)).rejects.toThrow("Stale");
 
   // Removing the image while a read is in flight must leave the text prompt visible.
   const pending = await context();
   mocks.nativeCapture.mockImplementationOnce(async () => {
     await mocks.ipc.get("avenire:native-overlay-clear")!(event, pending.sessionId);
-    return { screenId: mocks.activeScreen, data: "removed" };
+    return frame("removed");
   });
   await expect(read()).rejects.toThrow("Stale");
   expect(prompt.setOpacity).toHaveBeenLastCalledWith(1);
@@ -374,41 +396,20 @@ it("keeps disabled screen reads discoverable without native startup; checks owne
       mocks.failNative();
       return Response.json(grant);
     });
-    return {
-      screenId: mocks.activeScreen,
-      data: "secret",
-      mimeType: "image/png",
-      capturedAt: "now",
-      width: 100,
-      height: 100,
-    };
+    return frame("secret");
   });
   await expect(read()).rejects.toThrow("Stale");
   expect((await context()).capture).toBeNull();
   const disconnected = mocks.displays[0]!;
   mocks.nativeCapture.mockImplementationOnce(async () => {
     mocks.displays.shift();
-    return {
-      screenId: mocks.activeScreen,
-      data: "png",
-      mimeType: "image/png",
-      capturedAt: "now",
-      width: 100,
-      height: 100,
-    };
+    return frame("png");
   });
   await expect(read()).rejects.toThrow("selected display changed");
   mocks.displays.unshift(disconnected);
   mocks.nativeCapture.mockImplementationOnce(async () => {
     grant.enabled = false;
-    return {
-      screenId: mocks.activeScreen,
-      data: "secret",
-      mimeType: "image/png",
-      capturedAt: "now",
-      width: 100,
-      height: 100,
-    };
+    return frame("secret");
   });
   await expect(read()).rejects.toThrow("revoked");
   expect((await context()).capture).toBeNull();
@@ -427,45 +428,20 @@ it("keeps disabled screen reads discoverable without native startup; checks owne
 it.runIf(process.platform === "linux")(
   "captures each cursor-selected Wayland output at compositor scale and rejects unmappable outputs",
   async () => {
-    vi.resetModules();
-    mocks.windows.length = 0;
-    mocks.shortcuts.clear();
-    mocks.ipc.clear();
-    mocks.wayland = true;
-    mocks.hyprland = true;
+    mocks.wayland = mocks.hyprland = true;
     mocks.nativeEnabled = true;
-    mocks.pointer = { x: -100, y: 100 };
-    mocks.nativeCapture.mockClear();
-    mocks.command.mockClear();
-    mocks.shortcutApply.mockClear();
-    mocks.shortcutInspect.mockClear();
-    mocks.session.fetch
-      .mockReset()
-      .mockImplementation(async () =>
-        Response.json({ userId: "wayland-owner", sessionId: "wayland-session", enabled: true }),
-      );
+    mocks.session.fetch.mockImplementation(async () =>
+      Response.json({ userId: "wayland-owner", sessionId: "wayland-session", enabled: true }),
+    );
     await import("./main.ts");
     await vi.waitFor(() => expect(mocks.windows.length).toBeGreaterThan(0));
     await vi.waitFor(() => expect(mocks.shortcutInspect).toHaveBeenCalled());
     expect(mocks.shortcutApply).not.toHaveBeenCalled(); // Existing users must also explicitly Allow.
     const main = mocks.windows[0]!;
-    mocks.ipc.get("avenire:capture-ready")!(
-      { sender: main.webContents, senderFrame: main.webContents.mainFrame },
-      true,
-      "wayland-owner",
-    );
+    mocks.ipc.get("avenire:capture-ready")!(sender(main), true, "wayland-owner");
     mocks.appEvents.get("second-instance")!(undefined, ["avenire", "--avenire-prompt"]);
     await vi.waitFor(() => expect(mocks.windows.at(-1)?.options.title).toBe("Avenire Ask Ava"));
-    const prompt = mocks.windows.at(-1)!;
-    prompt.webContents.mainFrame.url = "https://app.avenire.space/prompt";
-    prompt.getOpacity = () => 1;
-    prompt.setOpacity = vi.fn();
-    prompt.getBounds = () => ({ x: 0, y: 0, width: 400, height: 420 });
-    const event = { sender: prompt.webContents, senderFrame: prompt.webContents.mainFrame };
-    const read = async () => {
-      const context = await mocks.ipc.get("avenire:prompt-capture-context")!(event);
-      return mocks.ipc.get("avenire:read-screen")!(event, context.sessionId);
-    };
+    const { read } = currentPrompt();
     const first = await read();
     expect(first.capture.screenId).toBe("left");
     expect(mocks.command).toHaveBeenCalledWith(
@@ -501,11 +477,7 @@ it.runIf(process.platform === "linux")(
     let lookups = 0;
     mocks.command.mockImplementation(async (command) => {
       if (command === "hyprctl") {
-        if (++lookups === 2)
-          mocks.ipc.get("avenire:capture-ready")!(
-            { sender: main.webContents, senderFrame: main.webContents.mainFrame },
-            false,
-          );
+        if (++lookups === 2) mocks.ipc.get("avenire:capture-ready")!(sender(main), false);
         return { stdout: JSON.stringify(mocks.monitors), stderr: "" };
       }
       return { stdout: Buffer.from("screen-png"), stderr: "" };
@@ -520,20 +492,12 @@ it.runIf(process.platform === "linux")(
 it.runIf(process.platform === "linux")(
   "onboarding installs compositor shortcuts only on explicit Allow, and reports failure without enabling",
   async () => {
-    vi.resetModules();
-    mocks.windows.length = 0;
-    mocks.ipc.clear();
-    mocks.shortcuts.clear();
-    mocks.startupErrors.length = 0;
-    mocks.wayland = true;
-    mocks.hyprland = true;
+    mocks.wayland = mocks.hyprland = true;
     mocks.setupCompleted = false;
-    mocks.shortcutApply.mockClear();
     await import("./main.ts");
     await vi.waitFor(() => expect(mocks.ipc.has("avenire:setup-hotkeys")).toBe(true));
     await vi.waitFor(() => expect(mocks.windows.length).toBeGreaterThan(0));
-    const setup = mocks.windows[0]!;
-    const event = { sender: setup.webContents, senderFrame: setup.webContents.mainFrame };
+    const event = sender(mocks.windows[0]!);
     const status = mocks.ipc.get("avenire:setup-status")!;
     const allow = mocks.ipc.get("avenire:setup-hotkeys")!;
     const choices = { capture: "Control+Shift+C", prompt: "Alt+Space" };
@@ -574,13 +538,7 @@ it.runIf(process.platform === "linux")(
 it.runIf(process.platform === "linux").each([0, 1])(
   "anchors Ask Ava and handles focus loss with Hyprland follow_mouse = %i",
   async (followMouse) => {
-    vi.resetModules();
-    mocks.windows.length = 0;
-    mocks.shortcuts.clear();
-    mocks.setupCompleted = true;
-    mocks.wayland = true;
-    mocks.hyprland = true;
-    mocks.pointer = { x: -100, y: 100 };
+    mocks.wayland = mocks.hyprland = true;
     mocks.command.mockImplementation(async (_command, args) => ({
       stdout:
         Array.isArray(args) && args.includes("getoption")
@@ -592,20 +550,12 @@ it.runIf(process.platform === "linux").each([0, 1])(
     await vi.waitFor(() => expect(mocks.windows.length).toBeGreaterThan(0));
     mocks.appEvents.get("second-instance")!(undefined, ["avenire", "--avenire-prompt"]);
     await vi.waitFor(() => expect(mocks.windows.at(-1)?.options.title).toBe("Avenire Ask Ava"));
-    const prompt = mocks.windows.at(-1)!;
+    const { prompt, event } = currentPrompt();
     expect(prompt.setBounds).toHaveBeenCalledWith({ x: -412, y: 608, width: 400, height: 420 });
     const main = mocks.windows[0]!;
-    mocks.ipc.get("avenire:capture-ready")!(
-      { sender: main.webContents, senderFrame: main.webContents.mainFrame },
-      true,
-      "initial-owner",
-    );
+    mocks.ipc.get("avenire:capture-ready")!(sender(main), true, "initial-owner");
     expect(prompt.destroy).not.toHaveBeenCalled();
-    prompt.webContents.mainFrame.url = "https://app.avenire.space/prompt";
-    mocks.ipc.get("avenire:prompt-fit")!(
-      { sender: prompt.webContents, senderFrame: prompt.webContents.mainFrame },
-      50,
-    );
+    mocks.ipc.get("avenire:prompt-fit")!(event, 50);
     expect(prompt.setBounds).toHaveBeenLastCalledWith({ x: -412, y: 978, width: 400, height: 50 });
     prompt.events.get("show")!();
     prompt.events.get("focus")!();

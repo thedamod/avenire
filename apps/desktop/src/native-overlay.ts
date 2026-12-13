@@ -4,16 +4,8 @@ import { isAbsolute, join, resolve } from "node:path";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 
-import type {
-  DesktopOverlayState,
-  DesktopOverlayAnnotation,
-  DesktopScreenObservation,
-  DesktopPromptCaptureContext,
-} from "@avenire/contracts";
-export type OverlayState = DesktopOverlayState;
-export type OverlayAnnotation = DesktopOverlayAnnotation;
-export type OverlayCapture = DesktopScreenObservation;
-export type PromptCaptureContext = DesktopPromptCaptureContext;
+import type { DesktopScreenObservation } from "@avenire/contracts";
+
 export interface NativeOverlayConfig {
   readonly enabled: boolean;
   readonly executable: string;
@@ -195,13 +187,13 @@ export class NativeOverlay {
   async capture(
     screenId?: string,
     excludedRegion?: { x: number; y: number; width: number; height: number },
-  ): Promise<OverlayCapture> {
+  ): Promise<DesktopScreenObservation> {
     const result = await this.request("capture", {
       ...(screenId ? { screenId } : {}),
       ...(excludedRegion ? { excludedRegion } : {}),
     });
     if (!result || typeof result !== "object") throw new Error("Invalid native capture");
-    const value = result as OverlayCapture;
+    const value = result as DesktopScreenObservation;
     if (
       value.mimeType !== "image/png" ||
       typeof value.data !== "string" ||
@@ -224,21 +216,20 @@ export class NativeOverlay {
   private fail(error: Error): void {
     if (this.disposed) return;
     this.onFailure?.();
-    for (const pending of this.pending.values()) {
-      clearTimeout(pending.timer);
-      pending.reject(error);
-    }
-    this.pending.clear();
-    this.dispose();
+    this.close(error);
   }
 
   dispose(): void {
+    this.close(new Error("Native overlay session closed"));
+  }
+
+  private close(error: Error): void {
     if (this.disposed) return;
     this.disposed = true;
     this.buffer = Buffer.alloc(0);
     for (const pending of this.pending.values()) {
       clearTimeout(pending.timer);
-      pending.reject(new Error("Native overlay session closed"));
+      pending.reject(error);
     }
     this.pending.clear();
     const child = this.child;

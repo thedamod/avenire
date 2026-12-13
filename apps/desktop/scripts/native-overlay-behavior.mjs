@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import childProcess from "node:child_process";
 import { syncBuiltinESMExports, createRequire } from "node:module";
 import { mkdtemp, rm, readFile, cp, stat, readdir, realpath, symlink } from "node:fs/promises";
+import { createInterface } from "node:readline";
 import { tmpdir } from "node:os";
 import { parseArgs } from "node:util";
 import { resolve, join, dirname, basename, isAbsolute } from "node:path";
@@ -220,54 +221,42 @@ try {
   await assert.rejects(native.request("show"), /closed/);
   assert.equal(terminalFailures, 1, "A crashed native process invalidates its owner exactly once");
   // Real host rejects malformed and unknown requests while keeping a usable stream.
-  const protocol = childProcess.spawn(await realpath(relocated), [], {
-    stdio: "pipe",
-    windowsHide: true,
-  });
+  const host = await realpath(relocated);
+  const spawnHost = () => childProcess.spawn(host, [], { stdio: "pipe", windowsHide: true });
+  const protocol = spawnHost();
   protocol.stderr.resume();
-  let raw = "";
-  const responses = [];
-  const completed = new Promise((resolve, reject) => {
-    protocol.stdout.on("data", (chunk) => {
-      raw += chunk.toString("utf8");
-      let end;
-      while ((end = raw.indexOf("\n")) >= 0) {
-        responses.push(JSON.parse(raw.slice(0, end)));
-        raw = raw.slice(end + 1);
-        if (responses.length === 3) resolve();
-      }
-    });
-    protocol.once("error", reject);
-    protocol.once("close", () => {
-      if (responses.length !== 3) reject(new Error("Protocol child exited early"));
-    });
-  });
-  protocol.stdin.write(
-    'not-json\n{"id":7,"method":"unknown","params":{}}\n{"id":8,"method":"inspect","params":{}}\n',
-  );
+  const lines = createInterface({ input: protocol.stdout, crlfDelay: Infinity });
   const protocolDeadline = setTimeout(() => protocol.kill("SIGKILL"), 8000);
   try {
-    await completed;
-    assert.equal(responses[0].ok, false);
-    assert.equal(responses[1].id, 7);
-    assert.equal(responses[1].ok, false);
-    assert.equal(responses[2].id, 8);
-    assert.equal(responses[2].ok, true);
+    protocol.stdin.write(
+      'not-json\n{"id":7,"method":"unknown","params":{}}\n{"id":8,"method":"inspect","params":{}}\n',
+    );
+    const responses = [];
+    for await (const line of lines) {
+      responses.push(JSON.parse(line));
+      if (responses.length === 3) break;
+    }
+    assert.deepEqual(
+      responses.map(({ ok }) => ok),
+      [false, false, true],
+    );
+    assert.deepEqual(
+      responses.slice(1).map(({ id }) => id),
+      [7, 8],
+    );
+    protocol.stdin.end();
+    await exited(children.at(-1));
+    assert.equal(protocol.exitCode, 0, "EOF is a clean shutdown");
   } finally {
     clearTimeout(protocolDeadline);
-    protocol.stdin.end();
   }
-  await exited(children.at(-1));
-  // EOF terminates the real executable, independently of adapter shutdown.
-  const eof = childProcess.spawn(await realpath(relocated), [], {
-    stdio: "pipe",
-    windowsHide: true,
-  });
+  // The parent can also disappear immediately, before the first request.
+  const eof = spawnHost();
   eof.stdout.resume();
   eof.stderr.resume();
   eof.stdin.end();
   await exited(children.at(-1));
-  assert.equal(eof.exitCode, 0, "EOF is a clean shutdown");
+  assert.equal(eof.exitCode, 0);
   const fixture =
     values.fixture ??
     join(

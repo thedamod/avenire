@@ -1,22 +1,22 @@
 /** Local native presentation contract. The Qt process receives only these bounded commands. */
 import * as Schema from "effect/Schema";
 
+const NormalizedCoordinate = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }));
+const ShortText = Schema.String.check(Schema.isMaxLength(100));
+
 export const DesktopOverlayPhase = Schema.Literals(["idle", "thinking", "error"]);
 export type DesktopOverlayPhase = typeof DesktopOverlayPhase.Type;
 
 export const DesktopOverlayAnnotation = Schema.Struct({
-  id: Schema.String.check(Schema.isMaxLength(100)),
+  id: ShortText,
   kind: Schema.Literals(["rect", "arrow", "label", "cursor"]),
-  x: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
-  y: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
-  width: Schema.optional(Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
-  height: Schema.optional(Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
+  x: NormalizedCoordinate,
+  y: NormalizedCoordinate,
+  width: Schema.optional(NormalizedCoordinate),
+  height: Schema.optional(NormalizedCoordinate),
   /** Optional callout top-left, independent of the target anchor. */
   labelPosition: Schema.optional(
-    Schema.Struct({
-      x: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
-      y: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
-    }),
+    Schema.Struct({ x: NormalizedCoordinate, y: NormalizedCoordinate }),
   ),
   text: Schema.optional(Schema.String.check(Schema.isMaxLength(512))),
   color: Schema.optional(Schema.String.check(Schema.isPattern(/^#[0-9a-f]{6}([0-9a-f]{2})?$/i))),
@@ -26,7 +26,7 @@ export type DesktopOverlayAnnotation = typeof DesktopOverlayAnnotation.Type;
 /** Shared desktop/mobile presentation result. No drawing code, scripts, URLs or file mutations. */
 export const NativeAnnotationResult = Schema.Struct({
   requested: Schema.Literal(true),
-  capturedAt: Schema.String.check(Schema.isMaxLength(100)),
+  capturedAt: ShortText,
   items: Schema.Array(DesktopOverlayAnnotation).check(Schema.isMaxLength(32)),
 });
 export type NativeAnnotationResult = typeof NativeAnnotationResult.Type;
@@ -37,16 +37,16 @@ export const DesktopCursorPosition = Schema.Struct({
   globalY: Schema.Int,
   screenId: Schema.String.check(Schema.isMaxLength(200)),
   inBounds: Schema.Boolean,
-  x: Schema.optional(Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
-  y: Schema.optional(Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
-  observedAt: Schema.String.check(Schema.isMaxLength(100)),
+  x: Schema.optional(NormalizedCoordinate),
+  y: Schema.optional(NormalizedCoordinate),
+  observedAt: ShortText,
 });
 export type DesktopCursorPosition = typeof DesktopCursorPosition.Type;
 
 /** Native direct-manipulation geometry, rather than an unconstrained script or simulation. */
 export const DesktopNativeDiagram = Schema.Struct({
   kind: Schema.Literal("cart-pole"),
-  title: Schema.String.check(Schema.isMaxLength(100)),
+  title: ShortText,
   angleDegrees: Schema.Finite.check(Schema.isBetween({ minimum: -75, maximum: 75 })),
   cartPosition: Schema.Finite.check(Schema.isBetween({ minimum: -1, maximum: 1 })),
   poleLength: Schema.Finite.check(Schema.isBetween({ minimum: 0.5, maximum: 3 })),
@@ -59,11 +59,11 @@ export const DesktopPresentationObservation = Schema.Struct({
   mode: Schema.Literals(["3d", "cart-pole"]),
   visible: Schema.Boolean,
   interactive: Schema.Boolean,
-  title: Schema.String.check(Schema.isMaxLength(100)),
+  title: ShortText,
   diagram: Schema.optional(DesktopNativeDiagram),
   rotationX: Schema.optional(Schema.Finite),
   rotationY: Schema.optional(Schema.Finite),
-  observedAt: Schema.String.check(Schema.isMaxLength(100)),
+  observedAt: ShortText,
 });
 export type DesktopPresentationObservation = typeof DesktopPresentationObservation.Type;
 export const DesktopNativeObservation = Schema.Struct({
@@ -78,7 +78,7 @@ export const DesktopScreenObservation = Schema.Struct({
   width: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8192 })),
   height: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8192 })),
   screenId: Schema.String.check(Schema.isMaxLength(200)),
-  capturedAt: Schema.String.check(Schema.isMaxLength(100)),
+  capturedAt: ShortText,
   cursor: Schema.optional(DesktopCursorPosition),
   presentation: Schema.optional(DesktopPresentationObservation),
 });
@@ -97,22 +97,18 @@ export const DesktopPromptCaptureContext = Schema.Struct({
 });
 export type DesktopPromptCaptureContext = typeof DesktopPromptCaptureContext.Type;
 
-const NativePosition = Schema.Tuple([
-  Schema.Finite.check(Schema.isBetween({ minimum: -500, maximum: 500 })),
-  Schema.Finite.check(Schema.isBetween({ minimum: -500, maximum: 500 })),
-  Schema.Finite.check(Schema.isBetween({ minimum: -500, maximum: 500 })),
-]);
-const NativeScale = Schema.Tuple([
-  Schema.Finite.check(Schema.isBetween({ minimum: 0.01, maximum: 20 })),
-  Schema.Finite.check(Schema.isBetween({ minimum: 0.01, maximum: 20 })),
-  Schema.Finite.check(Schema.isBetween({ minimum: 0.01, maximum: 20 })),
-]);
+function vector(minimum: number, maximum: number) {
+  const axis = Schema.Finite.check(Schema.isBetween({ minimum, maximum }));
+  return Schema.Tuple([axis, axis, axis]);
+}
+const NativePosition = vector(-500, 500);
+const NativeScale = vector(0.01, 20);
 export const DesktopNativeScene = Schema.Struct({
-  title: Schema.String.check(Schema.isMaxLength(100)),
+  title: ShortText,
   cameraDistance: Schema.Finite.check(Schema.isBetween({ minimum: 200, maximum: 1500 })),
   objects: Schema.Array(
     Schema.Struct({
-      id: Schema.String.check(Schema.isMaxLength(100)),
+      id: ShortText,
       shape: Schema.Literals(["cube", "sphere", "cylinder", "cone", "plane"]),
       position: NativePosition,
       rotation: NativePosition,
@@ -123,11 +119,14 @@ export const DesktopNativeScene = Schema.Struct({
 });
 export type DesktopNativeScene = typeof DesktopNativeScene.Type;
 
-export const ScreenSharingDisabled = Schema.Struct({
-  status: Schema.Literal("disabled"),
-  message: Schema.Literal(
+export const screenSharingDisabled = {
+  status: "disabled",
+  message:
     "Screen sharing is off. Enable Share screen with Ava in Settings → Capture to let me explain what’s on your screen.",
-  ),
+} as const;
+export const ScreenSharingDisabled = Schema.Struct({
+  status: Schema.Literal(screenSharingDisabled.status),
+  message: Schema.Literal(screenSharingDisabled.message),
 });
 export type ScreenSharingDisabled = typeof ScreenSharingDisabled.Type;
 export const ReadScreenResult = Schema.Union([

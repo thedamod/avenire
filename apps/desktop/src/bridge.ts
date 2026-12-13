@@ -1,6 +1,8 @@
-import type { OverlayState, OverlayAnnotation, PromptCaptureContext } from "./native-overlay.ts";
 import type {
   BlockedCategory,
+  DesktopOverlayState,
+  DesktopOverlayAnnotation,
+  DesktopPromptCaptureContext,
   DesktopNativeScene,
   DesktopNativeDiagram,
   DesktopNativeObservation,
@@ -135,17 +137,17 @@ export interface AvenireDesktopBridge extends AvenireWindowBridge {
   readonly getCaptureShortcut: () => Promise<string | null>;
   readonly getOnboardingPreferences: () => Promise<UserSettingsPatch | null>;
   readonly acknowledgeOnboardingPreferences: () => Promise<void>;
-  readonly getPromptCaptureContext: () => Promise<PromptCaptureContext>;
+  readonly getPromptCaptureContext: () => Promise<DesktopPromptCaptureContext>;
   readonly nativeOverlayAvailable: () => Promise<boolean>;
   readonly readScreen: (
     sessionId: number,
   ) => Promise<import("@avenire/contracts").DesktopReadScreenResult>;
   readonly onScreenInvalidated: (callback: (sessionId: number) => void) => () => void;
   readonly getNativeObservation: (sessionId: number) => Promise<DesktopNativeObservation>;
-  readonly setNativeOverlayState: (sessionId: number, state: OverlayState) => Promise<void>;
+  readonly setNativeOverlayState: (sessionId: number, state: DesktopOverlayState) => Promise<void>;
   readonly annotateNativeOverlay: (
     sessionId: number,
-    items: readonly OverlayAnnotation[],
+    items: readonly DesktopOverlayAnnotation[],
   ) => Promise<void>;
   readonly clearNativeOverlay: (sessionId: number) => Promise<void>;
   readonly visualizeNativeOverlay: (

@@ -18,6 +18,8 @@ import {
   type NativeScreen,
 } from "./display-selection.ts";
 import {
+  type DesktopPromptCaptureContext,
+  screenSharingDisabled,
   DesktopOverlayState,
   DesktopOverlayAnnotation,
   DesktopNativeScene,
@@ -29,7 +31,6 @@ import {
   NativeOverlay,
   loadNativeOverlayConfig,
   type NativeOverlayConfig,
-  type PromptCaptureContext,
 } from "./native-overlay.ts";
 import {
   captureLog,
@@ -119,7 +120,7 @@ let promptOpening = false;
 let promptCaptureRunning = false;
 let promptCaptureInvalidated = false;
 let promptScreenSession: string | undefined;
-let promptCaptureContext: PromptCaptureContext = { sessionId: 0, capture: null };
+let promptCaptureContext: DesktopPromptCaptureContext = { sessionId: 0, capture: null };
 
 let screenPermissionTimer: ReturnType<typeof setInterval> | undefined;
 function endNativePrompt(): void {
@@ -1575,11 +1576,7 @@ ipcMain.handle("avenire:read-screen", async (event, id: unknown) => {
     const permission = await promptScreenPermission(event, id);
     if (!permission.enabled) {
       endNativePrompt();
-      return {
-        status: "disabled" as const,
-        message:
-          "Screen sharing is off. Enable Share screen with Ava in Settings → Capture to let me explain what’s on your screen." as const,
-      };
+      return screenSharingDisabled;
     }
     // Bind each permitted read to the display under the cursor now. Pointer
     // movement during asynchronous work must not silently switch this snapshot.
@@ -1660,7 +1657,7 @@ ipcMain.handle("avenire:read-screen", async (event, id: unknown) => {
         width: clamp((frame.x + frame.width - area.x) / area.width) - x,
         height: clamp((frame.y + frame.height - area.y) / area.height) - y,
       };
-      let capture: NonNullable<PromptCaptureContext["capture"]>;
+      let capture: NonNullable<DesktopPromptCaptureContext["capture"]>;
       if (output) {
         // XWayland cannot capture native Wayland windows. Use the selected compositor output.
         const { stdout } = await promisify(execFile)("grim", ["-c", "-o", output.name, "-"], {
@@ -1804,18 +1801,14 @@ ipcMain.handle("avenire:native-overlay-annotate", async (event, id: unknown, val
   if (!Array.isArray(value) || value.length > 128) throw new Error("Invalid overlay annotations");
   const ids = new Set<string>();
   const items = value.map((item: unknown) => {
-    if (!item || typeof item !== "object") throw new Error("Invalid annotation");
     const annotation = Schema.decodeUnknownSync(DesktopOverlayAnnotation)(item);
     if (!annotation.id || ids.has(annotation.id)) throw new Error("Invalid annotation id");
     ids.add(annotation.id);
     if (annotation.x + (annotation.width ?? 0) > 1 || annotation.y + (annotation.height ?? 0) > 1)
       throw new Error("Annotation exceeds display");
-    if (annotation.text && annotation.text.length > 512) throw new Error("Invalid annotation text");
-    if (annotation.color && !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(annotation.color))
-      throw new Error("Invalid annotation color");
     return annotation;
   });
-  await native?.request("annotate", { items });
+  await native.request("annotate", { items });
 });
 ipcMain.handle("avenire:native-overlay-clear", async (event, id: unknown) => {
   // Remove ends the whole screen session, including retained pixels, figures
