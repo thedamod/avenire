@@ -330,3 +330,23 @@ it.effect(
     }).pipe(Effect.provide(CloudTasksLive.pipe(Layer.provide(f.services))));
   },
 );
+
+it.effect("keeps delegation separate from ownership and supports returning to automatic", () => {
+  const f = fixture();
+  return Effect.gen(function* () {
+    const tasks = yield* CloudTasks;
+    const created = yield* tasks.create(userId, {
+      ...input,
+      botId: "ava",
+      delegateTo: "researcher",
+    });
+    expect(created).toMatchObject({ botId: "ava", delegateTo: "researcher" });
+    const solo = yield* tasks.update(userId, created.id, { delegateTo: "ava" });
+    expect(solo.delegateTo).toBe("ava");
+    const automatic = yield* tasks.update(userId, created.id, { delegateTo: null });
+    expect(automatic.delegateTo).toBeNull();
+    expect(
+      yield* Effect.flip(tasks.update(userId, created.id, { delegateTo: "bot_0123456789abcdef" })),
+    ).toMatchObject({ _tag: "Conflict" });
+  }).pipe(Effect.provide(CloudTasksLive.pipe(Layer.provide(f.services))));
+});

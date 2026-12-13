@@ -4,6 +4,7 @@ import { AssetStore } from "../outputs/assets.ts";
 import {
   BotId,
   isChatBot,
+  routineSpecialists,
   CloudRunId,
   CloudTaskId,
   FolderId,
@@ -92,6 +93,7 @@ const iso = (date: Date | null) => date?.toISOString() ?? null;
 export const taskToContract = (row: CloudTaskRow): ContractTask => ({
   id: CloudTaskId.make(row.id),
   ...(isChatBot(row.botId) ? { botId: row.botId } : {}),
+  delegateTo: row.delegateTo ?? null,
   title: row.title,
   prompt: row.prompt,
   model: row.model,
@@ -204,6 +206,15 @@ export const CloudTasksLive = Layer.effect(
           }),
       );
     });
+    const validateDelegate = Effect.fn("CloudTasks.validateDelegate")(function* (
+      userId: UserId,
+      delegate: string | null | undefined,
+    ) {
+      if (!delegate || delegate === "ava") return;
+      const bots = yield* readProfiles(database, userId);
+      if (!routineSpecialists(bots).some((b) => b.id === delegate))
+        return yield* new Conflict({ reason: "Choose an available specialist or let Ava decide." });
+    });
     const service = CloudTasks.of({
       ensureDefaultTask,
       getRun,
@@ -227,6 +238,7 @@ export const CloudTasksLive = Layer.effect(
           !(yield* readProfiles(database, userId)).some((b) => b.id === input.botId)
         )
           return yield* new NotFound({ entity: "Bot", id: input.botId });
+        yield* validateDelegate(userId, input.delegateTo);
         const next = yield* validateSchedule(input.schedule, input.timeZone, now);
         // A replay of an approved tool call must never enqueue a second routine.
         const id = approval
@@ -255,6 +267,7 @@ export const CloudTasksLive = Layer.effect(
       }),
       update: Effect.fn("CloudTasks.update")(function* (userId, taskId, patch) {
         const now = yield* DateTime.now;
+        yield* validateDelegate(userId, patch.delegateTo);
         // Serialize patches with the scheduler so an edit cannot restore an already consumed occurrence.
         const result = yield* database.useTransaction(async (tx) => {
           const [row] = await tx

@@ -1,4 +1,4 @@
-import { profiles, type BotProfile } from "@avenire/contracts";
+import { profiles, routineSpecialists, type BotProfile } from "@avenire/contracts";
 import type { Database } from "@avenire/database/client";
 import {
   cloudRun,
@@ -11,14 +11,6 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import { RUTH_FAST_MODEL, type RuthModels } from "../models/index.ts";
 import { botHasChat, chatQueuedBefore, lockUser } from "../orchestration/admission.ts";
-
-function eligible(bots: readonly BotProfile[]) {
-  return bots.some((b) => b.id === "ava" && b.delegation)
-    ? bots
-        .filter((b) => b.id !== "ava" && b.delegation)
-        .map(({ id, name, role }) => ({ id, name, role }))
-    : [];
-}
 
 export const selectSpecialist =
   (models: RuthModels["Service"]) => async (prompt: string, signal: AbortSignal) => {
@@ -44,6 +36,7 @@ export const routeRoutine = Effect.fn("Cloud.routeRoutine")(function* (
 ) {
   if (
     task.botId !== "ava" ||
+    task.delegateTo === "ava" ||
     run.botId !== "ava" ||
     task.builtin ||
     task.oneOff ||
@@ -54,17 +47,26 @@ export const routeRoutine = Effect.fn("Cloud.routeRoutine")(function* (
     run.status !== "provisioning"
   )
     return run.botId;
-  const specialists = eligible(bots);
+  const specialists = routineSpecialists(bots);
   if (!specialists.length) return run.botId;
-  const brief = JSON.stringify({ title: task.title, assignment: task.prompt, specialists });
-  const choice = yield* Effect.tryPromise({
-    try: (signal) => choose(brief, signal),
-    catch: () => "unavailable" as const,
-  }).pipe(
-    Effect.catch(() =>
-      Effect.logWarning("Routine selection unavailable, keeping Ava").pipe(Effect.as("ava")),
-    ),
-  );
+  const choice =
+    task.delegateTo ??
+    (yield* Effect.tryPromise({
+      try: (signal) =>
+        choose(
+          JSON.stringify({
+            title: task.title,
+            assignment: task.prompt,
+            specialists: specialists.map(({ id, name, role }) => ({ id, name, role })),
+          }),
+          signal,
+        ),
+      catch: () => "unavailable" as const,
+    }).pipe(
+      Effect.catch(() =>
+        Effect.logWarning("Routine selection unavailable, keeping Ava").pipe(Effect.as("ava")),
+      ),
+    ));
   if (!specialists.some((b) => b.id === choice)) return run.botId;
 
   // Use the same admission lock as Chat and Cloud, without holding it over model I/O.
@@ -76,7 +78,7 @@ export const routeRoutine = Effect.fn("Cloud.routeRoutine")(function* (
       .from(userSettings)
       .where(eq(userSettings.userId, run.userId));
     if (
-      !eligible(profiles(settings?.preferences)).some((b) => b.id === choice) ||
+      !routineSpecialists(profiles(settings?.preferences)).some((b) => b.id === choice) ||
       (await botHasChat(tx, run.userId, choice)) ||
       (await chatQueuedBefore(tx, run.userId, choice, run.notBefore))
     )

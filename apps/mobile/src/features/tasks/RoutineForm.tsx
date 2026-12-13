@@ -2,7 +2,12 @@ import { useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { call } from "@avenire/client-runtime/rpc";
 import { BotAvatar, useBotSettings } from "../bots/BotEditor";
-import { botFor, routineIdeas, routineTitle } from "@avenire/client-runtime/bots";
+import {
+  botFor,
+  delegationOptions,
+  routineIdeas,
+  routineTitle,
+} from "@avenire/client-runtime/bots";
 import type { ChatBot, CloudTask, FolderId } from "@avenire/contracts";
 import { useApi } from "../../state/api";
 import { colors } from "../../theme/tokens";
@@ -92,8 +97,13 @@ export function RoutineForm({
   onSaved?: (task: CloudTask) => void;
 }) {
   const api = useApi();
-  const bot = botFor(botId, useBotSettings());
+  const preferences = useBotSettings();
+  const bot = botFor(botId, preferences);
   const { folders, settings } = useScheduleData();
+  const [delegate, setDelegate] = useState(task?.delegateTo ?? "auto");
+  const delegates = delegationOptions(preferences);
+  const canDelegate = botId === "ava" && !task?.builtin && bot.delegation;
+  const selected = delegates.find((option) => option.value === delegate);
   const [initial] = useState(() => ({
     ...(task
       ? fromSchedule(task.schedule)
@@ -119,7 +129,7 @@ export function RoutineForm({
   const [keepWorkspace, setKeepWorkspace] = useState((task?.workspace ?? "keep") === "keep");
   const [advanced, setAdvanced] = useState(false);
   const [more, setMore] = useState(false);
-  const [choice, setChoice] = useState<"repeat" | "time">();
+  const [choice, setChoice] = useState<"repeat" | "time" | "delegate">();
   const [scrolled, setScrolled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -138,6 +148,7 @@ export function RoutineForm({
     setBusy(true);
     setError(undefined);
     const input = {
+      ...(canDelegate && selected ? { delegateTo: delegate === "auto" ? null : delegate } : {}),
       title: routineTitle(title, instructions),
       prompt,
       network,
@@ -186,8 +197,8 @@ export function RoutineForm({
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <BotAvatar bot={bot} size={38} />
             <Text color="fg">{bot.name}</Text>
-            {bot.id === "ava" && bot.delegation ? (
-              <Text variant="meta">Can delegate to specialists</Text>
+            {canDelegate ? (
+              <Text variant="meta">{selected?.label ?? "Specialist unavailable"}</Text>
             ) : null}
           </View>
           <Input
@@ -280,6 +291,23 @@ export function RoutineForm({
           </Pressable>
           {advanced ? (
             <>
+              {canDelegate && (
+                <View style={{ gap: 8 }}>
+                  <Text variant="label">Delegation</Text>
+                  <Button
+                    variant="secondary"
+                    onPress={() => setChoice("delegate")}
+                    style={{ height: 44 }}
+                    accessibilityLabel="Choose delegation"
+                  >
+                    <Text color="fg" style={{ flex: 1 }}>
+                      {selected?.label ?? "Specialist unavailable"}
+                    </Text>
+                    <Icon name="chevD" size={12} />
+                  </Button>
+                  <Text variant="meta">{bot.name} takes over if the specialist is busy.</Text>
+                </View>
+              )}
               <Input
                 label="Routine name"
                 maxLength={200}
@@ -405,13 +433,19 @@ export function RoutineForm({
           busy={busy}
           disabled={!valid}
           onPress={() => void save()}
-          style={{ backgroundColor: colors.accent }}
+          style={{ height: 44, borderRadius: 22 }}
         >
-          <Text style={{ color: colors["on-accent"], fontSize: 13, fontWeight: "500" }}>
-            {task ? "Save changes" : "Create routine"}
-          </Text>
+          {task ? "Save changes" : "Create routine"}
         </Button>
       </View>
+      <ChoiceSheet
+        title="Delegation"
+        visible={choice === "delegate"}
+        value={delegate}
+        options={delegates}
+        onChange={setDelegate}
+        onClose={() => setChoice(undefined)}
+      />
       <ChoiceSheet
         title="Repeat"
         visible={choice === "repeat"}

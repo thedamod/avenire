@@ -2,6 +2,7 @@ import {
   RoutineRequest,
   defaultBots,
   profiles,
+  routineSpecialists,
   type BotProfile,
   type CloudRun,
   type CloudTask,
@@ -14,6 +15,14 @@ import * as Schema from "effect/Schema";
 export type Bot = BotProfile;
 export const botFor = (id?: string, settings?: UserSettings) =>
   profiles(settings).find((b) => b.id === (id ?? "ava")) ?? defaultBots[0]!;
+export function delegationOptions(settings?: UserSettings) {
+  const bots = profiles(settings);
+  return [
+    { value: "auto", label: "Automatic" },
+    { value: "ava", label: (bots.find((bot) => bot.id === "ava")?.name ?? "Ava") + " only" },
+    ...routineSpecialists(bots).map((bot) => ({ value: bot.id, label: bot.name })),
+  ];
+}
 export const newBot = (suffix: string): Bot => ({
   ...defaultBots[1]!,
   id: "bot_" + suffix,

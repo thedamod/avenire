@@ -518,16 +518,14 @@ it.effect.skipIf(!withDatabase)(
       );
       const runId = CloudRunId.make(randomUUID());
       yield* db.use((sql) =>
-        sql
-          .insert(cloudRun)
-          .values({
-            id: runId,
-            userId,
-            taskId: task!.id,
-            status: "scheduled",
-            scheduledFor: date,
-            notBefore: date,
-          }),
+        sql.insert(cloudRun).values({
+          id: runId,
+          userId,
+          taskId: task!.id,
+          status: "scheduled",
+          scheduledFor: date,
+          notBefore: date,
+        }),
       );
       yield* claimRun(runId, userId, now);
       const load = () =>
@@ -551,6 +549,11 @@ it.effect.skipIf(!withDatabase)(
         defaultBots.map((b) => ({ ...b, delegation: false })),
         choose,
       );
+      for (const delegateTo of ["ava", "bot_missing"]) {
+        expect(yield* routeRoutine(db, run, { ...task!, delegateTo }, defaultBots, choose)).toBe(
+          "ava",
+        );
+      }
       expect(calls).toBe(0);
       expect(yield* routeRoutine(db, run, task!, defaultBots, async () => "unknown")).toBe("ava");
       expect(yield* routeRoutine(db, { ...run, leasedBy: "old" }, task!, defaultBots, choose)).toBe(
@@ -562,7 +565,11 @@ it.effect.skipIf(!withDatabase)(
       const claim = Option.getOrThrow(yield* store.claimNext());
       expect(yield* routeRoutine(db, run, task!, defaultBots, choose)).toBe("ava");
       yield* store.finish(claim, { status: "completed", text: "done" });
-      expect(yield* routeRoutine(db, run, task!, defaultBots, choose)).toBe("researcher");
+      const before = calls;
+      expect(
+        yield* routeRoutine(db, run, { ...task!, delegateTo: "researcher" }, defaultBots, choose),
+      ).toBe("researcher");
+      expect(calls).toBe(before);
       expect((yield* load())!.botId).toBe("researcher");
       expect(task!.botId).toBe("ava");
     }).pipe(Effect.scoped, Effect.provide(TestLayer)),

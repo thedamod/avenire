@@ -63,6 +63,7 @@ export const SetThreadAccessRequest = Schema.Struct({
   enabled: Schema.Boolean,
 });
 export const CloudTaskPatch = Schema.Struct({
+  delegateTo: CloudTaskInput.fields.delegateTo,
   title: Schema.optionalKey(CloudTaskInput.fields.title),
   prompt: Schema.optionalKey(CloudTaskInput.fields.prompt),
   model: CloudTaskInput.fields.model,

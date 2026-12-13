@@ -4,7 +4,12 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { BotAvatar } from "../bots/BotAvatar";
 import { useSettings } from "../settings/SettingsProvider";
-import { botFor, routineTitle, routineIdeas } from "@avenire/client-runtime/bots";
+import {
+  botFor,
+  delegationOptions,
+  routineTitle,
+  routineIdeas,
+} from "@avenire/client-runtime/bots";
 import type { ChatBot, CloudTask, FolderId } from "@avenire/contracts";
 import { toast } from "sonner";
 import { call } from "@avenire/client-runtime/rpc";
@@ -90,6 +95,10 @@ function ScheduleForm({
   const [timingChanged, changeTiming] = useState(false);
   const [sourcesChanged, changeSources] = useState(false);
   const folders = useQuery((client) => client["library.listFolders"](), "schedule-folders");
+  const [delegate, setDelegate] = useState(task?.delegateTo ?? "auto");
+  const delegates = delegationOptions(settings);
+  const canDelegate = botId === "ava" && !task?.builtin && bot.delegation;
+  const selected = delegates.find((option) => option.value === delegate);
   const [initial] = useState(() => ({
     ...(task
       ? fromSchedule(task.schedule)
@@ -117,6 +126,7 @@ function ScheduleForm({
     if (!valid || busy) return;
     setBusy(true);
     const input = {
+      ...(canDelegate && selected ? { delegateTo: delegate === "auto" ? null : delegate } : {}),
       title: routineTitle(title, prompt),
       prompt: savedPrompt,
       schedule: task && !timingChanged ? task.schedule : toSchedule(repeat, readyBy),
@@ -167,7 +177,7 @@ function ScheduleForm({
           <h2 className="text-[17px] font-semibold">{task ? "Edit routine" : "New routine"}</h2>
           <p className="truncate text-[13px] text-muted-foreground">
             {bot.name}
-            {bot.id === "ava" && bot.delegation ? " · Can delegate to specialists" : ""}
+            {canDelegate ? " · " + (selected?.label ?? "Specialist unavailable") : ""}
           </p>
         </div>
       </header>
@@ -188,7 +198,7 @@ function ScheduleForm({
                 type="button"
                 key={idea.label}
                 onClick={() => setPrompt(idea.prompt)}
-                className="rounded-full bg-surface-3 px-3.5 py-2 text-[13px] hover:bg-hover"
+                className="rounded-lg bg-surface-3 px-3.5 py-2 text-[13px] hover:bg-hover"
               >
                 {idea.label}
               </button>
@@ -266,6 +276,28 @@ function ScheduleForm({
           <ChevronDown size={16} className="group-open:rotate-180" />
         </summary>
         <div className="flex flex-col gap-4">
+          {canDelegate && (
+            <div className="flex flex-col gap-2">
+              <span className={label}>Delegation</span>
+              <Select value={delegate} onValueChange={setDelegate}>
+                <SelectTrigger aria-label="Delegation" className="h-11 w-full md:h-9">
+                  <SelectValue>{selected?.label ?? "Specialist unavailable"}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {delegates.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {delegate !== "ava" && (
+                <span className="text-xs text-muted-foreground">
+                  {bot.name} takes over if the specialist is busy.
+                </span>
+              )}
+            </div>
+          )}
           <label className={label}>
             Routine name
             <Input
@@ -284,7 +316,7 @@ function ScheduleForm({
                   type="button"
                   key={output}
                   aria-pressed={outputs.includes(output)}
-                  className="rounded-full border border-border px-3 py-2 text-[13px] aria-pressed:border-ruth-line aria-pressed:bg-ruth-tint aria-pressed:text-ruth-text"
+                  className="rounded-lg border border-border px-3 py-2 text-[13px] aria-pressed:border-ruth-line aria-pressed:bg-ruth-tint aria-pressed:text-ruth-text"
                   onClick={() =>
                     setOutputs((current) =>
                       current.includes(output)
@@ -311,12 +343,7 @@ function ScheduleForm({
       {savedPrompt.length > 20000 && (
         <p role="alert">Instructions and outputs exceed 20,000 characters.</p>
       )}
-      <Button
-        type="submit"
-        className="h-11 w-full rounded-full"
-        variant="ruth"
-        disabled={busy || !valid}
-      >
+      <Button type="submit" className="w-full" size="xl" shape="pill" disabled={busy || !valid}>
         {busy ? "Saving…" : task ? "Save changes" : "Create routine"}
       </Button>
     </form>

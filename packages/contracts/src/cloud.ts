@@ -71,6 +71,8 @@ export type CloudWorkspaceRetention = typeof CloudWorkspaceRetention.Type;
 
 export const CloudTaskInput = Schema.Struct({
   botId: Schema.optionalKey(ChatBot),
+  /** null lets Ava choose, "ava" keeps the run with Ava, otherwise prefer this specialist. */
+  delegateTo: Schema.optionalKey(Schema.NullOr(ChatBot)),
   title: Schema.NonEmptyString.check(Schema.isMaxLength(200)),
   prompt: Schema.NonEmptyString.check(Schema.isMaxLength(20_000)),
   model: Schema.optionalKey(CloudModelName),

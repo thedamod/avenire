@@ -413,9 +413,9 @@ export function BotOverlay({
                   ) : (
                     <TextInput
                       autoFocus
-                      accessibilityLabel="Search chats"
+                      accessibilityLabel="Search chat titles"
                       style={s.input}
-                      placeholder="Search chats"
+                      placeholder="Search chat titles"
                       placeholderTextColor={colors["fg-2"]}
                       value={query}
                       onChangeText={setQuery}
@@ -580,7 +580,7 @@ export function BotOverlay({
                   <GlassButton
                     icon={query === undefined ? "search" : "close"}
                     size={44}
-                    accessibilityLabel={query === undefined ? "Search chats" : "End search"}
+                    accessibilityLabel={query === undefined ? "Search chat titles" : "End search"}
                     onPress={() => setQuery(query === undefined ? "" : undefined)}
                   />
                   <GlassButton

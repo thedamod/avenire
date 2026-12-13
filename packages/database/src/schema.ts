@@ -582,6 +582,7 @@ export const cloudTask = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     botId: text("bot_id").notNull().default("ava"),
+    delegateTo: text("delegate_to"),
     title: text("title").notNull(),
     prompt: text("prompt").notNull(),
     model: text("model")

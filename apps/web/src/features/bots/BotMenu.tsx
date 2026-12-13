@@ -343,8 +343,8 @@ function BotPanel({
             <input
               autoFocus
               className={styles.search}
-              aria-label="Search chats"
-              placeholder="Search chats"
+              aria-label="Search chat titles"
+              placeholder="Search chat titles"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />

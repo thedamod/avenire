@@ -127,6 +127,13 @@
       "when": 1797106135555,
       "tag": "0017_mobile_push",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797179114997,
+      "tag": "0018_routine_delegate",
+      "breakpoints": true
     }
   ]
 }

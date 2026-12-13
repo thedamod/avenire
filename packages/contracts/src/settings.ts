@@ -57,6 +57,12 @@ export function profiles(settings?: Pick<UserSettings, "bots">): readonly BotPro
     ...saved.filter((p) => p.id.startsWith("bot_")),
   ];
 }
+export function routineSpecialists(bots: readonly BotProfile[]) {
+  return bots.some((b) => b.id === "ava" && b.delegation)
+    ? bots.filter((b) => b.id !== "ava" && b.delegation)
+    : [];
+}
+
 export const saveProfile = (settings: UserSettings, bot: BotProfile) => [
   ...(settings.bots ?? []).filter((p) => p.id !== bot.id),
   { ...bot, name: bot.name.trim(), role: bot.role.trim(), instructions: bot.instructions.trim() },
