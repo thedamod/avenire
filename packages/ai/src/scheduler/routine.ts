@@ -49,7 +49,7 @@ export const scheduleRoutine = Effect.fn("Cloud.scheduleRoutine")(function* (
         sources === "selection" && scope
           ? [{ selector: { explicit: scope } }]
           : sources === "captures"
-            ? [{ selector: { time: { today: true, events: ["captured", "uploaded"] } } }]
+            ? [{ selector: { time: { lastDays: 1, events: ["captured", "uploaded"] } } }]
             : [],
     },
     approval,

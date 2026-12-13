@@ -100,14 +100,14 @@ export function botActivity(
 }
 
 export const routineIdeas = [
-  { label: "Recap", prompt: "Summarize today’s captures and highlight what I should review next." },
+  { label: "Recap", prompt: "Summarize my latest captures and highlight what I should review next." },
   {
     label: "Quiz",
-    prompt: "Make a short practice quiz from today’s notes, with answers at the end.",
+    prompt: "Make a short practice quiz from my latest notes, with answers at the end.",
   },
   {
     label: "Compare",
-    prompt: "Compare today’s sources. Cite the key findings and flag any disagreements.",
+    prompt: "Compare my latest sources. Cite the key findings and flag any disagreements.",
   },
 ];
 
@@ -126,7 +126,7 @@ export function routineApproval(input: unknown) {
   if (!Schema.is(RoutineRequest)(input)) return { label: "Routine", detail: "Invalid schedule" };
   const cadence = { tonight: "Once", nightly: "Every day", weeknights: "Mon–Fri" }[input.repeat];
   const sources = {
-    captures: "Today’s captures",
+    captures: "Captures from the last 24 hours",
     selection: "Selected files and notebooks",
     none: "No attached sources",
   }[input.sources];

@@ -292,7 +292,7 @@ it.effect(
         schedule: { _tag: "cron", expression: "0 5 * * 1-5" },
         network: "packages",
         delivery: { email: false },
-        preHydration: [{ selector: { time: { today: true } } }],
+        preHydration: [{ selector: { time: { lastDays: 1 } } }],
       });
       const once = yield* scheduleRoutine(
         tasks,

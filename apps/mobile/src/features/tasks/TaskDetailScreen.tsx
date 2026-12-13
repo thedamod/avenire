@@ -31,7 +31,7 @@ import {
   useTaskDetail,
   useTaskFollowUp,
 } from "./data";
-import { describeSchedule, fromRules } from "./schedule";
+import { describeSchedule, fromRules } from "@avenire/client-runtime/schedule";
 
 export function TaskDetailScreen({ navigation, route }: ScreenProps<"TaskDetail">) {
   const { tasks, runs, folders, threads, cloudThread, task } = useTaskDetail(route.params.taskId);

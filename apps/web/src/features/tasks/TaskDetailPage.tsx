@@ -39,7 +39,7 @@ import { ActivityItemContextMenu } from "./ActivityItemContextMenu";
 import { runHref, runTime, taskFolderIds, useCloudTasks } from "./activity";
 import { RoutineDialog } from "./RoutineDialog";
 import { readsLabel } from "./TasksPage";
-import { describeSchedule } from "./schedule";
+import { describeSchedule } from "@avenire/client-runtime/schedule";
 import { useDocumentTitle } from "~/lib/document-title";
 
 /** One overnight task: schedule, on/off, the latest failure and run history (21b / M25). */

@@ -33,7 +33,7 @@ import { toast } from "sonner";
 import { errorMessage, useApi } from "~/lib/rpc";
 import { runHref, useActivityData, useCloudTasks } from "../tasks/activity";
 import { RoutineDialog } from "../tasks/RoutineDialog";
-import { describeSchedule } from "../tasks/schedule";
+import { describeSchedule } from "@avenire/client-runtime/schedule";
 import styles from "./bots.module.css";
 
 import { profiles } from "@avenire/contracts";

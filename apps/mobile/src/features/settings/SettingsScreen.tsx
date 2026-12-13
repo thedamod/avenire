@@ -23,7 +23,7 @@ import {
   FeatureOverlay,
   FeatureSheetHeader as SheetHeader,
 } from "../tasks/FeatureOverlay";
-import { READY_TIMES, formatClock } from "../tasks/schedule";
+import { READY_TIMES, formatClock } from "@avenire/client-runtime/schedule";
 import { BotAvatar, BotEditor, blankBot } from "../bots/BotEditor";
 import { profiles, type BotProfile } from "@avenire/contracts";
 import { useNotificationPermission, useSettingsData } from "./data";

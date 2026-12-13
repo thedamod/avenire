@@ -27,13 +27,14 @@ import { errorMessage, useApi, useQuery } from "~/lib/rpc";
 import {
   READY_TIMES,
   formatClock,
+  captureLabel,
   fromRules,
   fromSchedule,
   repeatLabel,
   toRules,
   toSchedule,
   type Repeat,
-} from "./schedule";
+} from "@avenire/client-runtime/schedule";
 
 export function RoutineDialog({
   botId = "ava",
@@ -92,19 +93,18 @@ function ScheduleForm({
   const [initial] = useState(() => ({
     ...(task
       ? fromSchedule(task.schedule)
-      : { repeat: "weeknights" as Repeat, readyBy: settings?.resultsReadyBy ?? "07:00" }),
-    ...(task
-      ? fromRules(task.preHydration)
-      : { folderIds: [] as FolderId[], todaysCaptures: true }),
+      : { repeat: "weeknights" as Repeat, readyBy: undefined }),
+    ...(task ? fromRules(task.preHydration) : { folderIds: [] as FolderId[], captures: true }),
   }));
   const [title, setTitle] = useState(task?.title ?? "");
   const [brief] = useState(() => readTaskOutputs(task?.prompt ?? initialPrompt));
   const [prompt, setPrompt] = useState(brief.instructions);
   const [outputs, setOutputs] = useState<TaskOutput[]>(brief.outputs);
   const [repeat, setRepeat] = useState<Repeat>(initial.repeat);
-  const [readyBy, setReadyBy] = useState(initial.readyBy);
+  const [customTime, setReadyBy] = useState(initial.readyBy);
+  const readyBy = customTime ?? settings?.resultsReadyBy ?? "07:00";
   const [folderIds, setFolderIds] = useState<FolderId[]>(initial.folderIds);
-  const [todaysCaptures, setTodaysCaptures] = useState(initial.todaysCaptures);
+  const [captures, setCaptures] = useState(initial.captures);
   const [email, setEmail] = useState(task?.delivery.email ?? false);
   const [keepWorkspace, setKeepWorkspace] = useState((task?.workspace ?? "keep") === "keep");
   const [busy, setBusy] = useState(false);
@@ -125,7 +125,9 @@ function ScheduleForm({
           ? task.timeZone
           : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
       preHydration:
-        task && !sourcesChanged ? task.preHydration : toRules(folderIds, todaysCaptures),
+        task && !sourcesChanged
+          ? task.preHydration
+          : toRules(folderIds, captures, task?.preHydration),
       delivery: { email },
       workspace: keepWorkspace ? ("keep" as const) : ("delete" as const),
     };
@@ -244,14 +246,15 @@ function ScheduleForm({
         <TaskSourcesSelect
           folders={activeFolders}
           folderIds={folderIds}
-          todaysCaptures={todaysCaptures}
+          captureText={captureLabel(task?.preHydration)}
+          captures={captures}
           onFolderIdsChange={(ids) => {
             changeSources(true);
             setFolderIds(ids);
           }}
-          onTodaysCapturesChange={(value) => {
+          onCapturesChange={(value) => {
             changeSources(true);
-            setTodaysCaptures(value);
+            setCaptures(value);
           }}
           loading={folders.data === undefined && !folders.error}
           error={!!folders.error}

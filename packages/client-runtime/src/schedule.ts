@@ -73,24 +73,49 @@ export function describeSchedule(schedule: CloudTaskSchedule): string {
   return `${REPEAT_LABELS[repeat]} · ready by ${formatClock(readyBy)}`;
 }
 
-/** Notebooks and "today's captures" ↔ hydration rules. */
-export function toRules(folderIds: readonly FolderId[], todaysCaptures: boolean): HydrationRule[] {
+/** A morning run should include the preceding evening. Keep calendar-day rules on older tasks. */
+export function captureLabel(rules: readonly HydrationRule[] = []) {
+  return rules.some((rule) => rule.selector.time?.today)
+    ? "Today's captures"
+    : "Captures from the last 24 hours";
+}
+
+function isCapture(rule: HydrationRule) {
+  const { time } = rule.selector;
+  return time?.today || time?.lastDays === 1;
+}
+
+export function toRules(
+  folderIds: readonly FolderId[],
+  captures: boolean,
+  existing: readonly HydrationRule[] = [],
+): HydrationRule[] {
   const rules: HydrationRule[] = [];
   if (folderIds.length) rules.push({ selector: { filters: { folderIds: [...folderIds] } } });
-  if (todaysCaptures)
-    rules.push({ selector: { time: { today: true, events: ["captured", "uploaded"] } } });
+  // File selections from chat aren't editable in the notebook picker.
+  for (const rule of existing) {
+    if (isCapture(rule)) continue;
+    const { explicit, filters } = rule.selector;
+    if (explicit?.folderIds || filters?.folderIds) {
+      if (explicit?.fileIds?.length)
+        rules.push({ selector: { explicit: { fileIds: explicit.fileIds } } });
+    } else rules.push(rule);
+  }
+  if (captures) {
+    const saved = existing.filter(isCapture);
+    if (saved.length) rules.push(...saved);
+    else rules.push({ selector: { time: { lastDays: 1, events: ["captured", "uploaded"] } } });
+  }
   return rules;
 }
 
 export function fromRules(rules: readonly HydrationRule[]) {
   const folderIds = new Set<FolderId>();
-  let todaysCaptures = false;
   for (const { selector } of rules) {
     for (const id of selector.filters?.folderIds ?? []) folderIds.add(id);
     for (const id of selector.explicit?.folderIds ?? []) folderIds.add(id);
-    if (selector.time?.today) todaysCaptures = true;
   }
-  return { folderIds: [...folderIds], todaysCaptures };
+  return { folderIds: [...folderIds], captures: rules.some(isCapture) };
 }
 
 export function nextRunLabel(task: CloudTask): string | null {

@@ -17,7 +17,12 @@ import { TaskContextMenu } from "./TaskContextMenu";
 import { ActivityList } from "./ActivityList";
 import { useActivity, type ActivityItem } from "./activity";
 import { RoutineDialog } from "./RoutineDialog";
-import { describeSchedule, fromRules, nextRunLabel } from "./schedule";
+import {
+  describeSchedule,
+  captureLabel,
+  fromRules,
+  nextRunLabel,
+} from "@avenire/client-runtime/schedule";
 
 type Filter = "all" | "chats" | "overnight" | "scheduled";
 
@@ -305,9 +310,9 @@ export function readsLabel(
   task: CloudTask,
   folderById: ReadonlyMap<FolderId, Folder>,
 ): string | null {
-  const { folderIds, todaysCaptures } = fromRules(task.preHydration);
+  const { folderIds, captures } = fromRules(task.preHydration);
   const names = folderIds.map((id) => folderById.get(id)?.name).filter(Boolean) as string[];
-  if (todaysCaptures) names.push("today's captures");
+  if (captures) names.push(captureLabel(task.preHydration).toLowerCase());
   return names.length ? `reads ${names.join(" + ")}` : null;
 }
 

@@ -27,7 +27,7 @@ import {
 import { FeatureOverlay, FeatureSheetHeader } from "./FeatureOverlay";
 import { RoutineForm } from "./RoutineForm";
 import { runStatus, runTime, useTaskActions, useTaskActivity } from "./data";
-import { describeSchedule, fromRules } from "./schedule";
+import { describeSchedule, fromRules } from "@avenire/client-runtime/schedule";
 import { notebookColor } from "./notebookColor";
 
 type Filter = "all" | "chats" | "overnight" | "scheduled";

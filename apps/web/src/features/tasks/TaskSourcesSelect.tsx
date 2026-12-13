@@ -13,23 +13,25 @@ import { NotebookSwatch } from "~/components/app/NotebookSwatch";
 export function TaskSourcesSelect({
   folders,
   folderIds,
-  todaysCaptures,
+  captures,
+  captureText,
   onFolderIdsChange,
-  onTodaysCapturesChange,
+  onCapturesChange,
   loading,
   error,
 }: {
   folders: readonly Folder[];
   folderIds: readonly FolderId[];
-  todaysCaptures: boolean;
+  captures: boolean;
+  captureText: string;
   onFolderIdsChange: (ids: FolderId[]) => void;
-  onTodaysCapturesChange: (checked: boolean) => void;
+  onCapturesChange: (checked: boolean) => void;
   loading: boolean;
   error: boolean;
 }) {
   const [search, setSearch] = useState("");
   const selectedNames = [
-    ...(todaysCaptures ? ["Today's captures"] : []),
+    ...(captures ? [captureText] : []),
     ...folders.filter((folder) => folderIds.includes(folder.id)).map((folder) => folder.name),
   ];
   const count = selectedNames.length;
@@ -37,7 +39,7 @@ export function TaskSourcesSelect({
   const visibleFolders = folders.filter((folder) =>
     folder.name.toLocaleLowerCase().includes(query),
   );
-  const showCaptures = "today's captures".includes(query);
+  const showCaptures = captureText.toLowerCase().includes(query);
 
   return (
     <Popover onOpenChange={() => setSearch("")}>
@@ -84,10 +86,10 @@ export function TaskSourcesSelect({
           {showCaptures ? (
             <label className="flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2.5 text-[13px] hover:bg-hover">
               <Checkbox
-                checked={todaysCaptures}
-                onCheckedChange={(checked) => onTodaysCapturesChange(checked === true)}
+                checked={captures}
+                onCheckedChange={(checked) => onCapturesChange(checked === true)}
               />
-              <span className="min-w-0 truncate">Today's captures</span>
+              <span className="min-w-0 truncate">{captureText}</span>
             </label>
           ) : null}
           {visibleFolders.map((folder) => {
@@ -132,7 +134,7 @@ export function TaskSourcesSelect({
             disabled={!count}
             onClick={() => {
               onFolderIdsChange([]);
-              onTodaysCapturesChange(false);
+              onCapturesChange(false);
             }}
           >
             Clear

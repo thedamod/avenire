@@ -25,13 +25,14 @@ import { useScheduleData } from "./data";
 import {
   READY_TIMES,
   formatClock,
+  captureLabel,
   fromRules,
   fromSchedule,
   repeatLabel,
   toRules,
   toSchedule,
   type Repeat,
-} from "./schedule";
+} from "@avenire/client-runtime/schedule";
 import { TASK_OUTPUTS, readTaskOutputs, writeTaskOutputs, type TaskOutput } from "./task-outputs";
 
 const outputIcons: readonly IconName[] = ["doc", "quiz", "lines", "widget", "video", "image"];
@@ -98,21 +99,20 @@ export function RoutineForm({
       ? fromSchedule(task.schedule)
       : {
           repeat: "weeknights" as Repeat,
-          readyBy: settings.data?.settings.resultsReadyBy ?? "07:00",
+          readyBy: undefined,
         }),
-    ...(task
-      ? fromRules(task.preHydration)
-      : { folderIds: [] as FolderId[], todaysCaptures: true }),
+    ...(task ? fromRules(task.preHydration) : { folderIds: [] as FolderId[], captures: true }),
     ...(task ? readTaskOutputs(task.prompt) : { instructions: "", outputs: [] as TaskOutput[] }),
   }));
   const [title, setTitle] = useState(task?.title ?? "");
   const [instructions, setInstructions] = useState(initial.instructions);
   const [outputs, setOutputs] = useState<TaskOutput[]>(initial.outputs);
   const [folderIds, setFolderIds] = useState<FolderId[]>(initial.folderIds);
-  const [captures, setCaptures] = useState(initial.todaysCaptures);
+  const [captures, setCaptures] = useState(initial.captures);
   const [network, setNetwork] = useState(task?.network ?? "packages");
   const [repeat, setRepeat] = useState<Repeat>(initial.repeat);
-  const [readyBy, setReadyBy] = useState(initial.readyBy);
+  const [customTime, setReadyBy] = useState(initial.readyBy);
+  const readyBy = customTime ?? settings.data?.settings.resultsReadyBy ?? "07:00";
   const [scopeChanged, setScopeChanged] = useState(false);
   const [scheduleChanged, setScheduleChanged] = useState(false);
   const [email, setEmail] = useState(task?.delivery.email ?? false);
@@ -146,7 +146,10 @@ export function RoutineForm({
         task && !scheduleChanged
           ? task.timeZone
           : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-      preHydration: task && !scopeChanged ? task.preHydration : toRules(folderIds, captures),
+      preHydration:
+        task && !scopeChanged
+          ? task.preHydration
+          : toRules(folderIds, captures, task?.preHydration),
       delivery: { email },
       workspace: keepWorkspace ? ("keep" as const) : ("delete" as const),
     };
@@ -236,7 +239,7 @@ export function RoutineForm({
                 />
               ))}
               <OptionButton
-                label="Today's captures"
+                label={captureLabel(task?.preHydration)}
                 selected={captures}
                 onPress={() => {
                   setScopeChanged(true);

@@ -22,7 +22,7 @@ import { useApi } from "../../state/api";
 import { colors } from "../../theme/tokens";
 import { GlassButton, Icon, Pressable, Text, errorMessage, type IconName } from "../../ui";
 import { useBotActivity } from "../tasks/data";
-import { describeSchedule } from "../tasks/schedule";
+import { describeSchedule } from "@avenire/client-runtime/schedule";
 
 type Navigation = ScreenProps<"Chat">["navigation"] | ScreenProps<"Home">["navigation"];
 type Page = "Navigation" | "Activity" | "Details" | "Computer" | "Routines" | "Bots";
