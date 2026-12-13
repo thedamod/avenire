@@ -116,10 +116,8 @@ let nativeOverlayConfig: NativeOverlayConfig;
 let nativeOverlay: NativeOverlay | undefined;
 let promptGeneration = 0;
 let promptOpening = false;
-let promptNativeScreenId: string | undefined;
 let promptCaptureRunning = false;
 let promptCaptureInvalidated = false;
-let nativePromptStarting: Promise<void> | undefined;
 let promptScreenSession: string | undefined;
 let promptCaptureContext: PromptCaptureContext = { sessionId: 0, capture: null };
 
@@ -131,8 +129,6 @@ function endNativePrompt(): void {
   promptCaptureInvalidated = false;
   promptGeneration++;
   promptOpening = false;
-  promptNativeScreenId = undefined;
-  nativePromptStarting = undefined;
   nativeOverlay?.dispose();
   nativeOverlay = undefined;
   promptCaptureContext = { sessionId: promptGeneration, capture: null };
@@ -522,31 +518,10 @@ function togglePrompt(): void {
     captureLog("native-prompt-error", captureError(error));
   });
 }
-async function selectNativePromptDisplay(
-  native: NativeOverlay,
-  display: Electron.Rectangle,
-  generation: number,
-): Promise<void> {
-  const inspection = (await native.request("inspect")) as { screens?: NativeScreen[] };
-  const selected = matchNativeScreen(display, inspection.screens);
-  if (generation !== promptGeneration || nativeOverlay !== native)
-    throw new Error("Stale native overlay session");
-  await native.request("select_screen", { screenId: selected.id });
-  if (generation !== promptGeneration || nativeOverlay !== native)
-    throw new Error("Stale native overlay session");
-  promptNativeScreenId = selected.id;
-  // select_screen disarmed the previous observation. Invalidation after this
-  // point belongs to the new selection, including while show is pending.
-  promptCaptureInvalidated = false;
-  await native.request("show", { screenId: selected.id });
-  if (generation !== promptGeneration || nativeOverlay !== native)
-    throw new Error("Stale native overlay session");
-}
-async function initializeNativePrompt(
-  generation: number,
-  display: Electron.Rectangle,
-): Promise<void> {
-  if (nativeOverlayConfig?.enabled) {
+// read-screen serializes acquisition. Each read selects its own display, even on a reused overlay.
+async function selectNativePromptDisplay(display: Electron.Rectangle) {
+  const generation = promptGeneration;
+  if (!nativeOverlay?.available) {
     const native = new NativeOverlay(
       nativeOverlayConfig,
       () => {
@@ -564,7 +539,6 @@ async function initializeNativePrompt(
       () => {
         if (generation !== promptGeneration || nativeOverlay !== native) return;
         nativeOverlay = undefined;
-        promptNativeScreenId = undefined;
         promptCaptureContext = {
           sessionId: generation,
           capture: null,
@@ -574,35 +548,22 @@ async function initializeNativePrompt(
       },
     );
     nativeOverlay = native;
-    try {
-      // Initialize only on read_screen, using this read's cursor/display snapshot.
-      await selectNativePromptDisplay(native, display, generation);
-      promptCaptureContext = { sessionId: generation, capture: null };
-    } catch (error) {
-      if (generation !== promptGeneration || nativeOverlay !== native) {
-        native.dispose();
-        throw error;
-      }
-      captureLog("native-screen-context-error", captureError(error));
-      native.dispose();
-      nativeOverlay = undefined;
-      promptCaptureContext = {
-        sessionId: generation,
-        capture: null,
-        error: error instanceof Error ? error.message : "Native overlay unavailable",
-      };
-      throw error;
-    }
   }
-  if (!nativeOverlay) throw new Error("Local screen capture is disabled");
-}
-function ensureNativePrompt(display: Electron.Rectangle): Promise<void> {
-  const generation = promptGeneration;
-  if (nativeOverlay?.available && !nativePromptStarting)
-    return selectNativePromptDisplay(nativeOverlay, display, generation);
-  return (nativePromptStarting ??= initializeNativePrompt(generation, display).finally(() => {
-    if (generation === promptGeneration) nativePromptStarting = undefined;
-  }));
+  const native = nativeOverlay;
+  const check = () => {
+    if (generation !== promptGeneration || nativeOverlay !== native)
+      throw new Error("Stale native overlay session");
+  };
+  const inspection = (await native.request("inspect")) as { screens?: NativeScreen[] };
+  const { id: screenId } = matchNativeScreen(display, inspection.screens);
+  check();
+  await native.request("select_screen", { screenId });
+  check();
+  // Invalidation from here on belongs to the new selection, including while show is pending.
+  promptCaptureInvalidated = false;
+  await native.request("show", { screenId });
+  check();
+  return { native, screenId };
 }
 async function refreshOverlayStyle(): Promise<void> {
   if (!isHyprland) return;
@@ -1657,171 +1618,96 @@ ipcMain.handle("avenire:read-screen", async (event, id: unknown) => {
           checkingPermission = false;
         });
     }, 5000);
-    if (process.platform === "linux" && isWayland) {
-      const target = promptWindow!;
-      // DISPLAY can identify only XWayland, whose geometry is not proof of the
-      // compositor's capture space. Bind this read to a named compositor output.
-      const output = await readWaylandOutput(area);
-      const verifyOutput = async () => {
-        if (!sameWaylandOutput(output, await readWaylandOutput(area)))
-          throw new Error("Wayland output changed during capture; request a fresh screen read");
-      };
-      currentNative(event, id);
-      await ensureNativePrompt(area);
-      currentNative(event, id);
-      const selectedOverlay = nativeOverlay!;
-      const selectedScreenId = promptNativeScreenId!;
-      verifyDisplay();
+    const target = promptWindow!;
+    const output =
+      process.platform === "linux" && isWayland ? await readWaylandOutput(area) : undefined;
+    currentNative(event, id);
+    const { native, screenId } = await selectNativePromptDisplay(area);
+    const checkSession = () => {
+      if (currentNative(event, id) !== native) throw new Error("Stale native overlay session");
+    };
+    const verifySelection = async () => {
+      checkSession();
+      if (output && !sameWaylandOutput(output, await readWaylandOutput(area)))
+        throw new Error("Wayland output changed during capture; request a fresh screen read");
       await verify();
-      const opacity = target.getOpacity();
-      const existingOverlay = nativeOverlay;
-      const existingScreenId = promptNativeScreenId;
-      let overlayRestored = false;
-      try {
-        if (existingOverlay && existingScreenId) await existingOverlay.request("suspend_capture");
-        target.setOpacity(0);
-        await new Promise((resolve) => setTimeout(resolve, 150));
-        currentNative(event, id);
-        await verifyOutput();
+      checkSession();
+      verifyDisplay();
+    };
+    checkSession();
+    verifyDisplay();
+    const opacity = target.getOpacity();
+    let suspended = false;
+    try {
+      if (output) {
         await verify();
-        if (currentNative(event, id) !== selectedOverlay)
-          throw new Error("Stale native overlay session");
-        verifyDisplay();
+        checkSession();
+        suspended = true;
+        await native.request("suspend_capture");
+        checkSession();
+      }
+      // Hiding the window would tear down the session.
+      target.setOpacity(0);
+      await new Promise((resolve) => setTimeout(resolve, output ? 150 : 80));
+      await verifySelection();
+      const frame = target.getBounds();
+      const clamp = (n: number) => Math.max(0, Math.min(1, n));
+      const x = clamp((frame.x - area.x) / area.width);
+      const y = clamp((frame.y - area.y) / area.height);
+      const excludedRegion = {
+        x,
+        y,
+        width: clamp((frame.x + frame.width - area.x) / area.width) - x,
+        height: clamp((frame.y + frame.height - area.y) / area.height) - y,
+      };
+      let capture: NonNullable<PromptCaptureContext["capture"]>;
+      if (output) {
+        // XWayland cannot capture native Wayland windows. Use the selected compositor output.
         const { stdout } = await promisify(execFile)("grim", ["-c", "-o", output.name, "-"], {
           encoding: "buffer",
           timeout: 5000,
           maxBuffer: 32 * 1024 * 1024,
         });
-        currentNative(event, id);
-        if (nativeOverlay !== selectedOverlay || promptNativeScreenId !== selectedScreenId)
-          throw new Error("Stale native display selection");
+        checkSession();
         await verify();
-        let image = nativeImage.createFromBuffer(stdout);
-        if (image.isEmpty()) throw new Error("Screen capture unavailable");
-        let size = image.getSize();
-        if (Math.max(size.width, size.height) > 1280)
-          image = image.resize({
-            width: Math.max(1, Math.round((size.width * 1280) / Math.max(size.width, size.height))),
-            height: Math.max(
-              1,
-              Math.round((size.height * 1280) / Math.max(size.width, size.height)),
-            ),
-          });
-        let png = image.toPNG();
-        while (png.length > 786000 && image.getSize().width > 100 && image.getSize().height > 100) {
-          size = image.getSize();
-          image = image.resize({
-            width: Math.max(1, Math.floor(size.width * 0.8)),
-            height: Math.max(1, Math.floor(size.height * 0.8)),
-          });
-          png = image.toPNG();
-        }
-        if (png.length > 786000) throw new Error("Screen image exceeds payload budget");
-        size = image.getSize();
+        checkSession();
+        const image = encodeScreen(stdout);
         const capturedAt = new Date().toISOString();
-        const inBounds =
-          pointer.x >= area.x &&
-          pointer.x < area.x + area.width &&
-          pointer.y >= area.y &&
-          pointer.y < area.y + area.height;
-        const frame = target.getBounds();
-        const left = Math.max(0, Math.min(1, (frame.x - area.x) / area.width));
-        const top = Math.max(0, Math.min(1, (frame.y - area.y) / area.height));
-        const right = Math.max(left, Math.min(1, (frame.x + frame.width - area.x) / area.width));
-        const bottom = Math.max(top, Math.min(1, (frame.y + frame.height - area.y) / area.height));
-        await selectedOverlay.request("resume_capture", {
-          fresh: true,
-          excludedRegion: {
-            x: left,
-            y: top,
-            width: right - left,
-            height: bottom - top,
-          },
-        });
-        overlayRestored = true;
-        const { presentation } = await readNativeObservation(selectedOverlay, selectedScreenId);
-        if (currentNative(event, id) !== selectedOverlay)
-          throw new Error("Stale native overlay session");
-        await verifyOutput();
-        await verify();
-        if (currentNative(event, id) !== selectedOverlay)
-          throw new Error("Stale native overlay session");
-        verifyDisplay();
-        const screenId = selectedScreenId;
-        promptCaptureContext = {
-          sessionId: promptGeneration,
-          capture: {
-            mimeType: "image/png",
-            data: png.toString("base64"),
-            width: size.width,
-            height: size.height,
+        capture = {
+          ...image,
+          screenId,
+          capturedAt,
+          cursor: {
+            globalX: pointer.x,
+            globalY: pointer.y,
             screenId,
-            capturedAt,
-            cursor: {
-              globalX: pointer.x,
-              globalY: pointer.y,
-              screenId,
-              inBounds,
-              ...(inBounds
-                ? { x: (pointer.x - area.x) / area.width, y: (pointer.y - area.y) / area.height }
-                : {}),
-              observedAt: capturedAt,
-            },
-            ...(presentation ? { presentation } : {}),
+            inBounds: true,
+            x: (pointer.x - area.x) / area.width,
+            y: (pointer.y - area.y) / area.height,
+            observedAt: capturedAt,
           },
         };
-        return promptCaptureContext;
-      } finally {
-        if (
-          !overlayRestored &&
-          existingOverlay &&
-          existingScreenId &&
-          nativeOverlay === existingOverlay &&
-          !target.isDestroyed()
-        )
-          void existingOverlay
-            .request("resume_capture", { fresh: false })
-            .catch((error) => captureLog("native-presentation-restore-error", captureError(error)));
-        if (id === promptGeneration && !target.isDestroyed()) target.setOpacity(opacity);
+        await native.request("resume_capture", { fresh: true, excludedRegion });
+        suspended = false;
+      } else {
+        capture = await native.capture(screenId, excludedRegion);
+        if (capture.screenId !== screenId) throw new Error("Stale native display selection");
       }
-    }
-    await ensureNativePrompt(area);
-    const native = currentNative(event, id);
-    if (!native || !promptNativeScreenId) throw new Error("Local screen capture unavailable");
-    const target = promptWindow!;
-    const opacity = target.getOpacity();
-    try {
-      // Opacity preserves visibility/session and avoids blur/hide teardown during capture.
-      target.setOpacity(0);
-      await new Promise((resolve) => setTimeout(resolve, 80));
-      if (currentNative(event, id) !== native) throw new Error("Stale native overlay session");
-      const frame = target.getBounds();
-      const left = Math.max(0, Math.min(1, (frame.x - area.x) / area.width));
-      const top = Math.max(0, Math.min(1, (frame.y - area.y) / area.height));
-      const right = Math.max(left, Math.min(1, (frame.x + frame.width - area.x) / area.width));
-      const bottom = Math.max(top, Math.min(1, (frame.y + frame.height - area.y) / area.height));
-      await verify();
-      verifyDisplay();
-      const capture = await native.capture(promptNativeScreenId, {
-        x: left,
-        y: top,
-        width: right - left,
-        height: bottom - top,
-      });
-      if (capture.screenId !== promptNativeScreenId)
-        throw new Error("Stale native display selection");
-      const observation = await readNativeObservation(native, capture.screenId);
-      if (currentNative(event, id) !== native) throw new Error("Stale native overlay session");
-      await verify();
-      if (currentNative(event, id) !== native) throw new Error("Stale native overlay session");
-      verifyDisplay();
+      checkSession();
+      const observation = await readNativeObservation(native, screenId);
+      await verifySelection();
       promptCaptureContext = {
         sessionId: promptGeneration,
-        capture: { ...capture, ...observation },
+        capture: { ...observation, ...capture },
       };
       return promptCaptureContext;
     } finally {
-      if (id === promptGeneration && !target.isDestroyed()) target.setOpacity(opacity);
+      if (suspended && nativeOverlay === native && !target.isDestroyed())
+        void native
+          .request("resume_capture", { fresh: false })
+          .catch((error) => captureLog("native-presentation-restore-error", captureError(error)));
+      // Remove changes the generation but keeps the same text prompt open.
+      if (target === promptWindow && !target.isDestroyed()) target.setOpacity(opacity);
     }
   } catch (error) {
     if (id === promptGeneration) endNativePrompt();
@@ -1830,6 +1716,34 @@ ipcMain.handle("avenire:read-screen", async (event, id: unknown) => {
     promptCaptureRunning = false;
   }
 });
+function encodeScreen(stdout: Buffer) {
+  let image = nativeImage.createFromBuffer(stdout);
+  if (image.isEmpty()) throw new Error("Screen capture unavailable");
+  let size = image.getSize();
+  if (Math.max(size.width, size.height) > 1280)
+    image = image.resize({
+      width: Math.max(1, Math.round((size.width * 1280) / Math.max(size.width, size.height))),
+      height: Math.max(1, Math.round((size.height * 1280) / Math.max(size.width, size.height))),
+    });
+  let png = image.toPNG();
+  while (png.length > 786000 && image.getSize().width > 100 && image.getSize().height > 100) {
+    size = image.getSize();
+    image = image.resize({
+      width: Math.max(1, Math.floor(size.width * 0.8)),
+      height: Math.max(1, Math.floor(size.height * 0.8)),
+    });
+    png = image.toPNG();
+  }
+  if (png.length > 786000) throw new Error("Screen image exceeds payload budget");
+  size = image.getSize();
+  return {
+    mimeType: "image/png" as const,
+    data: png.toString("base64"),
+    width: size.width,
+    height: size.height,
+  };
+}
+
 async function readWaylandOutput(area: Electron.Rectangle) {
   let value: unknown;
   try {

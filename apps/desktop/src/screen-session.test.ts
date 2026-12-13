@@ -358,6 +358,16 @@ it("keeps disabled screen reads discoverable without native startup; checks owne
     mocks.ipc.get("avenire:read-screen")!(event, beforeRemove.sessionId),
   ).rejects.toThrow("Stale");
 
+  // Removing the image while a read is in flight must leave the text prompt visible.
+  const pending = await context();
+  mocks.nativeCapture.mockImplementationOnce(async () => {
+    await mocks.ipc.get("avenire:native-overlay-clear")!(event, pending.sessionId);
+    return { screenId: mocks.activeScreen, data: "removed" };
+  });
+  await expect(read()).rejects.toThrow("Stale");
+  expect(prompt.setOpacity).toHaveBeenLastCalledWith(1);
+  expect((await context()).capture).toBeNull();
+
   // A native crash during the final permission lookup must prevent pixel delivery.
   mocks.nativeCapture.mockImplementationOnce(async () => {
     mocks.session.fetch.mockImplementationOnce(async () => {
