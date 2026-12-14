@@ -24,7 +24,7 @@ On desktop, Ruth will be able to look at the visible screen when needed to answe
 
 Ruth proposes changes to your files for you to accept or skip. Capturing pages behind a sign-in is optional, and deleted notes and notebooks stay in Trash for 30 days.
 
-Explore Avenire and get early access at [avenire.space](https://avenire.space).
+Explore Avenire and get early access at [avenire.space](https://avenire.space). For the monorepo layout and development conventions, see [AGENTS.md](AGENTS.md).
 
 ## Figure credits
 

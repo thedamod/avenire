@@ -688,7 +688,9 @@ function ReportWorkspace({
                     className="h-[calc(100dvh-56px)] max-h-none gap-0 bg-sheet"
                   >
                     <SheetTitle className="sr-only">Made overnight</SheetTitle>
-                    <SheetDescription className="sr-only">What Ava made overnight</SheetDescription>
+                    <SheetDescription className="sr-only">
+                      What Ava made overnight
+                    </SheetDescription>
                     <OutputPane
                       variant="sheet"
                       tabs={tabs}

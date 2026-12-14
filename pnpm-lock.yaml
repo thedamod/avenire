@@ -240,15 +240,15 @@ importers:
       '@avenire/widget-kit':
         specifier: workspace:*
         version: link:../../packages/widget-kit
-      esbuild:
-        specifier: 0.28.2
-        version: 0.28.2
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.0
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.2.7(@types/react@19.3.0)
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
