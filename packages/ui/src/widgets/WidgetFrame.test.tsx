@@ -27,6 +27,45 @@ afterEach(() => {
 });
 
 describe("WidgetFrame", () => {
+  it("resolves protected assets on the signed-in origin and retries without framing a 401", async ({
+    onTestFinished,
+  }) => {
+    // Keep the sandbox navigation local to the test DOM.
+    const { happyDOM } = window as unknown as import("happy-dom").Window;
+    const network = happyDOM.settings.fetch;
+    const previous = network.interceptor;
+    onTestFinished(() => {
+      network.interceptor = previous;
+    });
+    network.interceptor = {
+      beforeAsyncRequest: async ({ window }) => new window.Response("<p>Chart</p>"),
+    };
+    const target = "https://widgets.test/w/signed";
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ url: target }));
+    vi.stubGlobal("fetch", fetch);
+    render(<WidgetFrame {...props} url="https://alias.test/a/id.signature" />);
+    expect((await screen.findByRole("alert")).textContent).toContain("Sign in again");
+    expect(screen.queryByTitle(props.title)).toBeNull();
+    expect(fetch).toHaveBeenCalledWith(
+      "/a/id.signature?embed=1",
+      expect.objectContaining({ credentials: "same-origin", redirect: "error", cache: "no-store" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect((await screen.findByTitle(props.title)).getAttribute("src")).toBe(target);
+    expect(iframe().getAttribute("sandbox")).toBe("allow-scripts");
+  });
+  it("rejects a non-widget address", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({ url: "https://app.test/a/other" })),
+    );
+    render(<WidgetFrame {...props} url="/a/one" />);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByTitle(props.title)).toBeNull();
+  });
   it("uses only allow-scripts and reserves accessible initial height", () => {
     render(<WidgetFrame {...props} />);
     expect(iframe().getAttribute("sandbox")).toBe("allow-scripts");

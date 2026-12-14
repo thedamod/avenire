@@ -23,8 +23,7 @@ Use actual source values in place of these labelled demonstration values. The de
         margin: auto;
         max-width: 700px;
         padding: var(--space-4);
-        background: var(--card);
-        border: var(--stroke-hairline) solid var(--figure-frame);
+        background: var(--figure-page);
         border-radius: var(--radius);
       }
       h2 {

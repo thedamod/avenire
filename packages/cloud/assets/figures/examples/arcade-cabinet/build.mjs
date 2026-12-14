@@ -692,7 +692,6 @@ const LIVE = readFileSync(join(HERE, "live.js"), "utf8").replace("__DATA__", JSO
 const body =
   `<style>${CSS}</style>` +
   k.plateHtml({
-    fig: "Fig 4",
     title: "Upright cabinet, side off",
     hint: "C or click the quarters · ← → · space",
     readout: "off · 0 credits",

@@ -469,14 +469,14 @@ function MediaRow({ items, onResize }: { items: readonly MediaItem[]; onResize: 
       <View style={{ flexDirection: compact ? "row" : "column", gap: 10 }}>
         {visual.map((item) =>
           item.kind === "widget" ? (
-            <FigureFrame key={item.id} figure={item.figure} title={item.title} compact={compact}>
+            <View key={item.id} style={{ minWidth: 0, flex: compact ? 1 : undefined }}>
               <WidgetView
                 url={item.url}
                 title={item.title}
                 initialHeight={compact ? 96 : 240}
                 onResize={onResize}
               />
-            </FigureFrame>
+            </View>
           ) : item.kind === "video" ? (
             <VideoTile key={item.id} {...item} compact={compact} />
           ) : item.kind === "image" ? (

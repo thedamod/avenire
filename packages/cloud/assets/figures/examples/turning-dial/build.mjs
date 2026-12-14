@@ -458,7 +458,6 @@ const FOLLOW = `const follow = ${follow.toString()};\nconst tapAt = ${tapAt.toSt
 const CSS = out.css + "\n" + readFileSync(join(HERE, "dial.css"), "utf8");
 const LIVE = readFileSync(join(HERE, "live.js"), "utf8").replace("__DATA__", JSON.stringify(DATA)).replace("const follow = null;", FOLLOW);
 const body = k.plateHtml({
-  fig: "Fig 3D",
   title: "Turning dial",
   hint: "Drag the dial · arrow keys · B breaks the pod",
   readout: "dial 0 · 0.0°",

@@ -1,7 +1,7 @@
 import { AssetStore, authorizeAsset, safeAssetName } from "@avenire/ai/outputs/assets";
 import { WidgetStore } from "@avenire/ai/outputs/widgets";
 import { Storage, StorageError } from "@avenire/storage/storage";
-import { WIDGET_RESPONSE_CSP } from "@avenire/ui/widget-protocol";
+import { widgetDisplayHtml, WIDGET_RESPONSE_CSP } from "@avenire/ui/widget-protocol";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { attachmentDisposition } from "./http.ts";
@@ -25,12 +25,18 @@ export const assetResponse = Effect.fn("Assets.response")(function* (
   if (Option.isNone(found) || !authorizeAsset(found.value, viewer))
     return new Response(null, { status: 404, headers: privateHeaders });
   const entry = found.value;
-  const download = new URL(request.url).searchParams.get("download") === "1";
+  const params = new URL(request.url).searchParams;
+  const download = params.get("download") === "1";
+  const embed = params.get("embed") === "1" && !download;
+  if (embed && entry.kind !== "widget")
+    return new Response(null, { status: 404, headers: privateHeaders });
   if (entry.kind === "widget" && !download) {
     const widgets = yield* WidgetStore;
+    const url = yield* widgets.url(entry);
+    if (embed) return Response.json({ url }, { headers: privateHeaders });
     return new Response(null, {
       status: 302,
-      headers: { ...privateHeaders, Location: yield* widgets.url(entry) },
+      headers: { ...privateHeaders, Location: url },
     });
   }
   const name = entry.storageKey.split("/").at(-1) ?? safeAssetName(entry.title);
@@ -82,7 +88,7 @@ export const widgetResponse = Effect.fn("Widgets.response")(function* (
     return new Response(null, { status: 404 });
   const widgets = yield* WidgetStore;
   const bytes = yield* widgets.load(token);
-  return new Response(new TextDecoder().decode(bytes), {
+  return new Response(widgetDisplayHtml(new TextDecoder().decode(bytes)), {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": WIDGET_RESPONSE_CSP({

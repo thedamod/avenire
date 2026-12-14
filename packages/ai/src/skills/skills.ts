@@ -1170,8 +1170,7 @@ Use actual source values in place of these labelled demonstration values. The de
         margin: auto;
         max-width: 700px;
         padding: var(--space-4);
-        background: var(--card);
-        border: var(--stroke-hairline) solid var(--figure-frame);
+        background: var(--figure-page);
         border-radius: var(--radius);
       }
       h2 {
@@ -1321,9 +1320,8 @@ print(json.dumps(monthly.to_dict(orient='records'), separators=(',',':')))
         margin: auto;
         max-width: 700px;
         padding: var(--space-4);
-        border: var(--stroke-hairline) solid var(--figure-frame);
         border-radius: var(--radius);
-        background: var(--card);
+        background: var(--figure-page);
       }
       h2 {
         margin: 0;
@@ -1439,8 +1437,7 @@ Use \`explainer\` and \`style\`. This system explains itself through two rods an
         padding: 12px;
       }
       .plate {
-        background: var(--figure-card);
-        border: var(--figure-weight) solid var(--figure-mid);
+        background: var(--figure-page);
         padding: 16px;
       }
       .corners {
@@ -1449,10 +1446,6 @@ Use \`explainer\` and \`style\`. This system explains itself through two rods an
         gap: 12px;
         font: 11px/1.4 var(--figure-mono);
         color: var(--figure-muted);
-      }
-      .title {
-        text-align: right;
-        color: var(--figure-strong);
       }
       svg {
         display: block;
@@ -1506,9 +1499,6 @@ Use \`explainer\` and \`style\`. This system explains itself through two rods an
         .footer {
           flex-direction: column;
         }
-        .title {
-          max-width: 75%;
-        }
         .plate {
           padding: 12px;
         }
@@ -1518,7 +1508,6 @@ Use \`explainer\` and \`style\`. This system explains itself through two rods an
   <body>
     <figure>
       <div class="plate">
-        <div class="corners"><span>Fig 1</span><span class="title">DOUBLE PENDULUM</span></div>
         <svg
           viewBox="0 0 440 400"
           role="img"
@@ -1734,9 +1723,9 @@ const linePath = (points, x, y) =>
 
 For scatter, draw one \`<circle>\` per valid \`(x,y)\` observation and use \`linearRegression(xs,ys)\` for an optional fit line from \`fit.intercept + fit.slope*x\`; show \`fit.r2\` and label the line “least squares fit.” For a histogram, use \`histogram(values,bins,min,max)\` from \`/kits/math.js\`, then draw \`counts[i]\` as touching bars between \`edges[i]\` and \`edges[i+1]\` (or divide by \`count * binWidth\` for density). For small multiples, call the same chart rendering function on each subgroup with one shared numeric domain and the same tick step; title each panel. These recipes use no data smoothing. A line chart with gaps should split into separate paths, not join across missing rows.
 
-## Figure frame
+## Chart layout
 
-Frame every page with Fig n at top left and a short mono uppercase title at top right; hint bottom left and mono tabular live readout bottom right. Put the legend and a true caption under the card, not inside the drawing. Use square corners, --figure-card on --figure-page, a hairline --figure-mid frame, 0.6px construction strokes, and calm --figure-ease motion. Charts keep units/tick labels in their plot; simulations use one model for readout and motion. Use kit plateHtml if working in Node. Keep it responsive at 390px, fix preview errors before delivery, and deliver built files by path.
+Draw directly on --figure-page without a surrounding box, figure number, filename or title bar. Place hints and live values below the plot, followed by a legend and concise caption. Use 0.6px construction strokes and calm --figure-ease motion. Charts keep units/tick labels in their plot; simulations use one model for readout and motion. Use kit plateHtml if working in Node. Keep it responsive at 390px, fix preview errors before delivery, and deliver built files by path.
 `,
   },
   "explainer": {
@@ -1772,7 +1761,7 @@ A real physical system often explains itself: do not turn a pendulum into an ela
 
 ## A quiet widget
 
-One dominant figure. A small \`Fig n\` at top left and a short mono uppercase title at top right. Put a short interaction hint bottom left and 2–4 relevant tabular values bottom right. Native labelled sliders and Step/Run/Reset controls where useful. Below the card: an optional legend with 2–4 short labels and one caption, at most two short sentences. Keep legend plus caption under about 50 words.
+Show one dominant visual directly on the page. Omit outer frames, figure numbers, filenames and title bars. Put a short interaction hint bottom left and 2–4 relevant tabular values bottom right. Native labelled sliders and Step/Run/Reset controls where useful. Below the card: an optional legend with 2–4 short labels and one caption, at most two short sentences. Keep legend plus caption under about 50 words.
 
 Do not place a lesson, derivation, assumptions panel, instructions list, repeated explanation, equation wall or multiple text cards inside the widget. Put those explanations in chat. A symbol/unit beside a control or readout is enough. Accessible descriptions may be fuller without being visibly repeated. Choose the minimum controls that expose the concept; changing an initial condition resets the state, while a live parameter change clearly continues or resets it.
 
@@ -1880,7 +1869,7 @@ Use the shared figure tokens and thin structural lines. Four facing tones establ
 
 For a flame, exhaust, liquid or lighting effect whose dimensional appearance is central to the requested figure, use the relevant real shader treatment from the source references. Overlapping translucent triangles or nested Canvas 2D shells are a simplified fallback, not a volumetric shader. Request \`preview_widget({path, requireWebGL:true})\` for shader verification, inspect \`rendering\` for a live WebGL context, linked programs and draw calls, and check the actual pixels. Compilation/link/context failures must be repaired; if WebGL is unavailable, label the fallback explicitly and report the limitation. A runtime-clean Canvas 2D preview cannot establish that a shader works.
 
-Keep the frame and controls restrained. Put explanations and detailed assumptions in chat; the visual's richness comes from the assembled object. One clear control can move many causally connected parts. A quiet interface is compatible with a detailed object.
+Use a borderless stage with restrained controls. Put explanations and detailed assumptions in chat; the visual's richness comes from the assembled object. One clear control can move many causally connected parts. A quiet interface is compatible with a detailed object.
 
 ## Finish at two scales
 
@@ -1911,7 +1900,7 @@ The restraint applies to chrome, palette and line weight; it does not flatten th
 | Token | Purpose | Light | Dark |
 | --- | --- | --- | --- |
 | \`--figure-page\` | Page ground | \`#f2f2ef\` | \`#0b0b0b\` |
-| \`--figure-card\` | Framed card surface | \`#fbfbfa\` | \`#131313\` |
+| \`--figure-card\` | Control surface | \`#fbfbfa\` | \`#131313\` |
 | \`--figure-text\` | Caption and live readout ink | \`#57575a\` | \`#a3a3a3\` |
 | \`--figure-strong\` | Strong explanatory ink | \`#18181a\` | \`#e6e6e6\` |
 | \`--figure-muted\` | Hints, quiet labels, legend | \`#8c8c90\` | \`#6e6e6e\` |
@@ -1925,7 +1914,7 @@ The restraint applies to chrome, palette and line weight; it does not flatten th
 | \`--figure-lit-top\` | Selected upper face | \`#ffffff\` | \`#262626\` |
 | \`--figure-lit-shade\` | Selected side faces | \`#eeeeeb\` | \`#1d1d1d\` |
 | \`--figure-hi\` | Subject outlines | \`#26262a\` | \`#d4d4d4\` |
-| \`--figure-mid\` | Structural outlines and card frame | \`#8a8a8f\` | \`#6a6a6a\` |
+| \`--figure-mid\` | Structural outlines | \`#8a8a8f\` | \`#6a6a6a\` |
 | \`--figure-lo\` | Base outlines and minor ticks | \`#b4b4b8\` | \`#3e3e3e\` |
 | \`--figure-faint\` | Grooves, creases and quiet detail | \`#d4d4d6\` | \`#2a2a2a\` |
 | \`--figure-lit\` | Exactly one active accent | \`#000000\` | \`#ffffff\` |
@@ -1940,11 +1929,11 @@ The restraint applies to chrome, palette and line weight; it does not flatten th
 | \`--figure-mono\` | Technical labels and tabular readout font | \`ui-monospace,"SF Mono",Menlo,Consolas,monospace\` | \`ui-monospace,"SF Mono",Menlo,Consolas,monospace\` |
 | \`--figure-lift\` | Subtle inset/drop shadow | \`inset 0 1px 0 0 #ffffff,0 0 0 1px #0000000f,0 1px 1px -.5px #0000000a,0 3px 3px -1.5px #0000000a,0 6px 6px -3px #0000000a,0 12px 12px -6px #0000000a\` | \`inset 0 1px 0 0 #ffffff0a,inset 0 0 0 1px #ffffff06,0 0 0 1px #00000026,0 1px 1px -.5px #00000014,0 3px 3px -1.5px #00000014,0 6px 6px -3px #00000014,0 12px 12px -6px #00000014\` |
 
-The mono stack, weight and easing are identical in both themes. The lift shadow stays subtle; the card itself has a square hairline frame. Base/feet are lo, structure mid, subject hi, and exactly one lit accent (black in light, white in dark). True red/green/blue are for signals, never a rainbow series palette.
+The mono stack, weight and easing are identical in both themes. Keep lift shadows subtle on controls. Leave the visual itself unboxed. Base/feet are lo, structure mid, subject hi, and exactly one lit accent (black in light, white in dark). True red/green/blue are for signals, never a rainbow series palette.
 
-## Frame and controls
+## Layout and controls
 
-Use \`plateHtml\` from the sandbox kit, or reproduce its exact framing: Fig n top left; short mono uppercase title top right; interaction hint bottom left; mono tabular live readout bottom right. Legend keys and a concise true caption sit underneath the card. Keep legend plus caption under about 50 words; put the explanation/derivation in chat. At most one tiny engraved label is inside the machine. Native Step / Run / Reset buttons and parameter sliders have labels and visible focus. Use the same model for readout, part motion and caption. Ensure readout/hint wrap or stack at 390px without colliding. Reduced motion shows a meaningful still state with explicit stepping; stop loops while hidden/offscreen.
+Use \`plateHtml\` or draw directly on the page. Omit outer borders, shadows, card backgrounds, figure numbers, filenames and title bars. Supply a descriptive accessible name. Keep interaction hints at bottom left and mono tabular readouts at bottom right. Legend keys and a concise caption sit below the visual. Keep legend plus caption under about 50 words; put the explanation/derivation in chat. At most one tiny engraved label is inside the machine. Native Step / Run / Reset buttons and parameter sliders have labels and visible focus. Use the same model for readout, part motion and caption. Ensure readout/hint wrap or stack at 390px without colliding. Reduced motion shows a meaningful still state with explicit stepping; stop loops while hidden/offscreen.
 
 ## Widget compatibility aliases
 
@@ -2149,7 +2138,7 @@ The core also exports \`vec*\`, \`mat*\`, \`quat*\`, \`euler\`, \`spherical\`, a
 | \`slabOf(plan,z,height,P,steps?,bevel?)\`, \`cylinder(cx,cy,r,z,height,P,steps?,bevel?)\`    | Box or round solid paths.                     |
 | \`extrude(ring,z,height,P,options?)\`, \`ringOf(plan,steps?)\`, \`circleRing(cx,cy,r,steps?)\` | Prism and floor outlines.                     |
 | \`solidSvg(paths,style?)\`, \`lineSvg(d,style?)\`, \`dotsSvg(points,style?)\`                  | SVG markup for solids, paths, and points.     |
-| \`figureSvg({width,height,label,body,standalone?,className?})\`, \`plateHtml(options)\`      | Accessible SVG or complete card markup.       |
+| \`figureSvg({width,height,label,body,standalone?,className?})\`, \`plateHtml(options)\`      | Accessible SVG or borderless figure markup.       |
 | \`axisVector(P,vector)\`, \`translateAlong(P,vector)\`, \`holdStill(element,vector)\`          | Motion helpers.                               |
 | \`lathe.*\`, \`tube.*\`                                                                      | Round solids and pipes/cables as SVG paths.   |
 | \`canvasPainter.CANVAS2D.mount(...)\`                                                      | Optional 2D painter layer.                    |
@@ -2219,14 +2208,13 @@ The complete isometric example below installs \`ISO_CSS\`; geometry alone has no
 
 ## Complete widgets
 
-These fragments run inside the widget bootstrap, which supplies the real light/dark \`--figure-*\` tokens. All four install \`ISO_CSS\` for geometry and \`plateHtml\` framing. Colours come only from figure tokens; lines and card frames are 0.6px. Keep the reference tables above when looking up signatures.
+These fragments run inside the widget bootstrap, which supplies the real light/dark \`--figure-*\` tokens. All four install \`ISO_CSS\` for geometry and borderless \`plateHtml\` layouts. Use figure tokens for colours and 0.6px lines for construction details. Keep the reference tables above when looking up signatures.
 
 ## Complete widget: double pendulum on canvas
 
 \`\`\`html
 <style>
 .demo{max-width:650px;margin:auto;padding:1px 20px;font:14px/1.5 var(--font-sans);color:var(--figure-text)}
-.demo .iso-plate{box-shadow:none;border:var(--figure-weight) solid var(--figure-mid)}
 .demo .iso-plate-corner{font-size:11px;color:var(--figure-text)}.demo .iso-legend{color:var(--figure-text)}.demo .iso-swatch path{stroke-width:var(--figure-weight)}
 canvas{display:block;width:100%;max-width:520px;height:auto;margin:auto}svg text{font:12px var(--figure-mono);fill:var(--figure-text)}
 .controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
@@ -2244,7 +2232,7 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--figure-hi);outl
   const style = document.createElement("style");
   style.textContent = ISO_CSS;
   document.head.append(style);
-  host.innerHTML = plateHtml({fig:"Fig 1",title:"Double pendulum",hint:"Change the initial angle",readout:"",
+  host.innerHTML = plateHtml({title:"Double pendulum",hint:"Change the initial angle",readout:"",
     keys:[{mark:"edge",label:"Linked rods"},{mark:"lit",label:"Second bob"}],
     caption:"Two equal masses, 1 m rods. Energy is measured from the same state that moves the bobs.",
     body:'<canvas width="520" height="360" aria-label="Two linked pendulum rods and bobs"></canvas>'}) +
@@ -2301,7 +2289,6 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--figure-hi);outl
 \`\`\`html
 <style>
 .demo{max-width:650px;margin:auto;padding:1px 20px;font:14px/1.5 var(--font-sans);color:var(--figure-text)}
-.demo .iso-plate{box-shadow:none;border:var(--figure-weight) solid var(--figure-mid)}
 .demo .iso-plate-corner{font-size:11px;color:var(--figure-text)}.demo .iso-legend{color:var(--figure-text)}.demo .iso-swatch path{stroke-width:var(--figure-weight)}
 canvas{display:block;width:100%;max-width:520px;height:auto;margin:auto}svg text{font:12px var(--figure-mono);fill:var(--figure-text)}
 .controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
@@ -2319,7 +2306,7 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--figure-hi);outl
   const style = document.createElement("style");
   style.textContent = ISO_CSS;
   document.head.append(style);
-  host.innerHTML=plateHtml({fig:"Fig 2",title:"Three-body orbit",hint:"Step through the orbit",readout:"",
+  host.innerHTML=plateHtml({title:"Three-body orbit",hint:"Step through the orbit",readout:"",
     keys:[{mark:"lit",label:"Body 1"},{mark:"edge",label:"Body 2"},{mark:"dim",label:"Body 3"}],
     caption:"Equal masses in a figure-eight orbit, G = 1. The readout tracks relative energy drift.",
     body:'<canvas width="520" height="330" aria-label="Three equal masses following a figure-eight orbit"></canvas>'}) + '<div class="controls"><button data-step>Step</button><button data-run aria-pressed="false">Run</button><button data-reset>Reset</button></div>';
@@ -2378,7 +2365,6 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--figure-hi);outl
 \`\`\`html
 <style>
 .demo{max-width:650px;margin:auto;padding:1px 20px;font:14px/1.5 var(--font-sans);color:var(--figure-text)}
-.demo .iso-plate{box-shadow:none;border:var(--figure-weight) solid var(--figure-mid)}
 .demo .iso-plate-corner{font-size:11px;color:var(--figure-text)}.demo .iso-legend{color:var(--figure-text)}.demo .iso-swatch path{stroke-width:var(--figure-weight)}
 canvas{display:block;width:100%;max-width:520px;height:auto;margin:auto}svg text{font:12px var(--figure-mono);fill:var(--figure-text)}
 .controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
@@ -2401,7 +2387,7 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--figure-hi);outl
   const xs=linspace(0,4,25),ys=xs.map(x=>2.2*Math.exp(-.7*x)+.3+random()*.18);
   const {params,residuals,r2}=fitExponential(xs,ys,[2,-.5,.2]);
   const rmse=Math.sqrt(Array.from(residuals).reduce((s,r)=>s+r*r,0)/xs.length);
-  host.innerHTML=plateHtml({fig:"Fig 3",title:"Exponential fit",hint:"Observed minus predicted",readout:\`RMSE \${rmse.toFixed(3)} · R² \${r2.toFixed(3)}\`,
+  host.innerHTML=plateHtml({title:"Exponential fit",hint:"Observed minus predicted",readout:\`RMSE \${rmse.toFixed(3)} · R² \${r2.toFixed(3)}\`,
     keys:[{mark:"edge",label:"Observed"},{mark:"lit",label:"Fitted"},{mark:"red",label:"Residual"}],
     caption:"25 seeded observations. A least-squares exponential fit; the lower strip shows signed residuals.",
     body:'<svg class="iso-svg" viewBox="0 0 520 330" role="img" aria-label="Response against time with labelled axes and signed residuals"></svg>'});
@@ -2424,7 +2410,6 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--figure-hi);outl
 \`\`\`html
 <style>
 .demo{max-width:650px;margin:auto;padding:1px 20px;font:14px/1.5 var(--font-sans);color:var(--figure-text)}
-.demo .iso-plate{box-shadow:none;border:var(--figure-weight) solid var(--figure-mid)}
 .demo .iso-plate-corner{font-size:11px;color:var(--figure-text)}.demo .iso-legend{color:var(--figure-text)}.demo .iso-swatch path{stroke-width:var(--figure-weight)}
 canvas{display:block;width:100%;max-width:520px;height:auto;margin:auto}svg text{font:12px var(--figure-mono);fill:var(--figure-text)}
 .controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
@@ -2451,7 +2436,7 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--figure-hi);outl
     lineSvg(lineOnTop([16,42],[74,42],6,P),{tone:"faint"}),
     ...[18,28,38,48,58,68].map(x=>lineSvg(lineOnTop([x,40],[x,44],6,P),{tone:"lo"}))
   ].join("");
-  host.innerHTML=plateHtml({fig:"Fig 4",title:"Carriage assembly",hint:"Four facing shades",readout:"x 45 mm · z 27 mm",
+  host.innerHTML=plateHtml({title:"Carriage assembly",hint:"Four facing shades",readout:"x 45 mm · z 27 mm",
     keys:[{mark:"dim",label:"Base"},{mark:"raised",label:"Rail"},{mark:"lit",label:"Adjustment"}],
     caption:"Base, rail, carriage and adjustment knob. Shaded faces show depth.",
     body:figureSvg({width:520,height:330,label:"Small rail carriage assembly with shaded faces",body})});

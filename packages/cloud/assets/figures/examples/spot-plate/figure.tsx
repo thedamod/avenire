@@ -8,7 +8,6 @@ const [LARGE, SMALL] = RADII;
 export function SpotPlateFigure() {
   return (
     <Plate
-      fig="Fig 7"
       title="Spot plate"
       hint="Slide across to open the fan"
       readout={readoutOf(MERGE)}

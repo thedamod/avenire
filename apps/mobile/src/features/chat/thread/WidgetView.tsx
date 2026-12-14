@@ -38,7 +38,7 @@ function WidgetAttempt({ url, title, initialHeight, onResize, retry }: { url: st
   if (error || document.error) return <View style={{ padding: 12 }}><ErrorState message={error ?? document.error ?? "This visual couldn't load."} onRetry={retry} /></View>;
   return <View style={{ height, overflow: "hidden" }}>
     {!ready ? <View pointerEvents="none" style={{ position: "absolute", inset: 12, zIndex: 1, gap: 12 }}><Skeleton /><Skeleton width="65%" /></View> : null}
-    {document.html ? <WebView source={{ html: document.html }} accessibilityLabel={title} style={{ flex: 1, backgroundColor: "#0E0E0E" }}
+    {document.html ? <WebView source={{ html: document.html }} accessibilityLabel={title} style={{ flex: 1, backgroundColor: "#0B0B0B" }}
       javaScriptEnabled scrollEnabled={false} originWhitelist={["*"]} setSupportMultipleWindows={false} javaScriptCanOpenWindowsAutomatically={false}
       sharedCookiesEnabled={false} thirdPartyCookiesEnabled={false} allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}
       onShouldStartLoadWithRequest={(request) => !request.isTopFrame || request.url === "about:blank" || request.url.startsWith("about:blank#")}

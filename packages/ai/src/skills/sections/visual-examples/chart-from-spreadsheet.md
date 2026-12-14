@@ -36,9 +36,8 @@ print(json.dumps(monthly.to_dict(orient='records'), separators=(',',':')))
         margin: auto;
         max-width: 700px;
         padding: var(--space-4);
-        border: var(--stroke-hairline) solid var(--figure-frame);
         border-radius: var(--radius);
-        background: var(--card);
+        background: var(--figure-page);
       }
       h2 {
         margin: 0;

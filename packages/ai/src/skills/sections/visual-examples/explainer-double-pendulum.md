@@ -26,8 +26,7 @@ Use `explainer` and `style`. This system explains itself through two rods and bo
         padding: 12px;
       }
       .plate {
-        background: var(--figure-card);
-        border: var(--figure-weight) solid var(--figure-mid);
+        background: var(--figure-page);
         padding: 16px;
       }
       .corners {
@@ -36,10 +35,6 @@ Use `explainer` and `style`. This system explains itself through two rods and bo
         gap: 12px;
         font: 11px/1.4 var(--figure-mono);
         color: var(--figure-muted);
-      }
-      .title {
-        text-align: right;
-        color: var(--figure-strong);
       }
       svg {
         display: block;
@@ -93,9 +88,6 @@ Use `explainer` and `style`. This system explains itself through two rods and bo
         .footer {
           flex-direction: column;
         }
-        .title {
-          max-width: 75%;
-        }
         .plate {
           padding: 12px;
         }
@@ -105,7 +97,6 @@ Use `explainer` and `style`. This system explains itself through two rods and bo
   <body>
     <figure>
       <div class="plate">
-        <div class="corners"><span>Fig 1</span><span class="title">DOUBLE PENDULUM</span></div>
         <svg
           viewBox="0 0 440 400"
           role="img"

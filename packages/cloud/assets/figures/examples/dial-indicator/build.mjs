@@ -258,7 +258,6 @@ draw();
 `;
 
 const body = k.plateHtml({
-  fig: "Fig 1",
   title: "Dial indicator",
   hint: "Hover to slide the carriage",
   readout: `block 1 · reads ${BLOCKS[0].toFixed(1)} px`,

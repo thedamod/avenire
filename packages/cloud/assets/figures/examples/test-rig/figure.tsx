@@ -6,7 +6,6 @@ import "./stretch.css";
 export function TestRigFigure() {
   return (
     <Plate
-      fig="Fig 6"
       title="Press and pull"
       hint="Press, then pull ← →"
       readout="120.0 × 32.0 · lean 0.0 px"

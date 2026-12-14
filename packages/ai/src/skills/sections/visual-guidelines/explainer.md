@@ -25,7 +25,7 @@ A real physical system often explains itself: do not turn a pendulum into an ela
 
 ## A quiet widget
 
-One dominant figure. A small `Fig n` at top left and a short mono uppercase title at top right. Put a short interaction hint bottom left and 2–4 relevant tabular values bottom right. Native labelled sliders and Step/Run/Reset controls where useful. Below the card: an optional legend with 2–4 short labels and one caption, at most two short sentences. Keep legend plus caption under about 50 words.
+Show one dominant visual directly on the page. Omit outer frames, figure numbers, filenames and title bars. Put a short interaction hint bottom left and 2–4 relevant tabular values bottom right. Native labelled sliders and Step/Run/Reset controls where useful. Below the card: an optional legend with 2–4 short labels and one caption, at most two short sentences. Keep legend plus caption under about 50 words.
 
 Do not place a lesson, derivation, assumptions panel, instructions list, repeated explanation, equation wall or multiple text cards inside the widget. Put those explanations in chat. A symbol/unit beside a control or readout is enough. Accessible descriptions may be fuller without being visibly repeated. Choose the minimum controls that expose the concept; changing an initial condition resets the state, while a live parameter change clearly continues or resets it.
 

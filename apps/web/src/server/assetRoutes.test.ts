@@ -43,6 +43,18 @@ for (const [viewer, expected] of [
         mediaType: "image/png",
         bytes: new Uint8Array([1, 2, 3]),
       });
+      const widgets = yield* WidgetStore;
+      const widget = yield* widgets.render(context, { title: "Chart", html: "<p>Chart</p>" });
+      const embed = yield* assetResponse(
+        new Request(widget.url + "?embed=1"),
+        widget.url.split("/a/")[1]!,
+      ).pipe(
+        Effect.provideService(AuthService, session(viewer)),
+        Effect.catchTag("HttpRequestError", (error) =>
+          Effect.succeed(new Response(null, { status: error.status })),
+        ),
+      );
+      expect(embed.status).toBe(expected);
       const response = yield* assetResponse(
         new Request(entry.url),
         entry.url.split("/a/")[1]!,
@@ -98,6 +110,10 @@ it.effect("widgets redirect to isolated short URLs and support HTML download", (
     expect(response.status).toBe(302);
     const target = response.headers.get("Location")!;
     expect(target).toContain("https://widgets.test/w/");
+    const embed = yield* assetResponse(new Request(entry.url + "?embed=1"), token);
+    expect(embed.status).toBe(200);
+    expect(embed.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(yield* Effect.promise(() => embed.json())).toEqual({ url: target });
     const loaded = yield* widgetResponse(new Request(target), target.split("/w/")[1]!);
     expect(loaded.headers.get("Content-Security-Policy")).toContain("https://widgets.test/kits/");
     expect(loaded.headers.get("Content-Security-Policy")).toContain("sandbox allow-scripts");

@@ -2,12 +2,28 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "@effect/vitest";
 import * as Option from "effect/Option";
 import { THEME_TOKENS } from "../styles/tokens.ts";
-import { buildWidgetDocument, decodeWidgetMessage, WIDGET_RESPONSE_CSP } from "./protocol.ts";
+import {
+  buildWidgetDocument,
+  widgetDisplayHtml,
+  decodeWidgetMessage,
+  WIDGET_RESPONSE_CSP,
+} from "./protocol.ts";
 
 const build = (html: string, title = "Example") =>
   buildWidgetDocument({ html, title, colorScheme: "light", tokens: THEME_TOKENS.light });
 
 describe("widget protocol", () => {
+  it("suppresses legacy plate headers for display without touching the script or readout", () => {
+    const body =
+      '<script>const marker = "</head>"</script><span class="iso-plate-corner" data-corner="fig">Fig 10</span><span class="iso-plate-corner" data-corner="readout">12 Hz</span>';
+    const html = build(body);
+    const display = widgetDisplayHtml(html);
+    expect(display).toContain(body);
+    expect(display).toContain('.iso-plate-corner[data-corner="title"]{display:none');
+    expect(display).not.toContain('[data-corner="readout"]{display:none');
+    const plain = build("<h1>Ordinary title</h1>");
+    expect(widgetDisplayHtml(plain)).toBe(plain);
+  });
   it("accepts valid messages and rejects malformed, non-finite and oversize data", () => {
     for (const data of [
       { type: "avenire:widget:ready" },
