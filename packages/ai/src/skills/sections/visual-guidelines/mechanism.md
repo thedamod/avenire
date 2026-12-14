@@ -38,7 +38,7 @@ Use the shared figure tokens and thin structural lines. Four facing tones establ
 
 For a flame, exhaust, liquid or lighting effect whose dimensional appearance is central to the requested figure, use the relevant real shader treatment from the source references. Overlapping translucent triangles or nested Canvas 2D shells are a simplified fallback, not a volumetric shader. Request `preview_widget({path, requireWebGL:true})` for shader verification, inspect `rendering` for a live WebGL context, linked programs and draw calls, and check the actual pixels. Compilation/link/context failures must be repaired; if WebGL is unavailable, label the fallback explicitly and report the limitation. A runtime-clean Canvas 2D preview cannot establish that a shader works.
 
-Keep the frame and controls restrained. Put explanations and detailed assumptions in chat; the visual's richness comes from the assembled object. One clear control can move many causally connected parts. A quiet interface is compatible with a detailed object.
+Use a borderless stage with restrained controls. Put explanations and detailed assumptions in chat; the visual's richness comes from the assembled object. One clear control can move many causally connected parts. A quiet interface is compatible with a detailed object.
 
 ## Finish at two scales
 

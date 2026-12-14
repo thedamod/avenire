@@ -64,15 +64,13 @@ export function WIDGET_RESPONSE_CSP(options: {
   return `sandbox allow-scripts; ${contentPolicy(options.kitsOrigin)}; frame-ancestors ${ancestors.join(" ") || "'none'"}`;
 }
 
-/** Preserve Figure's corners while allowing long live values to wrap inside the card. */
+/** Wrap hints and live values below the visual on narrow screens. */
 const BASE_CSS = `body{font-family:var(--font-sans);font-size:var(--text-base);line-height:var(--leading-normal);color:var(--foreground);background:transparent;margin:0}code,pre,kbd,samp{font-family:var(--font-mono)}
-.iso .iso-plate-corners{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:16px}
+.iso .iso-plate-corners{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr auto;column-gap:16px}
 .iso .iso-plate-corners .iso-plate-corner{position:static;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
-.iso .iso-plate-corners [data-corner="fig"]{grid-column:1;grid-row:1}
-.iso .iso-plate-corners [data-corner="title"]{grid-column:2;grid-row:1;text-align:right}
-.iso .iso-plate-corners [data-corner="hint"]{grid-column:1;grid-row:3;align-self:end}
-.iso .iso-plate-corners [data-corner="readout"]{grid-column:2;grid-row:3;align-self:end;text-align:right}
-@media(max-width:560px){.iso .iso-plate-corners{grid-template-rows:auto 1fr auto auto;row-gap:6px}.iso .iso-plate-corners [data-corner="hint"]{grid-column:1 / -1;grid-row:3}.iso .iso-plate-corners [data-corner="readout"]{grid-column:1 / -1;grid-row:4}}
+.iso .iso-plate-corners [data-corner="hint"]{grid-column:1;grid-row:2;align-self:end}
+.iso .iso-plate-corners [data-corner="readout"]{grid-column:2;grid-row:2;align-self:end;text-align:right}
+@media(max-width:560px){.iso .iso-plate-corners{grid-template-rows:1fr auto auto;row-gap:6px}.iso .iso-plate-corners [data-corner="hint"]{grid-column:1 / -1;grid-row:2}.iso .iso-plate-corners [data-corner="readout"]{grid-column:1 / -1;grid-row:3}}
 `;
 
 const validToken = (name: string, value: unknown): value is string =>
@@ -174,6 +172,19 @@ export function rebaseWidgetKitOrigin(html: string, kitsOrigin: string): string 
   const previous = safeOrigin(source[1]!);
   const current = safeOrigin(kitsOrigin);
   return html.replaceAll(`${previous}/kits/`, `${current}/kits/`);
+}
+
+/** Older kit exports include their own plate CSS. Only adjust the displayed
+ * document so the saved HTML and downloads remain intact. */
+export function widgetDisplayHtml(html: string): string {
+  if (!html.includes('data-corner="fig"') && !html.includes('data-corner="title"')) return html;
+  const head = /<\/head\s*>/i.exec(markupOnly(html));
+  if (!head) return html;
+  const style = `<style>
+.iso-figure > .iso-plate{border:0!important;box-shadow:none!important;background:transparent!important;padding-top:12px}
+.iso-plate-corner[data-corner="fig"],.iso-plate-corner[data-corner="title"]{display:none!important}
+</style>`;
+  return html.slice(0, head.index) + style + html.slice(head.index);
 }
 
 export function buildWidgetDocument({

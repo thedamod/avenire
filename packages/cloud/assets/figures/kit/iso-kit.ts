@@ -694,7 +694,8 @@ function swatchSvg(mark: KeyMark) {
 }
 
 export interface PlateOptions {
-  fig: string;
+  /** @deprecated Accepted for existing callers. Figure numbers are no longer rendered. */
+  fig?: string;
   title?: string;
   hint?: string;
   readout?: string;
@@ -703,13 +704,13 @@ export interface PlateOptions {
   body: string;
 }
 
-export function plateHtml({ fig, title, hint, readout = "", keys = [], caption, body }: PlateOptions) {
+export function plateHtml({ title, hint, readout = "", keys = [], caption, body }: PlateOptions) {
   const corner = (name: string, text: string, extra = "") => `<span class="iso-plate-corner" data-corner="${name}"${extra}>${escape(text)}</span>`;
   const legend =
     keys.length || caption
       ? `<figcaption class="iso-legend">${keys.length ? `<span class="iso-keys">${keys.map((key) => `<span class="iso-key">${swatchSvg(key.mark)}${escape(key.label)}</span>`).join("")}</span>` : ""}${caption ? `<span class="iso-caption">${escape(caption)}</span>` : ""}</figcaption>`
       : "";
-  return `<figure class="iso-figure"><div class="iso-plate"><div class="iso-plate-corners" aria-hidden="true">${corner("fig", fig)}${title ? corner("title", title) : ""}${hint ? corner("hint", hint) : ""}${corner("readout", readout, " data-readout")}</div>${body}</div>${legend}</figure>`;
+  return `<figure class="iso-figure"${title ? ` aria-label="${escape(title)}"` : ""}><div class="iso-plate"><div class="iso-plate-corners" aria-hidden="true">${hint ? corner("hint", hint) : ""}${corner("readout", readout, " data-readout")}</div>${body}</div>${legend}</figure>`;
 }
 
 export interface PageOptions {
@@ -815,11 +816,9 @@ export const ISO_CSS = `
 .iso-line[data-flow]{animation:iso-flow 1600ms linear infinite}
 .iso-dots circle[data-pulse]{animation:iso-pulse 1600ms steps(1,end) infinite;animation-delay:var(--pulse-at,0ms)}
 .iso-figure{margin:32px 0 36px}
-.iso-plate{position:relative;padding:52px 24px;border-radius:0;background:var(--figure-card);box-shadow:0 0 0 1px var(--figure-mid);--figure-paper:var(--figure-card)}
+.iso-plate{position:relative;padding:12px 0 52px;--figure-paper:var(--figure-page)}
 .iso-plate-corners{position:absolute;inset:18px 20px;pointer-events:none}
 .iso-plate-corner{position:absolute;color:var(--figure-muted);font-family:var(--figure-mono);font-size:10.5px;line-height:1;letter-spacing:.04em;white-space:nowrap}
-.iso-plate-corner[data-corner="fig"]{top:0;left:0;color:var(--figure-text)}
-.iso-plate-corner[data-corner="title"]{top:0;right:0;text-transform:uppercase;letter-spacing:.1em}
 .iso-plate-corner[data-corner="hint"]{bottom:0;left:0;text-transform:uppercase;letter-spacing:.1em}
 .iso-plate-corner[data-corner="readout"]{right:0;bottom:0;color:var(--figure-text);font-variant-numeric:tabular-nums}
 .iso-plate .iso-svg{margin:0 auto}
@@ -837,6 +836,6 @@ export const ISO_CSS = `
 .iso-swatch[data-mark="green"] path{stroke:var(--figure-green)}
 .iso-swatch[data-mark="blue"] path{stroke:var(--figure-blue)}
 .iso-swatch-crease{stroke:var(--figure-lo)!important}
-@media (max-width:560px){.iso-plate{padding:48px 12px 70px}.iso-plate-corner[data-corner="hint"]{bottom:18px}}
+@media (max-width:560px){.iso-plate{padding:8px 0 70px}.iso-plate-corner[data-corner="hint"]{bottom:18px}}
 @media (prefers-reduced-motion:reduce){.iso-line[data-flow],.iso-dots circle[data-pulse]{animation:none}}
 `;

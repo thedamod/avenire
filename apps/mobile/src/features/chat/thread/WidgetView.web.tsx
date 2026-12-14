@@ -33,6 +33,6 @@ export function WidgetView({ url, title, initialHeight = 240, onResize }: { url:
   if (error || !source) return <ErrorState message={error ?? "This visual has an invalid address."} onRetry={() => setAttempt((value) => value + 1)} />;
   return <View style={{ height, overflow: "hidden" }}>
     {!ready ? <View style={{ position: "absolute", inset: 12, pointerEvents: "none" }}><Skeleton /></View> : null}
-    <iframe key={`${url}:${attempt}`} ref={frame} src={source} title={title} sandbox="allow-scripts" referrerPolicy="no-referrer" allow="" style={{ width: "100%", height: "100%", border: 0, display: "block", colorScheme: "normal" }} onError={() => setError("This visual couldn't load.")} />
+    <iframe key={`${url}:${attempt}`} ref={frame} src={source} title={title} sandbox="allow-scripts" referrerPolicy="no-referrer" allow="" style={{ width: "100%", height: "100%", border: 0, display: "block", colorScheme: "dark" }} onError={() => setError("This visual couldn't load.")} />
   </View>;
 }

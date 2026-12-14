@@ -141,7 +141,7 @@ The core also exports `vec*`, `mat*`, `quat*`, `euler`, `spherical`, and `polar`
 | `slabOf(plan,z,height,P,steps?,bevel?)`, `cylinder(cx,cy,r,z,height,P,steps?,bevel?)`    | Box or round solid paths.                     |
 | `extrude(ring,z,height,P,options?)`, `ringOf(plan,steps?)`, `circleRing(cx,cy,r,steps?)` | Prism and floor outlines.                     |
 | `solidSvg(paths,style?)`, `lineSvg(d,style?)`, `dotsSvg(points,style?)`                  | SVG markup for solids, paths, and points.     |
-| `figureSvg({width,height,label,body,standalone?,className?})`, `plateHtml(options)`      | Accessible SVG or complete card markup.       |
+| `figureSvg({width,height,label,body,standalone?,className?})`, `plateHtml(options)`      | Accessible SVG or borderless figure markup.       |
 | `axisVector(P,vector)`, `translateAlong(P,vector)`, `holdStill(element,vector)`          | Motion helpers.                               |
 | `lathe.*`, `tube.*`                                                                      | Round solids and pipes/cables as SVG paths.   |
 | `canvasPainter.CANVAS2D.mount(...)`                                                      | Optional 2D painter layer.                    |
@@ -211,14 +211,13 @@ The complete isometric example below installs `ISO_CSS`; geometry alone has no f
 
 ## Complete widgets
 
-These fragments run inside the widget bootstrap, which supplies the real light/dark `--figure-*` tokens. All four install `ISO_CSS` for geometry and `plateHtml` framing. Colours come only from figure tokens; lines and card frames are 0.6px. Keep the reference tables above when looking up signatures.
+These fragments run inside the widget bootstrap, which supplies the real light/dark `--figure-*` tokens. All four install `ISO_CSS` for geometry and borderless `plateHtml` layouts. Use figure tokens for colours and 0.6px lines for construction details. Keep the reference tables above when looking up signatures.
 
 ## Complete widget: double pendulum on canvas
 
 ```html
 <style>
 .demo{max-width:650px;margin:auto;padding:1px 20px;font:14px/1.5 var(--font-sans);color:var(--figure-text)}
-.demo .iso-plate{box-shadow:none;border:var(--figure-weight) solid var(--figure-mid)}
 .demo .iso-plate-corner{font-size:11px;color:var(--figure-text)}.demo .iso-legend{color:var(--figure-text)}.demo .iso-swatch path{stroke-width:var(--figure-weight)}
 canvas{display:block;width:100%;max-width:520px;height:auto;margin:auto}svg text{font:12px var(--figure-mono);fill:var(--figure-text)}
 .controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
@@ -236,7 +235,7 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--figure-hi);outl
   const style = document.createElement("style");
   style.textContent = ISO_CSS;
   document.head.append(style);
-  host.innerHTML = plateHtml({fig:"Fig 1",title:"Double pendulum",hint:"Change the initial angle",readout:"",
+  host.innerHTML = plateHtml({title:"Double pendulum",hint:"Change the initial angle",readout:"",
     keys:[{mark:"edge",label:"Linked rods"},{mark:"lit",label:"Second bob"}],
     caption:"Two equal masses, 1 m rods. Energy is measured from the same state that moves the bobs.",
     body:'<canvas width="520" height="360" aria-label="Two linked pendulum rods and bobs"></canvas>'}) +
@@ -293,7 +292,6 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--figure-hi);outl
 ```html
 <style>
 .demo{max-width:650px;margin:auto;padding:1px 20px;font:14px/1.5 var(--font-sans);color:var(--figure-text)}
-.demo .iso-plate{box-shadow:none;border:var(--figure-weight) solid var(--figure-mid)}
 .demo .iso-plate-corner{font-size:11px;color:var(--figure-text)}.demo .iso-legend{color:var(--figure-text)}.demo .iso-swatch path{stroke-width:var(--figure-weight)}
 canvas{display:block;width:100%;max-width:520px;height:auto;margin:auto}svg text{font:12px var(--figure-mono);fill:var(--figure-text)}
 .controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
@@ -311,7 +309,7 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--figure-hi);outl
   const style = document.createElement("style");
   style.textContent = ISO_CSS;
   document.head.append(style);
-  host.innerHTML=plateHtml({fig:"Fig 2",title:"Three-body orbit",hint:"Step through the orbit",readout:"",
+  host.innerHTML=plateHtml({title:"Three-body orbit",hint:"Step through the orbit",readout:"",
     keys:[{mark:"lit",label:"Body 1"},{mark:"edge",label:"Body 2"},{mark:"dim",label:"Body 3"}],
     caption:"Equal masses in a figure-eight orbit, G = 1. The readout tracks relative energy drift.",
     body:'<canvas width="520" height="330" aria-label="Three equal masses following a figure-eight orbit"></canvas>'}) + '<div class="controls"><button data-step>Step</button><button data-run aria-pressed="false">Run</button><button data-reset>Reset</button></div>';
@@ -370,7 +368,6 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--figure-hi);outl
 ```html
 <style>
 .demo{max-width:650px;margin:auto;padding:1px 20px;font:14px/1.5 var(--font-sans);color:var(--figure-text)}
-.demo .iso-plate{box-shadow:none;border:var(--figure-weight) solid var(--figure-mid)}
 .demo .iso-plate-corner{font-size:11px;color:var(--figure-text)}.demo .iso-legend{color:var(--figure-text)}.demo .iso-swatch path{stroke-width:var(--figure-weight)}
 canvas{display:block;width:100%;max-width:520px;height:auto;margin:auto}svg text{font:12px var(--figure-mono);fill:var(--figure-text)}
 .controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
@@ -393,7 +390,7 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--figure-hi);outl
   const xs=linspace(0,4,25),ys=xs.map(x=>2.2*Math.exp(-.7*x)+.3+random()*.18);
   const {params,residuals,r2}=fitExponential(xs,ys,[2,-.5,.2]);
   const rmse=Math.sqrt(Array.from(residuals).reduce((s,r)=>s+r*r,0)/xs.length);
-  host.innerHTML=plateHtml({fig:"Fig 3",title:"Exponential fit",hint:"Observed minus predicted",readout:`RMSE ${rmse.toFixed(3)} · R² ${r2.toFixed(3)}`,
+  host.innerHTML=plateHtml({title:"Exponential fit",hint:"Observed minus predicted",readout:`RMSE ${rmse.toFixed(3)} · R² ${r2.toFixed(3)}`,
     keys:[{mark:"edge",label:"Observed"},{mark:"lit",label:"Fitted"},{mark:"red",label:"Residual"}],
     caption:"25 seeded observations. A least-squares exponential fit; the lower strip shows signed residuals.",
     body:'<svg class="iso-svg" viewBox="0 0 520 330" role="img" aria-label="Response against time with labelled axes and signed residuals"></svg>'});
@@ -416,7 +413,6 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--figure-hi);outl
 ```html
 <style>
 .demo{max-width:650px;margin:auto;padding:1px 20px;font:14px/1.5 var(--font-sans);color:var(--figure-text)}
-.demo .iso-plate{box-shadow:none;border:var(--figure-weight) solid var(--figure-mid)}
 .demo .iso-plate-corner{font-size:11px;color:var(--figure-text)}.demo .iso-legend{color:var(--figure-text)}.demo .iso-swatch path{stroke-width:var(--figure-weight)}
 canvas{display:block;width:100%;max-width:520px;height:auto;margin:auto}svg text{font:12px var(--figure-mono);fill:var(--figure-text)}
 .controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
@@ -443,7 +439,7 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--figure-hi);outl
     lineSvg(lineOnTop([16,42],[74,42],6,P),{tone:"faint"}),
     ...[18,28,38,48,58,68].map(x=>lineSvg(lineOnTop([x,40],[x,44],6,P),{tone:"lo"}))
   ].join("");
-  host.innerHTML=plateHtml({fig:"Fig 4",title:"Carriage assembly",hint:"Four facing shades",readout:"x 45 mm · z 27 mm",
+  host.innerHTML=plateHtml({title:"Carriage assembly",hint:"Four facing shades",readout:"x 45 mm · z 27 mm",
     keys:[{mark:"dim",label:"Base"},{mark:"raised",label:"Rail"},{mark:"lit",label:"Adjustment"}],
     caption:"Base, rail, carriage and adjustment knob. Shaded faces show depth.",
     body:figureSvg({width:520,height:330,label:"Small rail carriage assembly with shaded faces",body})});

@@ -80,11 +80,9 @@
 .iso-line[data-flow]{animation:iso-flow 1600ms linear infinite}
 .iso-dots circle[data-pulse]{animation:iso-pulse 1600ms steps(1,end) infinite;animation-delay:var(--pulse-at,0ms)}
 .iso-figure{margin:32px 0 36px}
-.iso-plate{position:relative;padding:52px 24px;border-radius:0;background:var(--figure-card);box-shadow:0 0 0 1px var(--figure-mid);--figure-paper:var(--figure-card)}
+.iso-plate{position:relative;padding:12px 0 52px;--figure-paper:var(--figure-page)}
 .iso-plate-corners{position:absolute;inset:18px 20px;pointer-events:none}
 .iso-plate-corner{position:absolute;color:var(--figure-muted);font-family:var(--figure-mono);font-size:10.5px;line-height:1;letter-spacing:.04em;white-space:nowrap}
-.iso-plate-corner[data-corner="fig"]{top:0;left:0;color:var(--figure-text)}
-.iso-plate-corner[data-corner="title"]{top:0;right:0;text-transform:uppercase;letter-spacing:.1em}
 .iso-plate-corner[data-corner="hint"]{bottom:0;left:0;text-transform:uppercase;letter-spacing:.1em}
 .iso-plate-corner[data-corner="readout"]{right:0;bottom:0;color:var(--figure-text);font-variant-numeric:tabular-nums}
 .iso-plate .iso-svg{margin:0 auto}
@@ -102,5 +100,5 @@
 .iso-swatch[data-mark="green"] path{stroke:var(--figure-green)}
 .iso-swatch[data-mark="blue"] path{stroke:var(--figure-blue)}
 .iso-swatch-crease{stroke:var(--figure-lo)!important}
-@media (max-width:560px){.iso-plate{padding:48px 12px 70px}.iso-plate-corner[data-corner="hint"]{bottom:18px}}
+@media (max-width:560px){.iso-plate{padding:8px 0 70px}.iso-plate-corner[data-corner="hint"]{bottom:18px}}
 @media (prefers-reduced-motion:reduce){.iso-line[data-flow],.iso-dots circle[data-pulse]{animation:none}}

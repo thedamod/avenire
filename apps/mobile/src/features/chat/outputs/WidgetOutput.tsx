@@ -77,7 +77,7 @@ export function widgetHost(html: string, reducedMotion: boolean): string {
         : {}),
     },
   };
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#0e0e0e;color:#ededed}iframe{border:0;width:100%;display:block;height:447px}</style></head><body><iframe id="figure" title="Interactive figure" sandbox="allow-scripts" srcdoc="${attribute(html)}"></iframe><script>
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#0b0b0b;color:#ededed}iframe{border:0;width:100%;display:block;height:447px;color-scheme:dark}</style></head><body><iframe id="figure" title="Interactive figure" sandbox="allow-scripts" srcdoc="${attribute(html)}"></iframe><script>
 const frame=document.getElementById('figure');const theme=${JSON.stringify(payload)};
 const post=()=>frame.contentWindow.postMessage(theme,'*');
 window.addEventListener('message',event=>{if(event.source!==frame.contentWindow)return;const d=event.data;if(!d||typeof d!=='object')return;
@@ -156,7 +156,7 @@ function WidgetFrame({
   }, []);
   return (
     <View
-      style={{ flex: 1, paddingHorizontal: 16, paddingTop: 8, backgroundColor: "#0E0E0E", gap: 12 }}
+      style={{ flex: 1, paddingHorizontal: 16, paddingTop: 8, backgroundColor: "#0B0B0B", gap: 12 }}
     >
       {error ? (
         <ErrorState message={error} onRetry={onRetry} />
@@ -165,7 +165,7 @@ function WidgetFrame({
           <WebView
             source={source}
             accessibilityLabel={`Interactive figure: ${title}`}
-            style={{ flex: 1, backgroundColor: "#0E0E0E", opacity: ready ? 1 : 0 }}
+            style={{ flex: 1, backgroundColor: "#0B0B0B", opacity: ready ? 1 : 0 }}
             originWhitelist={["*"]}
             javaScriptEnabled
             domStorageEnabled={false}

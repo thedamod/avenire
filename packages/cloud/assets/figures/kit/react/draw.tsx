@@ -151,7 +151,7 @@ function Swatch({ mark }: { mark: KeyMark }) {
 }
 
 interface PlateProps {
-  fig: string;
+  fig?: string;
   title?: string;
   hint?: React.ReactNode;
   readout?: React.ReactNode;
@@ -160,19 +160,11 @@ interface PlateProps {
   children: React.ReactNode;
 }
 
-export function Plate({ fig, title, hint, readout, keys = [], caption, children }: PlateProps) {
+export function Plate({ title, hint, readout, keys = [], caption, children }: PlateProps) {
   return (
-    <figure className="iso-figure">
+    <figure className="iso-figure" aria-label={title}>
       <div className="iso-plate">
         <div className="iso-plate-corners" aria-hidden="true">
-          <span className="iso-plate-corner" data-corner="fig">
-            {fig}
-          </span>
-          {title ? (
-            <span className="iso-plate-corner" data-corner="title">
-              {title}
-            </span>
-          ) : null}
           {hint ? (
             <span className="iso-plate-corner" data-corner="hint">
               {hint}

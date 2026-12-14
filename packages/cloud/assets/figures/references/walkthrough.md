@@ -1,4 +1,4 @@
-# Walkthrough: the test rig (Fig 6)
+# Walkthrough: the test rig
 
 How `examples/test-rig/` was designed. It is a figure for a "Stretch" section explaining how a glass button responds to touch: a press swells it, pulling makes it lean toward the finger (with less give the further you pull), and letting go springs it back past rest once.
 
@@ -70,6 +70,6 @@ The frame and the springs are split so the carriage sits *inside* them.
 - **Reduced motion.** The springs become critically damped: the glass still swells, but it never leans or bounces.
 
 ## 8. Card
-- **Corners.** "Fig 6" · "Press and pull" · hint "Press, then pull ← →" · readout "120.0 × 32.0 · lean 0.0 px".
+- **Footer.** Interaction hint "Press, then pull ← →" · readout "120.0 × 32.0 · lean 0.0 px".
 - **Legend keys.** The glass while it is held (raised) · where it rests (dotted) · the pull, from where I pressed to the finger (edge).
 - **Caption.** States the rig and the true numbers.

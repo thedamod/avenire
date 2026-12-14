@@ -14,7 +14,7 @@ The restraint applies to chrome, palette and line weight; it does not flatten th
 | Token | Purpose | Light | Dark |
 | --- | --- | --- | --- |
 | `--figure-page` | Page ground | `#f2f2ef` | `#0b0b0b` |
-| `--figure-card` | Framed card surface | `#fbfbfa` | `#131313` |
+| `--figure-card` | Control surface | `#fbfbfa` | `#131313` |
 | `--figure-text` | Caption and live readout ink | `#57575a` | `#a3a3a3` |
 | `--figure-strong` | Strong explanatory ink | `#18181a` | `#e6e6e6` |
 | `--figure-muted` | Hints, quiet labels, legend | `#8c8c90` | `#6e6e6e` |
@@ -28,7 +28,7 @@ The restraint applies to chrome, palette and line weight; it does not flatten th
 | `--figure-lit-top` | Selected upper face | `#ffffff` | `#262626` |
 | `--figure-lit-shade` | Selected side faces | `#eeeeeb` | `#1d1d1d` |
 | `--figure-hi` | Subject outlines | `#26262a` | `#d4d4d4` |
-| `--figure-mid` | Structural outlines and card frame | `#8a8a8f` | `#6a6a6a` |
+| `--figure-mid` | Structural outlines | `#8a8a8f` | `#6a6a6a` |
 | `--figure-lo` | Base outlines and minor ticks | `#b4b4b8` | `#3e3e3e` |
 | `--figure-faint` | Grooves, creases and quiet detail | `#d4d4d6` | `#2a2a2a` |
 | `--figure-lit` | Exactly one active accent | `#000000` | `#ffffff` |
@@ -43,11 +43,11 @@ The restraint applies to chrome, palette and line weight; it does not flatten th
 | `--figure-mono` | Technical labels and tabular readout font | `ui-monospace,"SF Mono",Menlo,Consolas,monospace` | `ui-monospace,"SF Mono",Menlo,Consolas,monospace` |
 | `--figure-lift` | Subtle inset/drop shadow | `inset 0 1px 0 0 #ffffff,0 0 0 1px #0000000f,0 1px 1px -.5px #0000000a,0 3px 3px -1.5px #0000000a,0 6px 6px -3px #0000000a,0 12px 12px -6px #0000000a` | `inset 0 1px 0 0 #ffffff0a,inset 0 0 0 1px #ffffff06,0 0 0 1px #00000026,0 1px 1px -.5px #00000014,0 3px 3px -1.5px #00000014,0 6px 6px -3px #00000014,0 12px 12px -6px #00000014` |
 
-The mono stack, weight and easing are identical in both themes. The lift shadow stays subtle; the card itself has a square hairline frame. Base/feet are lo, structure mid, subject hi, and exactly one lit accent (black in light, white in dark). True red/green/blue are for signals, never a rainbow series palette.
+The mono stack, weight and easing are identical in both themes. Keep lift shadows subtle on controls. Leave the visual itself unboxed. Base/feet are lo, structure mid, subject hi, and exactly one lit accent (black in light, white in dark). True red/green/blue are for signals, never a rainbow series palette.
 
-## Frame and controls
+## Layout and controls
 
-Use `plateHtml` from the sandbox kit, or reproduce its exact framing: Fig n top left; short mono uppercase title top right; interaction hint bottom left; mono tabular live readout bottom right. Legend keys and a concise true caption sit underneath the card. Keep legend plus caption under about 50 words; put the explanation/derivation in chat. At most one tiny engraved label is inside the machine. Native Step / Run / Reset buttons and parameter sliders have labels and visible focus. Use the same model for readout, part motion and caption. Ensure readout/hint wrap or stack at 390px without colliding. Reduced motion shows a meaningful still state with explicit stepping; stop loops while hidden/offscreen.
+Use `plateHtml` or draw directly on the page. Omit outer borders, shadows, card backgrounds, figure numbers, filenames and title bars. Supply a descriptive accessible name. Keep interaction hints at bottom left and mono tabular readouts at bottom right. Legend keys and a concise caption sit below the visual. Keep legend plus caption under about 50 words; put the explanation/derivation in chat. At most one tiny engraved label is inside the machine. Native Step / Run / Reset buttons and parameter sliders have labels and visible focus. Use the same model for readout, part motion and caption. Ensure readout/hint wrap or stack at 390px without colliding. Reduced motion shows a meaningful still state with explicit stepping; stop loops while hidden/offscreen.
 
 ## Widget compatibility aliases
 

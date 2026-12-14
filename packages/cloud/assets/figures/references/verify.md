@@ -275,7 +275,7 @@ window.requestAnimationFrame = (callback) => raf((now) => {
 - [ ] Monochrome unless colour is the subject.
 
 **Card and words**
-- [ ] `Fig n` / title / hint / live readout are in the corners, with legend keys and a caption under the card.
+- [ ] No outer box, figure number, filename or title bar. Hints, values and legend fit below the drawing.
 - [ ] Every number is true and comes from the model. The readout changes as things move, and its words and numbers come from the same instant: a phase word from the model next to a number from a lagging gauge reads `relief 85 bar` before the valve has cracked.
 - [ ] Text the machine displays fits its window at its widest string and is clipped to it.
 

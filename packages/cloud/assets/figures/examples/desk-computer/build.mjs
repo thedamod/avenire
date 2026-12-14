@@ -416,7 +416,6 @@ const css = `<style>
 const body =
   css +
   k.plateHtml({
-    fig: "Fig 2",
     title: "Desk computer",
     hint: "Type on it · click it to switch",
     readout: "on · 0 chars",

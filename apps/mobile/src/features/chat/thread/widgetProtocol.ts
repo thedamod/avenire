@@ -24,7 +24,7 @@ const escapeHtml = (value: string) => value.replaceAll("&", "&amp;").replaceAll(
 /** An opaque-origin allow-scripts iframe retains web WidgetFrame's isolation inside WKWebView. */
 export function widgetHostDocument(url: string, title: string, reducedMotion: boolean, html?: string): string {
   const theme = JSON.stringify(themeMessage).replaceAll("<", "\\u003c");
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#0e0e0e;width:100%;height:100%;overflow:hidden}iframe{display:block;width:100%;height:100%;border:0;color-scheme:normal}</style></head><body><script>
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#0b0b0b;width:100%;height:100%;overflow:hidden}iframe{display:block;width:100%;height:100%;border:0;color-scheme:dark}</style></head><body><script>
   const theme=${theme};
   window.addEventListener('message',function(event){
     const frame=document.getElementById('widget');

@@ -27,7 +27,7 @@ export function widgetTokenSheet(names: ReadonlyArray<string>): string {
     "- Hi/mid/lo/faint/lit: subject, structure, base, detail, one selected accent.",
     "- Halo plus halo-opacity: soft contact shadow. Dot: fasteners. Red/green/blue: signals only.",
     "- Weight: 0.6px hairlines; ease: cubic-bezier(.32,.72,0,1); mono: system stack; lift: subtle inset/drop shadow.",
-    "- Frame: Fig n top left, mono uppercase title top right, hint bottom left, mono live readout bottom right; legend and true caption below.",
+    "- Keep the visual borderless. Omit figure numbers, filenames and title bars. Place interaction hints, live values and a concise caption below.",
     "- --chart-1..6 are widget aliases for hi, mid, lo, red, green, blue. Pair colours with labels or patterns.",
     "- Widget semantic aliases (--background, --foreground, --card, --muted-foreground, --border etc.) use this palette; app UI retains its own colours.",
     "- Fonts: --font-sans (body), --font-serif (prose), --font-mono (technical labels).",
