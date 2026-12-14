@@ -23,7 +23,7 @@ import { ImageView } from "./ImageView";
 import { MediaView, YouTubeView } from "./MediaView";
 import { officeType } from "./office-type";
 import { Aside, CitedChip } from "./parts";
-import { hasOriginal, originLabel, savedOn } from "./reopen";
+import { hasOriginal, originLabel, savedOn } from "@avenire/client-logic/sources";
 import { useIsDesktop, useReopenFile } from "./useReopenFile";
 import { OpenOriginalContext } from "./ViewerDock";
 import { TextView, isReadableText } from "./TextView";

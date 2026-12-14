@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { lookupEntry, toolEntry } from "./toolParts.ts";
 import { combineRunActivity, groupWorkEntries } from "./workGroups.ts";
-import { groupWorkEntries as mobileGroups } from "../../../../../mobile/src/features/chat/thread/workGroups.ts";
 import type { ChatRow } from "./types.ts";
 
 describe("grouped activity", () => {
@@ -127,7 +126,7 @@ it("resolves the group after a successful retry while retaining the earlier diag
   expect(groups[0]?.calls[0]?.label).not.toBe("Looks good");
 });
 
-it("keeps mobile and web activity grouping consistent for historical and new results", () => {
+it("retains successful commands and failed previews in historical activity", () => {
   const entries = [
     toolEntry({ type: "tool-load_skill", toolCallId: "s", state: "output-available" }),
     toolEntry({
@@ -143,7 +142,7 @@ it("keeps mobile and web activity grouping consistent for historical and new res
       output: { ok: false },
     }),
   ];
-  expect(mobileGroups(entries)).toEqual(groupWorkEntries(entries));
+  expect(groupWorkEntries(entries).map(({ status }) => status)).toEqual(["done", "error"]);
 });
 
 it("uses a neutral collapsed label for an unresolved attempt and keeps its diagnostic", () => {
@@ -153,11 +152,9 @@ it("uses a neutral collapsed label for an unresolved attempt and keeps its diagn
     state: "output-error",
     errorText: "Session unavailable",
   });
-  for (const group of [groupWorkEntries, mobileGroups]) {
-    const result = group([entry]);
-    expect(result[0]).toMatchObject({ label: "Sandbox activity", status: "error" });
-    expect(result[0]?.calls[0]).toMatchObject({ status: "error", detail: "Session unavailable" });
-  }
+  const result = groupWorkEntries([entry]);
+  expect(result[0]).toMatchObject({ label: "Sandbox activity", status: "error" });
+  expect(result[0]?.calls[0]).toMatchObject({ status: "error", detail: "Session unavailable" });
 });
 
 it("shows ongoing recovery without letting a different tool clear the failed attempt", () => {
@@ -170,16 +167,17 @@ it("shows ongoing recovery without letting a different tool clear the failed att
     }),
     toolEntry({ type: "tool-sandbox_write", toolCallId: "write", state: "output-available" }),
   ];
-  for (const group of [groupWorkEntries, mobileGroups]) {
-    expect(group(entries)[0]).toMatchObject({ status: "error", label: "Sandbox activity" });
-    const retry = toolEntry({
-      type: "tool-sandbox_exec",
-      toolCallId: "retry",
-      state: "input-available",
-    });
-    expect(group([...entries, retry])[0]).toMatchObject({
-      status: "running",
-      label: "Working in the sandbox",
-    });
-  }
+  expect(groupWorkEntries(entries)[0]).toMatchObject({
+    status: "error",
+    label: "Sandbox activity",
+  });
+  const retry = toolEntry({
+    type: "tool-sandbox_exec",
+    toolCallId: "retry",
+    state: "input-available",
+  });
+  expect(groupWorkEntries([...entries, retry])[0]).toMatchObject({
+    status: "running",
+    label: "Working in the sandbox",
+  });
 });

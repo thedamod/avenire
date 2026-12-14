@@ -11,15 +11,15 @@ import type { ScreenProps } from "../../navigation";
 import { useApi } from "../../state/api";
 import { Composer, EmptyState, ErrorState, errorMessage, GlassHeader, Icon, IconButton, Screen, SkeletonRow } from "../../ui";
 import { ApprovalTray } from "./thread/ApprovalTray";
-import type { Citation } from "./thread/citations";
+import type { Citation } from "@avenire/client-logic/chat/citations";
 import { latestRunId, useReport, useThread } from "./thread/data";
 import { FileChangesTray } from "./thread/FileChangesTray";
 import { MessageList, type ReportPresentation } from "./thread/MessageList";
 import { QuestionTray } from "./thread/QuestionTray";
 import { cloudChanges, liveChanges, reportOutputs, runDate, type FileChange, type OutputItem } from "./thread/report";
-import { pendingRequests, type PendingApproval, type PendingQuestion } from "./thread/requests";
+import { pendingRequests, type PendingApproval, type PendingQuestion } from "@avenire/client-logic/chat/requests";
 import { ErrorTray, ThreadTray, TrayButton, TrayRow } from "./thread/ThreadTray";
-import { asToolPart, field, text, toolName } from "./thread/toolParts";
+import { asToolPart, field, text, toolName } from "@avenire/client-logic/chat/toolParts";
 
 /** The composer wrapper's 8pt top padding plus the 16pt of tray that sits behind the composer. */
 const TRAY_TUCK = 24;

@@ -1,3 +1,4 @@
+import { useBotEditor, colorLabels } from "@avenire/client-logic/use-bot-editor";
 import {
   adornment,
   busyEyes,
@@ -6,8 +7,8 @@ import {
   newBot,
   type Bot,
 } from "@avenire/client-runtime/bots";
-import { profiles, botColors, botShapes, accessories } from "@avenire/contracts";
-import { call, invalidate } from "@avenire/client-runtime/rpc";
+import { botColors, botShapes, accessories } from "@avenire/contracts";
+import { invalidate } from "@avenire/client-runtime/rpc";
 import { generateId } from "ai";
 import { useState } from "react";
 import { Animated, StyleSheet, Switch, TextInput, View } from "react-native";
@@ -118,23 +119,16 @@ export function BotEditor({
   onSave: (bot: Bot) => void;
   onCancel: () => void;
 }) {
-  const [bot, set] = useState(initial);
-  const [pending, busy] = useState(false);
-  const [error, report] = useState("");
   const api = useApi();
-
-  const save = async () => {
-    if (!bot.name.trim() || pending) return;
-    busy(true);
-    try {
-      const settings = await call(api, (c) => c["settings.update"]({ bot }));
+  const { bot, set, save, canSave, pending, error } = useBotEditor(
+    api,
+    initial,
+    (profile) => {
       invalidate(api, ["settings"]);
-      onSave(profiles(settings).find((b) => b.id === bot.id)!);
-    } catch (e) {
-      report(errorMessage(e));
-      busy(false);
-    }
-  };
+      onSave(profile);
+    },
+    errorMessage,
+  );
   function options(key: "color" | "shape" | "accessory", values: readonly string[]) {
     return (
       <View style={s.row}>
@@ -146,9 +140,7 @@ export function BotEditor({
               key={value}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={
-                key === "color" ? ["Jade", "Violet", "Coral", "Sky", "Honey", "Rose"][index] : value
-              }
+              accessibilityLabel={key === "color" ? colorLabels[index] : value}
               onPress={() => set(preview)}
               style={[s.choice, active && { borderColor: colors.fg }]}
             >
@@ -202,7 +194,7 @@ export function BotEditor({
           <Text>Cancel</Text>
         </Pressable>
         <Text variant="rowTitle">{initial.name ? "Edit bot" : "New bot"}</Text>
-        <Pressable disabled={pending || !bot.name.trim()} onPress={() => void save()}>
+        <Pressable disabled={!canSave} onPress={() => void save()}>
           <Text color={bot.name.trim() ? "accent" : "fg-3"}>
             {pending ? "Saving…" : initial.name ? "Save" : "Create"}
           </Text>

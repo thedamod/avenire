@@ -6,27 +6,13 @@ import type { CloudRun } from "@avenire/contracts";
 import { ArrowRight, ChevronRight, Moon } from "lucide-react";
 import { useQuery } from "~/lib/rpc";
 import { NightSky } from "~/components/app/NightSky";
-import { runTime } from "~/features/tasks/activity";
-
-const DAY = 24 * 60 * 60 * 1000;
-
-/** The run the toast talks about: the latest one that finished in the last 24 hours. */
-export function pickToastRun(runs: readonly CloudRun[] | undefined, now = Date.now()) {
-  const recent = (runs ?? [])
-    .filter((run) => run.finishedAt && now - Date.parse(run.finishedAt) < DAY)
-    .filter(
-      (run) => (run.status === "succeeded" && run.assets.length > 0) || run.status === "failed",
-    )
-    .sort((a, b) => runTime(b).localeCompare(runTime(a)));
-  return recent[0];
-}
-
+import { recentToastRun } from "@avenire/client-logic/activity";
 /**
  * Persistent banner on home: what Ruth made overnight (01 / M01), or a calm grey note when
  * the run didn't finish (03 / M02). Quiet days show nothing.
  */
 export function MorningToast({ runs }: { runs: readonly CloudRun[] | undefined }) {
-  const run = useMemo(() => pickToastRun(runs), [runs]);
+  const run = useMemo(() => recentToastRun(runs), [runs]);
   // Animate only when the runs land after home painted; a cached visit shows it in place.
   const [late] = useState(() => runs === undefined);
   if (!run) return null;

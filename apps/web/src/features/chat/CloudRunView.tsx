@@ -6,8 +6,8 @@ import { CLOUD_RUN_PATH, type CloudRunRequest } from "@avenire/contracts";
 import { DefaultChatTransport } from "ai";
 import { useMemo, useRef, useState } from "react";
 
-import { collectCitations } from "./logic/citations.ts";
-import { deriveRows } from "./logic/rows.ts";
+import { collectCitations } from "@avenire/client-logic/chat/citations";
+import { deriveRows } from "@avenire/client-logic/chat/rows";
 import { CitationContext } from "./markdown/Markdown.tsx";
 import { useWidgetTheme } from "./pageContext.ts";
 import { TimelineContext, TimelineRow, type TimelineActions } from "./timeline/TimelineRows.tsx";

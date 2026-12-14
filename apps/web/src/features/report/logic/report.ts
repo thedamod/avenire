@@ -19,7 +19,7 @@ import type {
   PendingApproval,
 } from "@avenire/contracts";
 
-import { asToolPart, field, text, toolName } from "../../chat/logic/toolParts.ts";
+import { asToolPart, field, text, toolName } from "@avenire/client-logic/chat/toolParts";
 import type { CitationTarget } from "../../sources/citation.ts";
 
 export interface PublishedFile {

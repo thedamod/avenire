@@ -210,3 +210,104 @@ export function verdict(quiz: Quiz, progress: QuizProgress): string {
 }
 
 export const LETTERS = "ABCDEFGH";
+
+export function readProgress(value: string | null, quiz: Quiz): QuizProgress {
+  if (!value) return NEW_PROGRESS;
+  try {
+    const raw = JSON.parse(value) as Partial<QuizProgress>;
+    const answers: Record<string, number> = {};
+    for (const question of quiz.questions) {
+      const answer = raw.answers?.[question.id];
+      if (
+        typeof answer === "number" &&
+        Number.isInteger(answer) &&
+        answer >= 0 &&
+        answer < question.choices.length
+      )
+        answers[question.id] = answer;
+    }
+    // Never restore a score or advance past a question that has not been answered.
+    const requested =
+      typeof raw.current === "number" && Number.isInteger(raw.current)
+        ? Math.max(0, Math.min(raw.current, quiz.questions.length))
+        : 0;
+    const firstUnanswered = quiz.questions.findIndex(
+      (question, index) => index < requested && answers[question.id] === undefined,
+    );
+    return {
+      answers,
+      current: firstUnanswered >= 0 ? firstUnanswered : requested,
+      startedAt:
+        typeof raw.startedAt === "number" && Number.isFinite(raw.startedAt) ? raw.startedAt : null,
+      finishedAt:
+        typeof raw.finishedAt === "number" && Number.isFinite(raw.finishedAt)
+          ? raw.finishedAt
+          : null,
+      retried: Array.isArray(raw.retried)
+        ? raw.retried.filter(
+            (id) => typeof id === "string" && quiz.questions.some((question) => question.id === id),
+          )
+        : [],
+    };
+  } catch {
+    return NEW_PROGRESS;
+  }
+}
+
+export function chooseAnswer(
+  progress: QuizProgress,
+  question: QuizQuestion,
+  choice: number,
+  now = Date.now(),
+): QuizProgress {
+  if (
+    progress.answers[question.id] !== undefined ||
+    !Number.isInteger(choice) ||
+    choice < 0 ||
+    choice >= question.choices.length
+  )
+    return progress;
+  return {
+    ...progress,
+    startedAt: progress.startedAt ?? now,
+    answers: { ...progress.answers, [question.id]: choice },
+  };
+}
+
+export function advanceQuiz(quiz: Quiz, progress: QuizProgress, now = Date.now()): QuizProgress {
+  const question = quiz.questions[progress.current];
+  if (!question || progress.answers[question.id] === undefined) return progress;
+  let current = progress.current + 1;
+  while (
+    current < quiz.questions.length &&
+    progress.answers[quiz.questions[current]!.id] !== undefined
+  )
+    current++;
+  return { ...progress, current, finishedAt: current === quiz.questions.length ? now : null };
+}
+
+export function quizReview(quiz: Quiz, progress: QuizProgress) {
+  const missed = quiz.questions
+    .map((item, index) => ({ item, index }))
+    .filter(
+      ({ item }) =>
+        progress.answers[item.id] !== undefined && progress.answers[item.id] !== item.answer,
+    );
+  const followUp = missed.length
+    ? `I took the quiz and missed ${missed.map(({ item, index }) => `Q${index + 1} (${item.topic ?? item.question})`).join(", ")}. Walk me through what I got wrong.`
+    : "I got everything right on the quiz. Give me three harder questions on the same material.";
+  function retryMissed(current: QuizProgress): QuizProgress {
+    if (!missed.length) return current;
+    const answers = { ...current.answers };
+    const ids = missed.map(({ item }) => item.id);
+    for (const id of ids) delete answers[id];
+    return {
+      ...current,
+      answers,
+      current: missed[0]!.index,
+      finishedAt: null,
+      retried: [...new Set([...current.retried, ...ids])],
+    };
+  }
+  return { missed, followUp, retryMissed };
+}

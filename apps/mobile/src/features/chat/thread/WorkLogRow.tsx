@@ -13,8 +13,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { colors, motion } from "../../../theme/tokens";
 import { Icon, Pressable, Text, type IconName } from "../../../ui";
-import type { WorkEntry, WorkIcon } from "./types";
-import { activitySummary, groupWorkEntries } from "./workGroups";
+import type { WorkEntry, WorkIcon } from "@avenire/client-logic/chat/types";
+import { activitySummary, groupWorkEntries } from "@avenire/client-logic/chat/workGroups";
 
 const icons: Record<WorkIcon, IconName> = {
   search: "search",

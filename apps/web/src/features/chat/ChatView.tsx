@@ -19,10 +19,10 @@ import { draftChat, dropThreadChat, threadChat, type ThreadChat } from "./chatSt
 import { ChatComposer, type ComposerSubmission } from "./composer/ChatComposer.tsx";
 import { scopeWith } from "./composer/CompactComposer.tsx";
 import { useKeyboardInset } from "./composer/useKeyboardInset.ts";
-import { collectCitations, type CitationMap } from "./logic/citations.ts";
-import { pendingRequests, type PendingApproval } from "./logic/requests.ts";
-import { createRowsDeriver } from "./logic/rows.ts";
-import type { DeriveRowsInput } from "./logic/types.ts";
+import { collectCitations, type CitationMap } from "@avenire/client-logic/chat/citations";
+import { pendingRequests, type PendingApproval } from "@avenire/client-logic/chat/requests";
+import { createRowsDeriver } from "@avenire/client-logic/chat/rows";
+import type { DeriveRowsInput } from "@avenire/client-logic/chat/types";
 import { CitationContext } from "./markdown/Markdown.tsx";
 import { measurePage, useWidgetTheme } from "./pageContext.ts";
 import { MessagesTimeline } from "./timeline/MessagesTimeline.tsx";

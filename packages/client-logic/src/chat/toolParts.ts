@@ -323,7 +323,7 @@ export function toolEntry(part: LooseToolPart): WorkEntry {
 
 /** Sandbox paths are long; the work log shows the file name. */
 function fileName(path: string | undefined): string | undefined {
-  return path?.split("/").filter(Boolean).at(-1);
+  return path?.split("/").findLast(Boolean);
 }
 
 /** The muted one-liner a request (approval or question) leaves in the thread. */

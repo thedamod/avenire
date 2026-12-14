@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApi, useQuery } from "~/lib/rpc";
 
 import { useCloudRun } from "~/features/chat/CloudRunView";
-import { parseQuiz, type Quiz } from "./logic/quiz.ts";
+import { parseQuiz, type Quiz } from "@avenire/client-logic/quiz";
 import { runPhase, runProducts } from "./logic/report.ts";
 
 /**

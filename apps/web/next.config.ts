@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     "@avenire/ai",
     "@avenire/auth",
+    "@avenire/client-logic",
     "@avenire/client-runtime",
     "@avenire/cloud",
     "@avenire/contracts",

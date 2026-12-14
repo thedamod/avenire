@@ -2,7 +2,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { colors } from "../../../theme/tokens";
 import { Icon, Text } from "../../../ui";
-import { splitChoice, type PendingQuestion } from "./requests";
+import { splitChoice, type PendingQuestion } from "@avenire/client-logic/chat/requests";
 import { ThreadTray, TrayButton, TrayRow } from "./ThreadTray";
 
 /** Parent keys this by toolCallId, so a subsequent question starts with no stale choice. */

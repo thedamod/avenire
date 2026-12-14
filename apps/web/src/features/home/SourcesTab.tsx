@@ -43,7 +43,7 @@ import {
   type IngestionState,
 } from "~/features/library/ingestion";
 import type { Selection } from "~/features/library/useSelection";
-import { hasOriginal, originLabel, savedOn } from "~/features/sources/reopen";
+import { hasOriginal, originLabel, savedOn } from "@avenire/client-logic/sources";
 import { useIsDesktop, useReopenFile } from "~/features/sources/useReopenFile";
 import { useLocalSet } from "~/lib/localSet";
 import { formatTimestamp } from "~/lib/time";

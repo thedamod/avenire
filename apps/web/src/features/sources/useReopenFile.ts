@@ -5,7 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { call } from "@avenire/client-runtime/rpc";
 import { useApi } from "~/lib/rpc";
-import { reopenFile, type ReopenFile } from "./reopen";
+import { type ReopenFile } from "@avenire/client-logic/sources";
+import { reopenFile } from "./reopen";
 
 const subscribe = () => () => {};
 /** True inside the desktop shell; false on the server and in a browser. */

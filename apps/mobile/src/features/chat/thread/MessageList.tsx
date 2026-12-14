@@ -17,12 +17,12 @@ import {
   Text,
 } from "../../../ui";
 import { AssistantMessage } from "./AssistantMessage";
-import { collectCitations, type Citation, type CitationMap } from "./citations";
+import { collectCitations, type Citation, type CitationMap } from "@avenire/client-logic/chat/citations";
 import { FigureFrame } from "./FigureFrame";
 import { OutputButtons } from "./OutputButtons";
 import type { OutputItem } from "./report";
-import { deriveRows } from "./rows";
-import type { ChatRow, MediaItem, TurnTiming } from "./types";
+import { deriveRows } from "@avenire/client-logic/chat/rows";
+import type { ChatRow, MediaItem, TurnTiming } from "@avenire/client-logic/chat/types";
 import { UserBubble } from "./UserBubble";
 import { VideoTile } from "./VideoTile";
 import { WidgetView } from "./WidgetView";

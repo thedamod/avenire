@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { currentRailItem, railIndexAtPointer, timelineRailItems } from "./timelineRail.ts";
-import type { ChatRow } from "./types.ts";
+import type { ChatRow } from "@avenire/client-logic/chat/types";
 
 const user = (id: string, text: string): ChatRow => ({
   kind: "user",

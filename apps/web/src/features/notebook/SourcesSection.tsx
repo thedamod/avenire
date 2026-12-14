@@ -14,7 +14,7 @@ import { useLongPress } from "~/features/library/useSelection";
 import { PresenceRows } from "~/features/library/PresenceRows";
 import { ingestionState, type IngestionState } from "~/features/library/ingestion";
 import type { Selection } from "~/features/library/useSelection";
-import { originLabel, savedOn } from "~/features/sources/reopen";
+import { originLabel, savedOn } from "@avenire/client-logic/sources";
 import { formatTimestamp } from "~/lib/time";
 import { EmptyLine, SectionHeading } from "./parts";
 

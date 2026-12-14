@@ -1,4 +1,4 @@
-import type { ChatRow } from "./types.ts";
+import type { ChatRow } from "@avenire/client-logic/chat/types";
 
 export interface TimelineRailItem {
   readonly id: string;

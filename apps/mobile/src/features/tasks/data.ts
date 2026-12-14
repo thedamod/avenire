@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useLiveRuns } from "@avenire/client-logic/activity";
+import { useRef, useState } from "react";
 import { useIsFocused } from "@react-navigation/native";
 import { call } from "@avenire/client-runtime/rpc";
 import type { CloudRun, CloudTask, CloudTaskId } from "@avenire/contracts";
@@ -18,7 +19,7 @@ export function useBotActivity() {
   const threads = useQuery((client) => client["ruth.listThreads"](), "library-threads");
   const runs = useQuery((client) => client["cloud.listRuns"]({ limit: 50 }), "tasks-cloud-runs");
   const tasks = useTasks();
-  useLiveRuns(runs.data, runs.refetch);
+  useLiveRuns(runs.data, runs.refetch, useIsFocused());
   return { threads, runs, tasks };
 }
 export function useTaskActivity() {
@@ -38,17 +39,8 @@ export function useTaskDetail(taskId: CloudTaskId) {
     `task-detail-runs-${taskId}`,
   );
   const folders = useQuery((client) => client["library.listFolders"](), "task-detail-folders");
-  useLiveRuns(runs.data, runs.refetch);
+  useLiveRuns(runs.data, runs.refetch, useIsFocused());
   return { tasks, runs, folders, threads, cloudThread: threads.data?.find((thread) => thread.kind === "ruth-cloud"), task: tasks.data?.find((task) => task.id === taskId) };
-}
-function useLiveRuns(runs: readonly CloudRun[] | undefined, refetch: () => Promise<unknown>) {
-  const focused = useIsFocused();
-  const live = runs?.some((run) => ["scheduled", "running", "provisioning"].includes(run.status));
-  useEffect(() => {
-    if (!focused || !live) return;
-    const timer = setInterval(() => void refetch(), 8_000);
-    return () => clearInterval(timer);
-  }, [focused, live, refetch]);
 }
 export function useTaskActions(onChanged: () => void) {
   const api = useApi();
@@ -112,9 +104,7 @@ export function useTaskFollowUp() {
     );
 }
 
-export function runTime(run: CloudRun) {
-  return run.finishedAt ?? run.startedAt ?? run.scheduledFor;
-}
+export { runTime } from "@avenire/client-logic/activity";
 export function runDuration(run: CloudRun) {
   if (!run.startedAt) return null;
   const seconds = Math.max(

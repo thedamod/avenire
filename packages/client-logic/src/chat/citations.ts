@@ -14,6 +14,7 @@ export interface Citation {
   readonly page: number | null;
   readonly startSec: number | null;
   readonly slide: number | null;
+  readonly region?: { x: number; y: number; width: number; height: number } | undefined;
 }
 
 export type CitationMap = ReadonlyMap<string, Citation>;
@@ -34,7 +35,26 @@ function fromChunk(chunk: unknown): Citation | null {
     page: num(field(location, "page")),
     startSec: num(field(location, "startSec")),
     slide: num(field(location, "slide")),
+    region: regionOf(field(location, "region")),
   };
+}
+
+function regionOf(value: unknown) {
+  const x = field(value, "x"),
+    y = field(value, "y"),
+    width = field(value, "width"),
+    height = field(value, "height");
+  return typeof x === "number" &&
+    typeof y === "number" &&
+    typeof width === "number" &&
+    typeof height === "number" &&
+    [x, y, width, height].every(Number.isFinite) &&
+    x >= 0 &&
+    y >= 0 &&
+    width > 0 &&
+    height > 0
+    ? { x, y, width, height }
+    : undefined;
 }
 
 /** Every chunk the thread's search/read calls returned, by chunk id. */

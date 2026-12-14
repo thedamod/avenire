@@ -12,10 +12,10 @@ import { Tabs, TabsList, TabsTrigger } from "@avenire/ui/components/tabs";
 import { PageColumn, PageHeader } from "~/components/app";
 import { ErrorRow, ListSkeleton } from "~/features/home/states";
 import { useQuery } from "~/lib/rpc";
-import { daysAgo } from "~/lib/time";
+import { activityList, type ActivityFilter as Filter } from "@avenire/client-logic/activity";
 import { TaskContextMenu } from "./TaskContextMenu";
 import { ActivityList } from "./ActivityList";
-import { useActivity, type ActivityItem } from "./activity";
+import { useActivity } from "./activity";
 import { RoutineDialog } from "./RoutineDialog";
 import {
   describeSchedule,
@@ -23,8 +23,6 @@ import {
   fromRules,
   nextRunLabel,
 } from "@avenire/client-runtime/schedule";
-
-type Filter = "all" | "chats" | "overnight" | "scheduled";
 
 function parseFilter(value: string | null): Filter {
   return value === "chats" || value === "overnight" || value === "scheduled" ? value : "all";
@@ -52,45 +50,13 @@ export function TasksPage() {
     () => new Map((folders.data ?? []).map((folder) => [folder.id, folder] as const)),
     [folders.data],
   );
-  const pendingByRun = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const approval of approvals.data ?? [])
-      if (approval.status === "pending")
-        counts.set(approval.runId, (counts.get(approval.runId) ?? 0) + 1);
-    return counts;
-  }, [approvals.data]);
-
-  // Runs have no live projection: poll while one is in flight.
-  const live = activity.runs.data?.some(
-    (run) => run.status === "running" || run.status === "provisioning",
+  const { groups, tasks, pendingByRun, counts, query } = activityList(
+    activity.items ?? [],
+    activity.tasks.data ?? [],
+    approvals.data ?? [],
+    filter,
+    needle,
   );
-  const refetchRuns = activity.runs.refetch;
-  useEffect(() => {
-    if (!live) return;
-    const timer = setInterval(() => void refetchRuns(), 10_000);
-    return () => clearInterval(timer);
-  }, [live, refetchRuns]);
-
-  const query = needle.trim().toLowerCase();
-  const items = (activity.items ?? []).filter(
-    (item) =>
-      (filter === "all" ||
-        (filter === "chats"
-          ? item.kind === "chat"
-          : filter === "overnight" && item.kind === "run")) &&
-      (!query || item.title.toLowerCase().includes(query)),
-  );
-  const tasks = (activity.tasks.data ?? []).filter(
-    (task) =>
-      (filter === "all" || filter === "scheduled") &&
-      (!query || task.title.toLowerCase().includes(query)),
-  );
-  const counts = {
-    all: (activity.items?.length ?? 0) + (activity.tasks.data?.length ?? 0),
-    chats: activity.items?.filter((item) => item.kind === "chat").length ?? 0,
-    overnight: activity.items?.filter((item) => item.kind === "run").length ?? 0,
-    scheduled: activity.tasks.data?.length ?? 0,
-  };
 
   const setFilter = (next: string) =>
     router.replace(next === "all" ? pathname : `${pathname}?filter=${next}`, { scroll: false });
@@ -98,8 +64,6 @@ export function TasksPage() {
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
   }, [searchOpen]);
-
-  const groups = groupByTime(items);
 
   return (
     <main className="pb-[calc(48px+env(safe-area-inset-bottom))]">
@@ -284,17 +248,6 @@ export function TasksPage() {
 
 function filterLabel(filter: Filter) {
   return { all: "All", chats: "Chats", overnight: "Overnight", scheduled: "Routines" }[filter];
-}
-
-function groupByTime(items: readonly ActivityItem[]): [string, ActivityItem[]][] {
-  const groups = new Map<string, ActivityItem[]>();
-  for (const item of items) {
-    const days = daysAgo(item.at);
-    const label =
-      days <= 0 ? "Today" : days < 7 ? "This week" : days < 31 ? "This month" : "Earlier";
-    groups.set(label, [...(groups.get(label) ?? []), item]);
-  }
-  return [...groups];
 }
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {

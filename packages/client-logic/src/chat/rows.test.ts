@@ -1,7 +1,6 @@
 import type { RuthUIMessage } from "@avenire/ai/message-types";
 import { describe, expect, it } from "vite-plus/test";
 import { createRowsDeriver, deriveRows, stabilizeRows } from "./rows.ts";
-import { deriveRows as mobileRows } from "../../../../../mobile/src/features/chat/thread/rows.ts";
 import type { DeriveRowsInput } from "./types.ts";
 
 const user = (id: string, text: string) =>
@@ -143,16 +142,13 @@ describe("deriveRows", () => {
         ],
         { status },
       );
-      for (const derive of [deriveRows, mobileRows]) {
-        const rows = derive(state);
-        expect(rows.filter((row) => row.kind === "error")).toHaveLength(0);
-        const work = rows.find((row) => row.kind === "work");
-        expect(work?.entries.flatMap((entry) => entry.calls)).toMatchObject([
-          { id: "failed-figure", status: "error", detail: "Preview timed out" },
-          { id: "failed-command", status: "error", detail: "Session unavailable" },
-        ]);
-      }
-      expect(mobileRows(state)).toEqual(deriveRows(state));
+      const rows = deriveRows(state);
+      expect(rows.filter((row) => row.kind === "error")).toHaveLength(0);
+      const work = rows.find((row) => row.kind === "work");
+      expect(work?.entries.flatMap((entry) => entry.calls)).toMatchObject([
+        { id: "failed-figure", status: "error", detail: "Preview timed out" },
+        { id: "failed-command", status: "error", detail: "Session unavailable" },
+      ]);
     },
   );
 
@@ -161,9 +157,7 @@ describe("deriveRows", () => {
       status: "error",
       error: "Connection lost",
     });
-    for (const derive of [deriveRows, mobileRows]) {
-      expect(derive(state).at(-1)).toMatchObject({ kind: "error", text: "Connection lost" });
-    }
+    expect(deriveRows(state).at(-1)).toMatchObject({ kind: "error", text: "Connection lost" });
   });
 
   it("shows a thinking row while a turn has no visible output and keeps requests unfolded", () => {

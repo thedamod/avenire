@@ -16,7 +16,7 @@ import {
 import Link from "next/link";
 import { createContext, memo, useContext, useState } from "react";
 
-import type { ChatRow, MediaItem } from "../logic/types.ts";
+import type { ChatRow, MediaItem } from "@avenire/client-logic/chat/types";
 import { ChatMarkdown } from "../markdown/Markdown.tsx";
 import { Elapsed, formatDuration } from "./Elapsed.tsx";
 import { ToolActivity } from "./ToolActivity.tsx";

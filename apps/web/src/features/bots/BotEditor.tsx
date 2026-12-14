@@ -1,7 +1,8 @@
 "use client";
 
+import { useBotEditor, colorLabels } from "@avenire/client-logic/use-bot-editor";
 import { type Bot, newBot, shapePaths, accessoryPaths } from "@avenire/client-runtime/bots";
-import { call } from "@avenire/client-runtime/rpc";
+
 import { profiles, botColors, botShapes, accessories } from "@avenire/contracts";
 import { Switch } from "@avenire/ui/components/switch";
 import { generateId } from "ai";
@@ -23,24 +24,16 @@ export function BotEditor({
   onSave: (bot: Bot) => void;
   onCancel: () => void;
 }) {
-  const [bot, set] = useState(initial);
-  const [pending, busy] = useState(false);
-  const [error, report] = useState("");
-  const api = useApi();
   const { setData, data } = useSettings();
-  const save = async () => {
-    if (!bot.name.trim() || pending) return;
-    busy(true);
-    report("");
-    try {
-      const settings = await call(api, (c) => c["settings.update"]({ bot }));
+  const { bot, set, save, canSave, pending, error } = useBotEditor(
+    useApi(),
+    initial,
+    (profile, settings) => {
       setData((prev) => (prev ? { ...prev, settings } : prev));
-      onSave(profiles(settings).find((b) => b.id === bot.id)!);
-    } catch (e) {
-      report(errorMessage(e));
-      busy(false);
-    }
-  };
+      onSave(profile);
+    },
+    errorMessage,
+  );
   const owner = profiles(data?.settings)[0]!;
   return (
     <form
@@ -55,10 +48,7 @@ export function BotEditor({
           Cancel
         </button>
         <strong>{initial.name ? "Edit bot" : "New bot"}</strong>
-        <button
-          className="font-semibold disabled:opacity-40"
-          disabled={pending || !bot.name.trim()}
-        >
+        <button className="font-semibold disabled:opacity-40" disabled={!canSave}>
           {pending ? "Saving…" : initial.name ? "Save" : "Create"}
         </button>
       </div>
@@ -100,7 +90,7 @@ export function BotEditor({
             <button
               key={color}
               type="button"
-              aria-label={["Jade", "Violet", "Coral", "Sky", "Honey", "Rose"][i]}
+              aria-label={colorLabels[i]}
               aria-pressed={color === bot.color}
               onClick={() => set({ ...bot, color })}
             >

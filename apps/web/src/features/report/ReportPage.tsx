@@ -29,11 +29,11 @@ import { draftChat, threadChat, type ThreadChat } from "~/features/chat/chatStor
 import { ChatComposer, type ComposerSubmission } from "~/features/chat/composer/ChatComposer";
 import { scopeWith } from "~/features/chat/composer/CompactComposer";
 import { useKeyboardInset } from "~/features/chat/composer/useKeyboardInset";
-import { collectCitations } from "~/features/chat/logic/citations";
-import { pendingRequests, type PendingApproval } from "~/features/chat/logic/requests";
-import { createRowsDeriver } from "~/features/chat/logic/rows";
-import { combineRunActivity } from "~/features/chat/logic/workGroups";
-import type { ChatRow, DeriveRowsInput, MediaItem } from "~/features/chat/logic/types";
+import { collectCitations } from "@avenire/client-logic/chat/citations";
+import { pendingRequests, type PendingApproval } from "@avenire/client-logic/chat/requests";
+import { createRowsDeriver } from "@avenire/client-logic/chat/rows";
+import { combineRunActivity } from "@avenire/client-logic/chat/workGroups";
+import type { ChatRow, DeriveRowsInput, MediaItem } from "@avenire/client-logic/chat/types";
 import { ChatMarkdown, CitationContext } from "~/features/chat/markdown/Markdown";
 import { measurePage, useWidgetTheme } from "~/features/chat/pageContext";
 import { Elapsed, formatDuration } from "~/features/chat/timeline/Elapsed";
@@ -688,9 +688,7 @@ function ReportWorkspace({
                     className="h-[calc(100dvh-56px)] max-h-none gap-0 bg-sheet"
                   >
                     <SheetTitle className="sr-only">Made overnight</SheetTitle>
-                    <SheetDescription className="sr-only">
-                      What Ava made overnight
-                    </SheetDescription>
+                    <SheetDescription className="sr-only">What Ava made overnight</SheetDescription>
                     <OutputPane
                       variant="sheet"
                       tabs={tabs}

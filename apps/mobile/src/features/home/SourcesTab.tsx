@@ -1,9 +1,10 @@
+import {sourceState, type SourceState} from "@avenire/client-logic/ingestion";
 import { Fragment, useState } from "react";
 import { Alert, Linking, ScrollView, StyleSheet, View } from "react-native";
 import type { FileId, Folder, LibraryFile } from "@avenire/contracts";
 import { call } from "@avenire/client-runtime/rpc";
 import { useApi } from "../../state/api";
-import { originLabel, phoneReopen, savedOn } from "../sources/reopen";
+import { originLabel, portableReopen, savedOn } from "@avenire/client-logic/sources";
 import {
   Button,
   Chip,
@@ -20,10 +21,8 @@ import {
 import {
   coverColors,
   relativeTime,
-  sourceState,
   timestamp,
   useSourceJobs,
-  type SourceState,
 } from "./data";
 
 type Filter = "all" | "unfiled" | "pdf" | "video" | "web" | "image";
@@ -162,7 +161,7 @@ export function SourcesTab({
     const needsAction = state && !processingState;
     // The page in the browser, so the student can log in there and capture it again.
     const openOriginal = async () => {
-      const plan = phoneReopen(file);
+      const plan = portableReopen(file);
       if (plan._tag !== "OpenUrl") return onOpen(file);
       await Linking.openURL(plan.url);
       void call(api, (client) =>

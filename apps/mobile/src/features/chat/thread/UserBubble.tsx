@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import { Text } from "../../../ui";
-import type { AttachmentChip } from "./types";
+import type { AttachmentChip } from "@avenire/client-logic/chat/types";
 
 export function UserBubble({ text, attachments = [] }: { text: string; attachments?: readonly AttachmentChip[] }) {
   return <View style={{ alignItems: "flex-end", paddingLeft: 48 }}>

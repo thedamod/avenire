@@ -14,7 +14,7 @@ import {
   type ReactNode,
 } from "react";
 
-import type { ChatRow } from "../logic/types.ts";
+import type { ChatRow } from "@avenire/client-logic/chat/types";
 import {
   currentRailItem,
   timelineRailItems,

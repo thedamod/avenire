@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { FileId, IngestionJobId, type IngestionJob } from "@avenire/contracts";
-import { ingestionState, isPublishedPartialRetry, type AccessFile } from "./ingestionState";
+import { ingestionState, isPublishedPartialRetry, type AccessFile } from "./ingestion.ts";
 
 const partial: IngestionJob = {
   id: IngestionJobId.make("job"),

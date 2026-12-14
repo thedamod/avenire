@@ -1,15 +1,12 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { FileId, type CaptureOrigin } from "@avenire/contracts";
+import { hasOriginal, originLabel, savedOn, type ReopenFile } from "@avenire/client-logic/sources";
 import {
   browserReopen,
-  hasOriginal,
-  originLabel,
   REOPEN_CHANGED,
   REOPEN_MISSING,
   reopenFile,
-  savedOn,
   type ReopenEnv,
-  type ReopenFile,
 } from "./reopen";
 
 const id = FileId.make("0b6f6a8e-3c1f-4f55-9a52-3e0e6d0f6a11");

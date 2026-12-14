@@ -14,8 +14,12 @@ import { routineApproval } from "@avenire/client-runtime/bots";
 import { CalendarClock, AlertCircle, CircleHelp, FilePen, FileText, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { splitChoice, type PendingApproval, type PendingQuestion } from "../logic/requests.ts";
-import { field, quote, text } from "../logic/toolParts.ts";
+import {
+  splitChoice,
+  type PendingApproval,
+  type PendingQuestion,
+} from "@avenire/client-logic/chat/requests";
+import { field, quote, text } from "@avenire/client-logic/chat/toolParts";
 import type { LibraryIndex } from "../useLibraryIndex.ts";
 
 function fileTitle(library: LibraryIndex, id: string | undefined): string {

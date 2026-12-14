@@ -4,7 +4,7 @@ import { call, invalidateLibrary } from "@avenire/client-runtime/rpc";
 import type { FileId, FolderId, LibraryFile } from "@avenire/contracts";
 import { useQuery } from "../../lib/useRpc";
 import { useApi } from "../../state/api";
-import { originLabel } from "./reopen";
+import { originLabel } from "@avenire/client-logic/sources";
 import { rememberInitialThreadScope } from "./threadScope";
 
 export function useLibraryFiles() {

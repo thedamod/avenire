@@ -3,8 +3,8 @@ import type { LibraryFile, Folder } from "@avenire/contracts";
 import { useState } from "react";
 import { View } from "react-native";
 import { Icon } from "../../../ui";
-import type { PendingApproval } from "./requests";
-import { text } from "./toolParts";
+import type { PendingApproval } from "@avenire/client-logic/chat/requests";
+import { text } from "@avenire/client-logic/chat/toolParts";
 import { ThreadTray, TrayButton, TrayRow } from "./ThreadTray";
 
 export function ApprovalTray({

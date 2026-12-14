@@ -6,19 +6,15 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useSyncExternalStore,
 } from "react";
 import {
   call,
   subscribeLibraryProjection,
-  stream,
   type AvenireRpcClient,
   type ClientRuntime,
 } from "@avenire/client-runtime/rpc";
-import * as Cause from "effect/Cause";
 import type * as Effect from "effect/Effect";
-import type * as Stream from "effect/Stream";
 
 import { QueryCache, type QuerySnapshot } from "./query-cache";
 
@@ -111,39 +107,6 @@ export function watchQuery<T, E>(
   const unsubscribe = query.subscribe(emit);
   void query.fetch().then(emit);
   return unsubscribe;
-}
-
-export function useStream<T, E>(
-  fn: (client: AvenireRpcClient) => Stream.Stream<T, E>,
-  onEvent: (event: T) => void,
-  streamKey: string,
-  onError?: (error: unknown) => void,
-) {
-  const runtime = useApi();
-  const fnRef = useRef(fn);
-  const eventRef = useRef(onEvent);
-  const errorRef = useRef(onError);
-  fnRef.current = fn;
-  eventRef.current = onEvent;
-  errorRef.current = onError;
-
-  useEffect(() => {
-    let active = true;
-    const unsubscribe = stream(runtime, (client) => fnRef.current(client), {
-      onEvent: (event) => {
-        if (active) eventRef.current(event);
-      },
-      // Hand callers the failure itself (a tagged error or defect), not the Cause,
-      // so errorMessage() can read it.
-      onError: (cause) => {
-        if (active) errorRef.current?.(Cause.squash(cause));
-      },
-    });
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [runtime, streamKey]);
 }
 
 export function errorMessage(cause: unknown): string {

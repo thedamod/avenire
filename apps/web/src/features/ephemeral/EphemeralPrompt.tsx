@@ -14,9 +14,9 @@ import {
   citedSources,
   collectCitations,
   stripCitations,
-} from "~/features/chat/logic/citations";
-import { pendingRequests } from "~/features/chat/logic/requests";
-import { deriveRows } from "~/features/chat/logic/rows";
+} from "@avenire/client-logic/chat/citations";
+import { pendingRequests } from "@avenire/client-logic/chat/requests";
+import { deriveRows } from "@avenire/client-logic/chat/rows";
 import { ChatMarkdown } from "~/features/chat/markdown/Markdown";
 import { measurePage } from "~/features/chat/pageContext";
 import { useThreadChat } from "~/features/chat/useThreadChat";

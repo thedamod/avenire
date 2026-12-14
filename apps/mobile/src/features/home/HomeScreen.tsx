@@ -1,3 +1,4 @@
+import { recentToastRun } from "@avenire/client-logic/activity";
 import { Wordmark } from "../onboarding/Wordmark";
 import { useBotSettings } from "../bots/BotEditor";
 import { BotOverlay } from "../bots/BotNavigation";
@@ -34,7 +35,6 @@ import {
 import {
   coverColors,
   coverDrawings,
-  recentToastRun,
   relativeTime,
   useHomeActivity,
   useHomeLibrary,
@@ -553,18 +553,10 @@ export function HomeScreen({ navigation, route }: ScreenProps<"Home">) {
                 </View>
               ) : (
                 activity.items?.slice(0, 5).map((item) => (
-                  <Fragment
-                    key={item.kind === "chat" ? item.thread.id : item.run.id}
-                  >
+                  <Fragment key={item.id}>
                     <ThreadRow
                       accessibilityLabel={`Open ${item.kind === "chat" ? item.thread.title : item.run.taskTitle}`}
-                      title={
-                        item.kind === "chat"
-                          ? item.thread.title || "New chat"
-                          : /^overnight\b/i.test(item.run.taskTitle)
-                            ? item.run.taskTitle
-                            : `Overnight: ${item.run.taskTitle}`
-                      }
+                      title={item.title}
                       meta={item.folder?.name ?? "All notebooks"}
                       right={
                         item.kind === "run" && item.run.status === "failed"

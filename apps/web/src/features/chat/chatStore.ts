@@ -23,7 +23,7 @@ import {
   validateUIMessages,
 } from "ai";
 
-import type { TurnTiming } from "./logic/types.ts";
+import type { TurnTiming } from "@avenire/client-logic/chat/types";
 import { measurePage } from "./pageContext.ts";
 
 export interface SendOptions {

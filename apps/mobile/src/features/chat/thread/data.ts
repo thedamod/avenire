@@ -11,7 +11,7 @@ import { useQuery } from "../../../lib/useRpc";
 import { useApi } from "../../../state/api";
 import { apiUrl, getCookieHeader } from "../../../state/auth";
 import { colors } from "../../../theme/tokens";
-import type { TurnTiming } from "./types";
+import type { TurnTiming } from "@avenire/client-logic/chat/types";
 import { takeInitialThreadScope, turnScope } from "../../sources/threadScope";
 
 export const widgetTokens: Readonly<Record<string, string>> = {

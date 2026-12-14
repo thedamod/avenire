@@ -1,6 +1,6 @@
 import type { IngestionJob, IngestionStatus, LibraryFile } from "@avenire/contracts";
 
-const WORKING: ReadonlySet<IngestionStatus> = new Set([
+export const WORKING: ReadonlySet<IngestionStatus> = new Set([
   "queued",
   "extracting",
   "chunking",
@@ -84,3 +84,25 @@ export function ingestionState(
     return { kind: "failed", reason: job.error ?? "Something went wrong." };
   return null;
 }
+
+/** Compact source rows show a single inline explanation. */
+export function sourceState(job: IngestionJob | undefined, file: AccessFile) {
+  const state = ingestionState(job, file);
+  if (!state || state.kind === "processing") return state;
+  switch (state.kind) {
+    case "paywall":
+      return { ...state, reason: "Behind a paywall. Saved the title and abstract only." };
+    case "login":
+      return {
+        ...state,
+        reason: `Needs your ${state.site ?? "site"} login. Capture it again on your computer with logged-in capture on.`,
+      };
+    case "paused":
+      return { ...state, reason: "Paused. Ava won't read it until you resume." };
+    case "password":
+      return { ...state, reason: "Couldn't open it. The file is password-protected." };
+    case "failed":
+      return { ...state, reason: `Couldn't read it. ${state.reason}` };
+  }
+}
+export type SourceState = NonNullable<ReturnType<typeof sourceState>>;
