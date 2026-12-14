@@ -237,6 +237,9 @@ importers:
         specifier: 'catalog:'
         version: 4.3.3
     devDependencies:
+      '@avenire/widget-kit':
+        specifier: workspace:*
+        version: link:../../packages/widget-kit
       esbuild:
         specifier: 0.28.2
         version: 0.28.2

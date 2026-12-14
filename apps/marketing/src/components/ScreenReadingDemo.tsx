@@ -25,7 +25,7 @@ export default function ScreenReadingDemo({ className, alt }: { className?: stri
       <p className="screen-document-title">Neurons &amp; myelin · Biology notes</p>
       <div className="screen-source-images">
         <figure>
-          <figcaption>Neuron anatomy</figcaption>
+          <figcaption>Neuron structure</figcaption>
           <img
             src={neuron.src}
             alt="Medical illustration of a neuron, with dendrites, cell body and axon"

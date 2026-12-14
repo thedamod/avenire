@@ -1,13 +1,12 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import * as k from "../../kit/iso-kit.mjs";
-import * as G from "../../kit/lathe.mjs";
-import { glCamera } from "../../kit/gl.mjs";
-import { tubePieces, tubeSvg } from "../../kit/tube.mjs";
-import { kitScript, glScript } from "../../scripts/inline-kit.mjs";
+import * as k from "@avenire/widget-kit/iso-kit.mjs";
+import { glCamera } from "@avenire/widget-kit/gl.mjs";
+import { lathe as G, tube } from "@avenire/widget-kit/iso";
 import * as M from "./model.mjs";
 
+const { tubePieces, tubeSvg } = tube;
 const HERE = dirname(fileURLToPath(import.meta.url));
 const theme = process.argv.includes("--light") ? "light" : "dark";
 const DEG = Math.PI / 180;
@@ -549,12 +548,14 @@ const body = `<div class="rt">${k.plateHtml({
   body: stage,
 })}</div>`;
 
-const MODEL = readFileSync(join(HERE, "model.mjs"), "utf8").replace(/^export /gm, "");
+// Embed the same drawing code used at build time so the demo also works offline.
+const inline = (id) => readFileSync(new URL(import.meta.resolve(id)), "utf8").replace(/^export /gm, "");
+const MODEL = inline("./model.mjs");
 const appTokens = readFileSync(join(HERE, "../../../../../../packages/ui/src/styles/globals.css"), "utf8");
 const grain = appTokens.match(/--surface-grain:\s*(url\("[^"]*"\));/)[1];
 const CSS = readFileSync(join(HERE, "ripple.css"), "utf8").replace("__MARKETING_GRAIN__", grain);
 const LIVE = readFileSync(join(HERE, "live.js"), "utf8").replace("__DATA__", JSON.stringify(DATA));
-const page = k.pageHtml({ title: "Ripple tank", theme, body: `<style>${CSS}</style>${body}`, script: kitScript() + glScript() + MODEL + LIVE, width: 760 });
+const page = k.pageHtml({ title: "Ripple tank", theme, body: `<style>${CSS}</style>${body}`, script: inline("@avenire/widget-kit/iso-kit.mjs") + inline("@avenire/widget-kit/gl.mjs") + MODEL + LIVE, width: 760 });
 const name = theme === "light" ? "ripple-tank-light.html" : "ripple-tank.html";
 const license = readFileSync(join(HERE, "../../LICENSE"), "utf8");
 writeFileSync(join(HERE, "../../../../public/widgets", name), page.replace("<!doctype html>", `<!doctype html>\n<!--\n${license}\n-->`));
