@@ -39,17 +39,77 @@ const steps = [
 ] as const;
 type Step = (typeof steps)[number];
 
+function shortcutKey(event: Pick<globalThis.KeyboardEvent, "code" | "key">) {
+  // Option+letter produces characters such as ç on macOS. Electron needs the physical key.
+  const namedKeys: Record<string, string> = {
+    ArrowUp: "Up",
+    ArrowDown: "Down",
+    ArrowLeft: "Left",
+    ArrowRight: "Right",
+  };
+  return event.code === "Space"
+    ? "Space"
+    : /^(?:Key[A-Z]|Digit[0-9])$/.test(event.code)
+      ? event.code.replace(/^(?:Key|Digit)/, "")
+      : (namedKeys[event.key] ?? event.key);
+}
+
+// The OS can consume the last key of a registered global shortcut. The bridge's
+// successful capture confirms the chord even when that keydown never reaches us.
+function useHeldShortcut(enabled: boolean, value: string, mac: boolean) {
+  const [held, setHeld] = useState<string[]>([]);
+  useEffect(() => {
+    if (!enabled) return;
+    const keys = value.split("+");
+    const clear = () => setHeld([]);
+    const update = (event: globalThis.KeyboardEvent) => {
+      if (event.repeat) return;
+      const key = shortcutKey(event);
+      setHeld((previous) =>
+        keys.filter((part) => {
+          switch (part) {
+            case "Alt":
+              return event.altKey;
+            case "Shift":
+              return event.shiftKey;
+            case "Control":
+              return event.ctrlKey;
+            case "Command":
+              return event.metaKey;
+            case "CommandOrControl":
+              return mac ? event.metaKey : event.ctrlKey;
+            default:
+              return part === key ? event.type === "keydown" : previous.includes(part);
+          }
+        }),
+      );
+    };
+    window.addEventListener("keydown", update);
+    window.addEventListener("keyup", update);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("keydown", update);
+      window.removeEventListener("keyup", update);
+      window.removeEventListener("blur", clear);
+    };
+  }, [enabled, value, mac]);
+  return held;
+}
+
 function ShortcutKeys({
   value,
   mac,
   large = false,
+  captured = false,
   conflict = false,
 }: {
   value: string;
   mac: boolean;
   large?: boolean;
+  captured?: boolean;
   conflict?: boolean;
 }) {
+  const held = useHeldShortcut(large, value, mac);
   const label: Record<string, string> = {
     Alt: mac ? "⌥" : "Alt",
     Shift: mac ? "⇧" : "Shift",
@@ -65,6 +125,7 @@ function ShortcutKeys({
           className={cn(
             "onboarding-key",
             large && "onboarding-key-large",
+            large && (captured || held.includes(key)) && "onboarding-key-held",
             conflict && "onboarding-key-conflict",
           )}
         >
@@ -178,19 +239,7 @@ export function DesktopOnboarding({ bridge }: { bridge: AvenireSetupBridge }) {
       setError("Include a modifier key, such as Option or Control.");
       return;
     }
-    // Option+letter produces characters such as ç on macOS. Electron needs the physical key.
-    const namedKeys: Record<string, string> = {
-      ArrowUp: "Up",
-      ArrowDown: "Down",
-      ArrowLeft: "Left",
-      ArrowRight: "Right",
-    };
-    const key =
-      event.code === "Space"
-        ? "Space"
-        : /^(?:Key[A-Z]|Digit[0-9])$/.test(event.code)
-          ? event.code.replace(/^(?:Key|Digit)/, "")
-          : (namedKeys[event.key] ?? event.key);
+    const key = shortcutKey(event);
     const value = [...modifiers, key].join("+");
     const target = recording;
     setRecording(undefined);
@@ -426,7 +475,7 @@ export function DesktopOnboarding({ bridge }: { bridge: AvenireSetupBridge }) {
             .
           </p>
           <div className="onboarding-try-keys">
-            <ShortcutKeys value={shortcuts.capture} mac={mac} large />
+            <ShortcutKeys value={shortcuts.capture} mac={mac} large captured={count > 0} />
             {count ? (
               <span className="onboarding-captured" role="status">
                 <Check size={14} />

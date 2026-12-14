@@ -43,9 +43,9 @@
 }
 .onboarding-primary {
   font-size: 13px;
-  padding: 0 14px;
-  border-radius: 8px;
-  height: 32px;
+  padding: 0 20px;
+  border-radius: 999px;
+  height: 36px;
   font-weight: 500;
 }
 .onboarding-field label,
@@ -284,6 +284,19 @@
   font-size: 24px;
   font-weight: 400;
 }
+.onboarding-key-held {
+  background: var(--ruth-tint);
+  border-color: var(--ruth-line);
+  color: var(--ruth-text);
+  border-bottom-width: 1px;
+  transform: translateY(2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-key-held {
+    transform: none;
+    border-bottom-width: 3px;
+  }
+}
 .onboarding-captured {
   display: inline-flex;
   align-items: center;
@@ -310,7 +323,7 @@
   inset: 0;
 }
 .onboarding-mesh-dim {
-  background: transparent;
+  background: rgb(9 9 32 / 0.04);
 }
 .onboarding-mesh canvas {
   display: block;
@@ -335,7 +348,7 @@
   color: var(--foreground);
 }
 .onboarding-complete .onboarding-mesh-dim {
-  background: rgb(0 0 0 / 0.59);
+  background: rgb(9 9 32 / 0.38);
 }
 .onboarding-complete h1 {
   font-size: 32px;
@@ -467,7 +480,7 @@
   opacity: 1;
 }
 .onboarding-branded:not(.onboarding-complete) .onboarding-brand-content {
-  top: -22px;
+  top: 0;
 }
 
 /* Web /onboarding only (`.onboarding-web`); the desktop setup window keeps the rules above. */
@@ -592,7 +605,7 @@
   .onboarding-web .onboarding-primary,
   .onboarding-web .onboarding-skip {
     height: 44px;
-    border-radius: 10px;
+    border-radius: 999px;
     font-size: 15px;
   }
   /* Hello and done: the brand block centred, the button at the bottom. */

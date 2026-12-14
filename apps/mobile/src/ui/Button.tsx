@@ -9,12 +9,14 @@ export interface ButtonProps extends Omit<PressableProps, "children"> {
   children: ReactNode;
   variant?: ButtonVariant;
   busy?: boolean;
+  size?: "compact" | "large";
   icon?: IconName;
 }
 export function Button({
   children,
   variant = "primary",
   busy = false,
+  size = "compact",
   disabled,
   icon,
   style,
@@ -38,6 +40,7 @@ export function Button({
       style={(state) => [
         styles.base,
         styles[variant],
+        size === "large" && styles.large,
         typeof style === "function" ? style(state) : style,
       ]}
     >
@@ -67,6 +70,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexShrink: 0,
   },
+  large: { height: 44, borderRadius: 22, paddingHorizontal: 16 },
   primary: { backgroundColor: colors.fg },
   secondary: {
     backgroundColor: colors["surface-3"],

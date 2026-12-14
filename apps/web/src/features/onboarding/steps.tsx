@@ -105,7 +105,6 @@ export function OnboardingScreen({
         <>
           <MeshGradient
             className="onboarding-mesh"
-            paused
             initialTime={step === "done" ? 7.875 : 2}
             resolutionScale={0.35}
           />
@@ -176,7 +175,7 @@ export function HelloStep({ busy, disabled, onContinue }: Partial<StepProps> & {
   return (
     <>
       <h1 className="sr-only">Welcome to Avenire</h1>
-      <Wordmark />
+      <Wordmark frosted welcome />
       <p className="onboarding-welcome-copy">Your study material, worked on while you’re away.</p>
       {onContinue ? (
         <OnboardingPrimary busy={busy ?? false} disabled={disabled ?? false} onClick={onContinue} />

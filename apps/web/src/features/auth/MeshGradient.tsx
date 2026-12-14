@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@avenire/ui/lib/utils";
 
-/** The brand mesh (v1 marketing shader). Colours are hex so no DOM round-trip is needed to parse them. */
-export const MESH_COLORS = ["#06111f", "#ff4f7b", "#4f8cff", "#ffd166", "#20e3b2"] as const;
+/** Mint light above ink, with periwinkle and lilac from the landing page below. */
+const MESH_COLORS = ["#03050a", "#00bcb7", "#a6f8e4", "#849ff4", "#efccf6"] as const;
 
 const VERTEX = `
   attribute vec2 a_position;
@@ -16,46 +16,53 @@ const VERTEX = `
 `;
 
 const FRAGMENT = `
-  precision mediump float;
+  #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+  #else
+    precision mediump float;
+  #endif
   varying vec2 v_uv;
   uniform vec2 u_resolution;
   uniform float u_time;
   uniform vec2 u_mouse;
   uniform vec3 u_colors[5];
 
-  float hash(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
+  // Soft ellipses overlap like light diffusing through frosted glass.
+  float blob(vec2 p, vec2 center, vec2 spread) {
+    vec2 d = (p - center) / spread;
+    return exp(-dot(d, d));
   }
 
   void main() {
-    vec2 uv = v_uv;
-    uv.x *= u_resolution.x / u_resolution.y;
-
     float t = u_time;
-    vec2 p0 = 0.52 + 0.35 * vec2(sin(0.7 * t), cos(0.9 * t));
-    vec2 p1 = 0.48 + 0.35 * vec2(sin(0.6 * t + 1.7), cos(0.8 * t + 2.3));
-    vec2 p2 = 0.50 + 0.38 * vec2(sin(0.9 * t + 0.7), cos(0.7 * t + 1.7));
-    vec2 p3 = 0.46 + 0.33 * vec2(sin(0.5 * t + 2.9), cos(1.1 * t + 0.2));
-    vec2 p4 = 0.50 + 0.30 * vec2(sin(0.8 * t - 1.4), cos(0.6 * t - 0.9));
+    float aspect = u_resolution.x / u_resolution.y;
+    float width = clamp(0.62 + 0.28 * aspect, 0.75, 1.32);
+    vec2 p = v_uv - 0.5 - 0.025 * u_mouse;
+    // A flowing distortion keeps the merged silhouettes from staying circular.
+    p += vec2(0.055, 0.038) * sin(p.yx * vec2(7.0, 9.0) + vec2(t, -0.8*t));
+    p.y += 0.024 * sin(5.0*p.x + 4.0*p.y + t*1.24);
+    p.x *= width;
 
-    vec2 m = u_mouse * 0.12;
-    p0 += m; p1 -= m; p2 += m * 0.5; p3 -= m * 0.5; p4 += m * 0.3;
+    vec2 tide = vec2(0.24*sin(0.82*t), 0.06*cos(0.67*t));
+    float teal = blob(p, vec2(-0.30, 0.41) + tide, vec2(0.48, 0.24));
+    float aqua = blob(p, vec2(0.36 + 0.12*cos(0.77*t), 0.42 - 0.085*sin(0.87*t)), vec2(0.39, 0.27));
+    float mint = blob(p, vec2(0.44*cos(0.91*t), 0.56 + 0.055*sin(t)), vec2(0.48, 0.21));
+    float blue = blob(p, vec2(-0.38 + 0.21*cos(t), -0.42 + 0.11*sin(0.68*t)), vec2(0.39, 0.24));
+    float violet = blob(p, vec2(0.35 + 0.20*sin(t), -0.39 + 0.08*cos(1.15*t)), vec2(0.36, 0.25));
+    float lilac = blob(p, vec2(0.33*sin(t*0.92), -0.55 + 0.08*cos(t)), vec2(0.52, 0.22));
 
-    float w0 = smoothstep(0.85, 0.05, distance(uv, p0));
-    float w1 = smoothstep(0.85, 0.05, distance(uv, p1));
-    float w2 = smoothstep(0.90, 0.05, distance(uv, p2));
-    float w3 = smoothstep(0.95, 0.05, distance(uv, p3));
-    float w4 = smoothstep(0.90, 0.05, distance(uv, p4));
-
-    vec3 col = u_colors[0] * w0 + u_colors[1] * w1 + u_colors[2] * w2 + u_colors[3] * w3 + u_colors[4] * w4;
-    col /= w0 + w1 + w2 + w3 + w4 + 1e-3;
-
-    col += (hash(uv * u_resolution * 0.5 + u_time) - 0.5) * 0.02;
-    col *= smoothstep(1.1, 0.35, length(uv - vec2(0.5)));
-
-    gl_FragColor = vec4(col, 1.0);
+    vec3 col = mix(u_colors[0], u_colors[3], 0.42 * smoothstep(0.18, 0.57, -p.y));
+    col = mix(col, u_colors[1], 0.42 * smoothstep(0.18, 0.57, p.y));
+    col = mix(col, u_colors[1], smoothstep(0.04, 1.2, teal + 0.84*aqua));
+    col = mix(col, u_colors[2], smoothstep(0.04, 1.0, mint + 0.24*teal));
+    col = mix(col, u_colors[3], smoothstep(0.06, 1.2, blue + 0.38*violet));
+    col = mix(col, u_colors[4], smoothstep(0.02, 1.1, lilac + 0.82*violet));
+    // Keep contrast fixed under the wordmark while light passes behind it.
+    float ink = blob(v_uv - vec2(0.5, 0.54), vec2(0.0), vec2(0.45, 0.22));
+    col = mix(col, u_colors[0], 0.94*smoothstep(0.1, 0.68, ink));
+    // Dither the slow transitions in screen space so the frost never shimmers.
+    float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
+    gl_FragColor = vec4(col + (grain - 0.5) * 0.012, 1.0);
   }
 `;
 
@@ -64,12 +71,9 @@ const hexToRgb = (hex: string) => {
   return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 };
 
-/** CSS stand-in shown until the first frame, without WebGL, and as the reduced-motion still. */
-const STATIC_MESH = `radial-gradient(60% 55% at 22% 30%, ${MESH_COLORS[1]}cc, transparent 70%),
-  radial-gradient(55% 60% at 78% 38%, ${MESH_COLORS[2]}cc, transparent 70%),
-  radial-gradient(50% 50% at 62% 80%, ${MESH_COLORS[3]}99, transparent 70%),
-  radial-gradient(55% 55% at 25% 82%, ${MESH_COLORS[4]}99, transparent 70%),
-  ${MESH_COLORS[0]}`;
+/** Same composition before the first frame and when WebGL is unavailable. */
+const STATIC_MESH = `radial-gradient(ellipse 88% 48% at center, ${MESH_COLORS[0]} 40%, transparent),
+  linear-gradient(${MESH_COLORS[2]}, ${MESH_COLORS[1]} 14%, #06374a 44%, #303970 65%, ${MESH_COLORS[3]} 88%, ${MESH_COLORS[4]})`;
 
 /**
  * Animated mesh gradient. Kept cheap: renders at a fraction of device pixels (the image is
@@ -80,18 +84,17 @@ export function MeshGradient({
   className,
   speed = 0.5,
   resolutionScale = 0.5,
-  paused = false,
   initialTime = 7,
 }: {
   className?: string;
   speed?: number;
   resolutionScale?: number;
-  paused?: boolean;
   initialTime?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
 
+  const [generation, setGeneration] = useState(0);
   useEffect(() => {
     const canvas = canvasRef.current;
     const gl = canvas?.getContext("webgl", { alpha: false, antialias: false });
@@ -145,7 +148,10 @@ export function MeshGradient({
     let last = 0;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2) * resolutionScale;
+      const dpr = Math.min(
+        Math.min(window.devicePixelRatio || 1, 2) * resolutionScale,
+        800 / Math.max(canvas.clientWidth, canvas.clientHeight, 1),
+      );
       const width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
       if (canvas.width !== width || canvas.height !== height) {
@@ -163,6 +169,10 @@ export function MeshGradient({
     };
 
     const tick = (now: number) => {
+      if (now - last < 32) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
       elapsed += (Math.min(now - last, 64) / 1000) * speed;
       last = now;
       // Ease toward the pointer instead of snapping to it.
@@ -176,18 +186,17 @@ export function MeshGradient({
       cancelAnimationFrame(frame);
       frame = 0;
       resize();
-      if (paused || reduceMotion.matches || !visible || document.hidden) {
-        draw();
-        return;
-      }
+      draw();
+      if (reduceMotion.matches || !visible || document.hidden || gl.isContextLost()) return;
       last = performance.now();
       frame = requestAnimationFrame(tick);
     };
 
     const onPointer = (event: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
-      target.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-      target.y = 1 - ((event.clientY - rect.top) / rect.height) * 2;
+      if (!rect.width || !rect.height || reduceMotion.matches) return;
+      target.x = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1));
+      target.y = Math.max(-1, Math.min(1, 1 - ((event.clientY - rect.top) / rect.height) * 2));
     };
 
     const observer = new IntersectionObserver(([entry]) => {
@@ -204,11 +213,21 @@ export function MeshGradient({
     reduceMotion.addEventListener("change", sync);
     if (finePointer) window.addEventListener("pointermove", onPointer, { passive: true });
 
+    const lost = (event: Event) => {
+      event.preventDefault();
+      cancelAnimationFrame(frame);
+      setReady(false);
+    };
+    const restored = () => setGeneration((value) => value + 1);
+    canvas.addEventListener("webglcontextlost", lost);
+    canvas.addEventListener("webglcontextrestored", restored);
     sync();
     setReady(true);
 
     return () => {
       cancelAnimationFrame(frame);
+      canvas.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("webglcontextrestored", restored);
       observer.disconnect();
       resizeObserver.disconnect();
       document.removeEventListener("visibilitychange", sync);
@@ -219,7 +238,7 @@ export function MeshGradient({
       gl.deleteShader(fs);
       gl.deleteBuffer(buffer);
     };
-  }, [speed, resolutionScale, paused, initialTime]);
+  }, [speed, resolutionScale, initialTime, generation]);
 
   return (
     <div
@@ -230,6 +249,7 @@ export function MeshGradient({
       <canvas
         ref={canvasRef}
         className="auth-mesh-canvas block size-full"
+        style={{ opacity: ready ? 1 : 0 }}
         data-ready={ready || undefined}
       />
     </div>

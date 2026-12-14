@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { View } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -13,11 +13,20 @@ import { WORDMARK_LENGTH, WORDMARK_PATH } from "./wordmark";
 import { useMotionPreference } from "./useMotionPreference";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedDot = Animated.createAnimatedComponent(Path);
 
-/** One continuous white stroke; no font approximation or separate dot path. */
-export function Wordmark({ animate = false, width = 290 }: { animate?: boolean; width?: number }) {
+export function Wordmark({
+  animate = false,
+  width = 290,
+  frosted = false,
+}: {
+  animate?: boolean;
+  width?: number;
+  frosted?: boolean;
+}) {
   const reducedMotion = useMotionPreference();
   const offset = useSharedValue(animate && !reducedMotion ? WORDMARK_LENGTH : 0);
+  const dotProps = useAnimatedProps(() => ({ opacity: Math.max(0, 1 - offset.value / 40) }));
   const animatedProps = useAnimatedProps(() => ({ strokeDashoffset: offset.value }));
 
   useEffect(() => {
@@ -47,9 +56,35 @@ export function Wordmark({ animate = false, width = 290 }: { animate?: boolean; 
         accessible={false}
         style={{ maxWidth: "100%" }}
       >
+        {frosted && (
+          <>
+            <Defs>
+              <LinearGradient
+                id="frost"
+                gradientUnits="userSpaceOnUse"
+                x1="0"
+                y1="68"
+                x2="0"
+                y2="154"
+              >
+                <Stop stopColor="#e1fff8" offset="0" />
+                <Stop stopColor="#97f7e5" offset={0.38} />
+                <Stop stopColor="#47decd" offset={0.72} />
+                <Stop stopColor="#1fb5b6" offset="1" />
+              </LinearGradient>
+            </Defs>
+            <AnimatedDot
+              d="M276 72v.5"
+              stroke="#e1fff8"
+              strokeWidth={8}
+              strokeLinecap="round"
+              animatedProps={dotProps}
+            />
+          </>
+        )}
         <AnimatedPath
           d={WORDMARK_PATH}
-          stroke="#FFFFFF"
+          stroke={frosted ? "url(#frost)" : "#FFFFFF"}
           strokeWidth={8}
           strokeLinecap="round"
           strokeLinejoin="round"

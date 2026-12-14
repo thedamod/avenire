@@ -4,7 +4,8 @@ import {
   type NativeStackScreenProps,
 } from "@react-navigation/native-stack";
 import type { OnboardingPreferences, UserSettings } from "@avenire/contracts";
-import { Image } from "expo-image";
+import { useIsFocused } from "@react-navigation/native";
+import { DawnBackdrop } from "./DawnBackdrop";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path, Rect } from "react-native-svg";
@@ -121,7 +122,8 @@ function Primary({
       onPress={onPress}
       busy={busy}
       disabled={disabled}
-      style={[styles.primary, white && { backgroundColor: "#FFFFFF" }]}
+      size="large"
+      style={white ? { backgroundColor: "#FFFFFF" } : {}}
     >
       <Text style={styles.primaryText}>{children}</Text>
     </Button>
@@ -178,20 +180,10 @@ function BrandedStep({
   footer,
   dimmed = false,
 }: PropsWithChildren<{ footer: ReactNode; dimmed?: boolean }>) {
+  const focused = useIsFocused();
   return (
-    <View style={[styles.flex, { backgroundColor: "#06111F" }]}>
-      <Image
-        source={
-          dimmed
-            ? require("../../../assets/onboarding/mesh-dim.jpg")
-            : require("../../../assets/onboarding/mesh-welcome.jpg")
-        }
-        contentFit="cover"
-        contentPosition={{ left: "30%", top: "50%" }}
-        pointerEvents="none"
-        accessible={false}
-        style={StyleSheet.absoluteFill}
-      />
+    <View style={[styles.flex, { backgroundColor: "#090920", overflow: "hidden" }]}>
+      <DawnBackdrop dimmed={dimmed} focused={focused} />
       <Screen style={{ backgroundColor: "transparent" }}>
         <ScrollView
           style={styles.flex}
@@ -209,7 +201,7 @@ function BrandedStep({
 function WelcomeScreen({ navigation }: StepProps<"Welcome">) {
   return (
     <BrandedStep footer={<Primary white onPress={() => navigation.navigate("About")} />}>
-      <Wordmark animate />
+      <Wordmark animate frosted />
       <Text style={styles.welcomeCopy}>Your study material, worked on while you're away.</Text>
     </BrandedStep>
   );
@@ -572,7 +564,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 30, lineHeight: 36, fontWeight: "600", letterSpacing: -0.6, color: colors.fg },
   description: { fontSize: 15, lineHeight: 22, color: colors["fg-2"] },
   footer: { paddingHorizontal: 24, gap: 14 },
-  primary: { height: 44, borderRadius: 10, paddingHorizontal: 16 },
   primaryText: { fontSize: 15, lineHeight: 18, fontWeight: "500", color: "#0A0A0A" },
   secondary: { height: 20, minWidth: 44, alignSelf: "center" },
   secondaryText: { fontSize: 15, lineHeight: 20, color: colors["fg-2"] },
