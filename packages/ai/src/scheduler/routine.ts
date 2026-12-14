@@ -2,7 +2,7 @@ import {
   Conflict,
   type ChatBot,
   type ChatScope,
-  type CloudTaskSchedule,
+  routineCron,
   type RoutineRequest,
   type UserId,
 } from "@avenire/contracts";
@@ -21,11 +21,7 @@ export const scheduleRoutine = Effect.fn("Cloud.scheduleRoutine")(function* (
   approval: { threadId: string; toolCallId: string },
 ) {
   const { title, prompt, readyBy, repeat, timeZone, sources } = request;
-  const [hour, minute] = readyBy.split(":").map(Number);
-  const recurring: CloudTaskSchedule = {
-    _tag: "cron",
-    expression: `${minute} ${hour! - 2} * * ${repeat === "weeknights" ? "1-5" : "*"}`,
-  };
+  const recurring = routineCron(repeat, readyBy);
   const occurrence = yield* validateSchedule(recurring, timeZone, yield* DateTime.now);
   if (Option.isNone(occurrence)) return yield* new Conflict({ reason: "No upcoming start time." });
   if (sources === "selection" && !scope?.fileIds?.length && !scope?.folderIds?.length)

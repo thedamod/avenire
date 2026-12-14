@@ -172,11 +172,9 @@ function ThreadScreen({ navigation, route, thread, report, runId }: ScreenProps<
           trailing={streaming ? <IconButton icon="pause" size={34} hitSlop={5} accessibilityLabel="Stop reply" onPress={() => handle(() => thread.stop())} /> : undefined} />
       </View>
     </KeyboardAvoidingView>;
-  return <Screen edges={["top", "left", "right"]}>
-    {report ? <>
+  return report ? <Screen edges={["top", "left", "right"]}>
     <GlassHeader title={title} {...(subtitle ? { subtitle } : {})} onBack={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home")}
       trailing={outputs.length ? [{ icon: "panel", accessibilityLabel: "Open outputs", onPress: () => onOutput(outputs[0]!) }] : []} />
     {content}
-    </> : <BotNavigation settings={settings} navigation={navigation} thread={thread.thread.data} openOutput={outputs.length ? ()=>onOutput(outputs[0]!) : undefined}>{content}</BotNavigation>}
-  </Screen>;
+    </Screen> : <BotNavigation settings={settings} navigation={navigation} thread={thread.thread.data} openOutput={outputs.length ? ()=>onOutput(outputs[0]!) : undefined}>{content}</BotNavigation>;
 }

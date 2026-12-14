@@ -52,7 +52,7 @@ export const specialistTaskSpec = (stop: boolean) => ({
 });
 export const scheduleRoutineSpec = {
   description:
-    "Propose one study routine only when asked to schedule. It needs approval. Use a self-contained prompt. readyBy is local 24-hour HH:mm from 05:00 to 10:59. Work starts two hours earlier. tonight means the next such start, weeknights delivers Mon–Fri. Use captures for the last 24 hours of captures, selection for this conversation’s selected files or notebooks, or none. Never claim success before the tool returns.",
+    "Propose one study routine only when asked to schedule. It needs approval. Use a self-contained prompt. readyBy is local 24-hour HH:mm. Work starts two hours earlier. tonight means the next such start, weeknights delivers Mon–Fri. Use captures for the last 24 hours of captures, selection for this conversation’s selected files or notebooks, or none. Never claim success before the tool returns.",
   inputSchema: standardSchema(Schema.Struct(RoutineRequest.fields)),
   outputSchema: standardSchema(Schema.Struct({ taskId: Schema.String, nextRunAt: Schema.String })),
 };

@@ -4,7 +4,7 @@ import { useBotSettings } from "../bots/BotEditor";
 import { BotOverlay } from "../bots/BotNavigation";
 import { botFor } from "@avenire/client-runtime/bots";
 import { BlurTargetView } from "expo-blur";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { call, invalidateLibrary } from "@avenire/client-runtime/rpc";
@@ -50,6 +50,10 @@ export function HomeScreen({ navigation, route }: ScreenProps<"Home">) {
   const library = useHomeLibrary();
   const activity = useHomeActivity(library.folders);
   const tab = route.params?.tab ?? "notebooks";
+  const scroll = useRef<ScrollView>(null);
+  useLayoutEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [route.params]);
   const [botsOpen, setBotsOpen] = useState<"Navigation" | "Bots">();
   const settings = useBotSettings();
   const bot = botFor(undefined, settings);
@@ -164,13 +168,14 @@ export function HomeScreen({ navigation, route }: ScreenProps<"Home">) {
   ];
   const ask = () => navigation.navigate("Ask");
   return (
-    <Screen edges={["top", "left", "right"]}>
+    <>
       <BlurTargetView
         style={{ flex: 1 }}
         ref={target}
         accessibilityElementsHidden={!!botsOpen}
         importantForAccessibility={botsOpen ? "no-hide-descendants" : "auto"}
       >
+      <Screen edges={["top", "left", "right"]}>
       <View style={styles.botBar}>
         <GlassButton size={44} icon="menu" accessibilityLabel="Open navigation"
           onPress={() => setBotsOpen("Navigation")} />
@@ -180,6 +185,7 @@ export function HomeScreen({ navigation, route }: ScreenProps<"Home">) {
       </View>
       <ScrollFade top={scrolled}>
         <ScrollView
+          ref={scroll}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={32}
@@ -658,6 +664,7 @@ export function HomeScreen({ navigation, route }: ScreenProps<"Home">) {
           </Pressable>
         ))}
       </FeatureOverlay>
+      </Screen>
       </BlurTargetView>
       {botsOpen && (
         <BotOverlay
@@ -667,10 +674,14 @@ export function HomeScreen({ navigation, route }: ScreenProps<"Home">) {
           activeBot={bot}
           initial={botsOpen}
           folderId={undefined}
+          selectTab={(tab) => {
+            navigation.setParams({ tab });
+            setBotsOpen(undefined);
+          }}
           close={() => setBotsOpen(undefined)}
         />
       )}
-    </Screen>
+    </>
   );
 }
 const styles = StyleSheet.create({

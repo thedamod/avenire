@@ -6,6 +6,14 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import { AvenireClient, type AvenireRpcClient } from "./rpc.ts";
 import { readTaskOutputs, writeTaskOutputs, routineDraft, routineForm } from "./routine.ts";
 
+it("requires a complete clock time when editing the ready-by field", () => {
+  const draft = routineDraft(undefined, "Recap");
+  for (const readyBy of ["", "24:00", "12:60"]) {
+    expect(routineForm({ ...draft, readyBy }, "ava").valid).toBe(false);
+  }
+  expect(routineForm({ ...draft, readyBy: "00:07" }, "ava").valid).toBe(true);
+});
+
 describe("scheduled task output choices", () => {
   it("round trips choices through the saved task prompt", () => {
     const saved = writeTaskOutputs("Use the wording in my notes.", ["Summary", "Quiz"]);

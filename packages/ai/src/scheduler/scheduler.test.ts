@@ -294,6 +294,18 @@ it.effect(
         delivery: { email: false },
         preHydration: [{ selector: { time: { lastDays: 1 } } }],
       });
+      const early = yield* scheduleRoutine(
+        tasks,
+        userId,
+        "ava",
+        undefined,
+        { ...request, readyBy: "01:47" },
+        { ...approval, toolCallId: "early" },
+      );
+      expect(f.rows("cloud_task").find((t) => t.id === early.taskId)?.schedule).toEqual({
+        _tag: "cron",
+        expression: "47 23 * * 0-4",
+      });
       const once = yield* scheduleRoutine(
         tasks,
         userId,

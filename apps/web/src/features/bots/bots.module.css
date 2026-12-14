@@ -81,6 +81,7 @@
   min-height: 0;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 30%, transparent) transparent;
 }
 .scroll h3 {
   margin: 18px 0 10px;
@@ -369,6 +370,7 @@
 }
 .nav svg {
   width: 22px;
+  height: 22px;
 }
 .botLinks button {
   display: flex;

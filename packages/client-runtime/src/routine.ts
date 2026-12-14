@@ -1,3 +1,5 @@
+import { ClockTime } from "@avenire/contracts";
+import * as Schema from "effect/Schema";
 import type { ChatBot, CloudTask, FolderId, UserSettings } from "@avenire/contracts";
 import { botFor, delegationOptions, routineTitle } from "./bots.ts";
 import { fromRules, fromSchedule, toRules, toSchedule, type Repeat } from "./schedule.ts";
@@ -62,7 +64,10 @@ export function routineForm(
   const selected = delegates.find((option) => option.value === draft.delegate);
   const readyBy = draft.readyBy ?? settings?.resultsReadyBy ?? "07:00";
   const prompt = writeTaskOutputs(draft.instructions, draft.outputs);
-  const valid = draft.instructions.trim().length > 0 && prompt.length <= 20_000;
+  const valid =
+    Schema.is(ClockTime)(readyBy) &&
+    draft.instructions.trim().length > 0 &&
+    prompt.length <= 20_000;
 
   // Leave custom schedules, time zones, and file selections intact on unrelated edits.
   function save(api: ClientRuntime, network?: CloudTask["network"]) {

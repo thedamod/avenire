@@ -1,9 +1,7 @@
+import { routineCron, ROUTINE_LEAD_MINUTES as LEAD_MINUTES } from "@avenire/contracts";
 import type { CloudTask, CloudTaskSchedule, FolderId, HydrationRule } from "@avenire/contracts";
 
 export type Repeat = "tonight" | "nightly" | "weeknights";
-
-/** Runs start this long before the "ready by" time the user picks. */
-const LEAD_MINUTES = 120;
 
 export const READY_TIMES = Array.from({ length: 11 }, (_, index) => {
   const minutes = 5 * 60 + index * 30;
@@ -25,17 +23,14 @@ function shift(hhmm: string, delta: number): { h: number; m: number } {
 }
 
 export function toSchedule(repeat: Repeat, readyBy: string, now = new Date()): CloudTaskSchedule {
-  const start = shift(readyBy, -LEAD_MINUTES);
   if (repeat === "tonight") {
+    const start = shift(readyBy, -LEAD_MINUTES);
     const at = new Date(now);
     at.setHours(start.h, start.m, 0, 0);
     if (at.getTime() <= now.getTime()) at.setDate(at.getDate() + 1);
     return { _tag: "once", at: at.toISOString() };
   }
-  return {
-    _tag: "cron",
-    expression: `${start.m} ${start.h} * * ${repeat === "weeknights" ? "1-5" : "*"}`,
-  };
+  return routineCron(repeat, readyBy);
 }
 
 export function fromSchedule(schedule: CloudTaskSchedule): { repeat: Repeat; readyBy: string } {
@@ -50,7 +45,7 @@ export function fromSchedule(schedule: CloudTaskSchedule): { repeat: Repeat; rea
   const [m = "0", h = "5", , , dow = "*"] = schedule.expression.split(/\s+/);
   const ready = shift(`${Number(h) || 0}:${Number(m) || 0}`, LEAD_MINUTES);
   return {
-    repeat: dow === "1-5" ? "weeknights" : "nightly",
+    repeat: dow === "1-5" || dow === "0-4" ? "weeknights" : "nightly",
     readyBy: `${String(ready.h).padStart(2, "0")}:${String(ready.m).padStart(2, "0")}`,
   };
 }
@@ -67,7 +62,7 @@ export function repeatLabel(repeat: Repeat) {
 
 /** "Weeknights · ready by 7:00 AM". Unknown cron expressions are shown as they are. */
 export function describeSchedule(schedule: CloudTaskSchedule): string {
-  if (schedule._tag === "cron" && !/^\d+ \d+ \* \* (\*|1-5)$/.test(schedule.expression.trim()))
+  if (schedule._tag === "cron" && !/^\d+ \d+ \* \* (\*|1-5|0-4)$/.test(schedule.expression.trim()))
     return `Custom · ${schedule.expression}`;
   const { repeat, readyBy } = fromSchedule(schedule);
   return `${REPEAT_LABELS[repeat]} · ready by ${formatClock(readyBy)}`;

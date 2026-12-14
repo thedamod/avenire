@@ -29,7 +29,6 @@ import {
 } from "@avenire/client-runtime/routine";
 import { errorMessage, useApi, useQuery } from "~/lib/rpc";
 import {
-  READY_TIMES,
   formatClock,
   captureLabel,
   repeatLabel,
@@ -176,21 +175,16 @@ function ScheduleForm({
             </label>
             <label className="flex flex-col gap-2">
               <span className={label}>Ready by</span>
-              <Select
+              <Input
+                type="time"
+                step={60}
+                required
                 value={form.readyBy}
-                onValueChange={(value) => edit({ readyBy: value, scheduleChanged: true })}
-              >
-                <SelectTrigger className="h-11 md:h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[...new Set([...READY_TIMES, form.readyBy])].sort().map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {formatClock(value)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onChange={(event) =>
+                  edit({ readyBy: event.currentTarget.value, scheduleChanged: true })
+                }
+                className="h-11 min-w-0 tabular-nums dark:scheme-dark md:h-9"
+              />
             </label>
           </div>
 

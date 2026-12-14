@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
 import { CloudRunId, CloudTaskId, FileId, FolderId, MessageId, PendingApprovalId } from "./ids.ts";
 
 import { Asset } from "./assets.ts";
+import { ClockTime } from "./settings.ts";
 import { HydrationRule } from "./hydration.ts";
 
 export const CloudRunStatus = Schema.Literals([
@@ -49,16 +50,31 @@ export const CloudTaskSchedule = Schema.Union([
 ]);
 export type CloudTaskSchedule = typeof CloudTaskSchedule.Type;
 
-/** The assistant can propose the same morning schedules as the routine form. */
+/** The assistant can propose the same schedules as the routine form. */
 export const RoutineRequest = Schema.Struct({
   title: Schema.NonEmptyString.check(Schema.isMaxLength(200), Schema.isPattern(/\S/)),
   prompt: Schema.NonEmptyString.check(Schema.isMaxLength(20000), Schema.isPattern(/\S/)),
   repeat: Schema.Literals(["tonight", "nightly", "weeknights"]),
-  readyBy: Schema.String.check(Schema.isPattern(/^(?:0[5-9]|10):[0-5][0-9]$/)),
+  readyBy: ClockTime,
   timeZone: Schema.NonEmptyString.check(Schema.isMaxLength(100)),
   sources: Schema.Literals(["captures", "selection", "none"]),
 });
 export type RoutineRequest = typeof RoutineRequest.Type;
+
+export const ROUTINE_LEAD_MINUTES = 120;
+
+/** Both routine forms and approved chat requests encode the same local start time. */
+export function routineCron(repeat: RoutineRequest["repeat"], readyBy: string): CloudTaskSchedule {
+  const [hour, minute] = readyBy.split(":").map(Number) as [number, number];
+  const start = hour * 60 + minute - ROUTINE_LEAD_MINUTES;
+  // A Monday deadline before 02:00 needs a Sunday start.
+  const weekdays = start < 0 ? "0-4" : "1-5";
+  const local = (start + 1440) % 1440;
+  return {
+    _tag: "cron",
+    expression: `${local % 60} ${Math.floor(local / 60)} * * ${repeat === "weeknights" ? weekdays : "*"}`,
+  };
+}
 
 export const CloudTaskDelivery = Schema.Struct({ email: Schema.Boolean });
 export type CloudTaskDelivery = typeof CloudTaskDelivery.Type;

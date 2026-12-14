@@ -18,15 +18,11 @@ import {
   errorMessage,
   type IconName,
 } from "../../ui";
+import { RoutineTimePicker } from "./RoutineTimePicker";
 import { ChoiceSheet, FeatureSheetHeader as SheetHeader } from "./FeatureOverlay";
 import { notebookColor } from "./notebookColor";
 import { useScheduleData } from "./data";
-import {
-  READY_TIMES,
-  formatClock,
-  captureLabel,
-  repeatLabel,
-} from "@avenire/client-runtime/schedule";
+import { formatClock, captureLabel, repeatLabel } from "@avenire/client-runtime/schedule";
 import {
   TASK_OUTPUTS,
   routineDraft,
@@ -391,13 +387,9 @@ export function RoutineForm({
         onChange={(value) => edit({ repeat: value, scheduleChanged: true })}
         onClose={() => setChoice(undefined)}
       />
-      <ChoiceSheet
-        title="Ready by"
+      <RoutineTimePicker
         visible={choice === "time"}
         value={form.readyBy}
-        options={[...new Set([...READY_TIMES, form.readyBy])]
-          .sort()
-          .map((value) => ({ value, label: formatClock(value) }))}
         onChange={(value) => edit({ readyBy: value, scheduleChanged: true })}
         onClose={() => setChoice(undefined)}
       />

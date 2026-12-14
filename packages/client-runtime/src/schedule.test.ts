@@ -1,9 +1,29 @@
 import { describe, expect, it } from "@effect/vitest";
 import { FileId, FolderId, type HydrationRule } from "@avenire/contracts";
-import { captureLabel, fromRules, toRules, toSchedule } from "./schedule.ts";
+import {
+  captureLabel,
+  describeSchedule,
+  fromSchedule,
+  fromRules,
+  toRules,
+  toSchedule,
+} from "./schedule.ts";
 import { routineApproval, routineTitle } from "./bots.ts";
 
 describe("Ava routines", () => {
+  it("preserves exact minutes and weekdays across midnight", () => {
+    for (const [readyBy, expression] of [
+      ["00:00", "0 22 * * 0-4"],
+      ["01:59", "59 23 * * 0-4"],
+      ["02:00", "0 0 * * 1-5"],
+      ["23:47", "47 21 * * 1-5"],
+    ] as const) {
+      const schedule = toSchedule("weeknights", readyBy);
+      expect(schedule).toEqual({ _tag: "cron", expression });
+      expect(fromSchedule(schedule)).toEqual({ repeat: "weeknights", readyBy });
+      expect(describeSchedule(schedule)).toContain("Weeknights");
+    }
+  });
   it("uses a rolling day so the morning run includes the previous evening", () => {
     expect(toSchedule("weeknights", "07:00")).toEqual({ _tag: "cron", expression: "0 5 * * 1-5" });
     const rules = toRules([], true);

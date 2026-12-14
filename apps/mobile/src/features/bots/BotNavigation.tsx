@@ -9,23 +9,76 @@ import { BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from "
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { profiles } from "@avenire/contracts";
 import { BotAvatar as Avatar, BotEditor, blankBot } from "./BotEditor";
-import { useIsFocused } from "@react-navigation/native";
+import { StackActions, useIsFocused } from "@react-navigation/native";
 import Animated, {
   Easing,
   FadeIn,
   SlideInLeft,
   SlideOutLeft,
   useReducedMotion,
+  useAnimatedStyle,
+  useAnimatedScrollHandler,
+  useSharedValue,
+  clamp,
 } from "react-native-reanimated";
 import type { ScreenProps } from "../../navigation";
 import { useApi } from "../../state/api";
 import { colors } from "../../theme/tokens";
-import { GlassButton, Icon, Pressable, Text, errorMessage, type IconName } from "../../ui";
+import { Screen, GlassButton, Icon, Pressable, Text, errorMessage, type IconName } from "../../ui";
 import { useBotActivity } from "../tasks/data";
 import { describeSchedule } from "@avenire/client-runtime/schedule";
 
 type Navigation = ScreenProps<"Chat">["navigation"] | ScreenProps<"Home">["navigation"];
 type Page = "Navigation" | "Activity" | "Details" | "Computer" | "Routines" | "Bots";
+
+const destinations = [
+  ["Home", "home", "notebooks"],
+  ["Notebooks", "folder", "notebooks"],
+  ["Notes", "note", "notes"],
+  ["Sources", "doc", "sources"],
+] as const;
+
+function DrawerScroll({ children }: { children: ReactNode }) {
+  const offset = useSharedValue(0);
+  const viewport = useSharedValue(0);
+  const content = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    offset.value = event.contentOffset.y;
+  });
+  const indicator = useAnimatedStyle(() => {
+    const track = viewport.value;
+    const overflow = content.value - track;
+    if (overflow <= 0 || track <= 0) return { opacity: 0 };
+    const height = Math.min(track, Math.max(32, (track * track) / content.value));
+    return {
+      opacity: 0.32,
+      height,
+      transform: [{ translateY: clamp(offset.value / overflow, 0, 1) * (track - height) }],
+    };
+  });
+  return (
+    <View
+      style={s.fill}
+      onLayout={(e) => {
+        viewport.value = e.nativeEvent.layout.height;
+      }}
+    >
+      <Animated.ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        onContentSizeChange={(_, height) => {
+          content.value = height;
+        }}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={s.content}
+      >
+        {children}
+      </Animated.ScrollView>
+      <Animated.View pointerEvents="none" style={[s.thumb, indicator]} />
+    </View>
+  );
+}
 
 export function BotNavigation({
   thread,
@@ -56,80 +109,84 @@ export function BotNavigation({
         accessibilityElementsHidden={!!page}
         importantForAccessibility={page ? "no-hide-descendants" : "auto"}
       >
-        <View style={s.header}>
-          <GlassButton
-            size={44}
-            icon="menu"
-            accessibilityLabel="Open navigation"
-            onPress={() => open("Navigation")}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${bot.name} activity`}
-            style={s.center}
-            onPress={() => open("Activity")}
-          >
-            <Avatar bot={bot} size={46} />
-            <Text variant="label" numberOfLines={1} style={s.name}>
-              {bot.name}
-            </Text>
-          </Pressable>
-          {openOutput ? (
+        <Screen edges={["top", "left", "right"]}>
+          <View style={s.header}>
             <GlassButton
               size={44}
-              accessibilityLabel="Open outputs"
-              icon="panel"
-              onPress={openOutput}
+              icon="menu"
+              accessibilityLabel="Open navigation"
+              onPress={() => open("Navigation")}
             />
-          ) : (
-            <GlassButton
-              size={44}
-              accessibilityLabel="Back"
-              icon="back"
-              onPress={() =>
-                navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home")
-              }
-            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${bot.name} activity`}
+              style={s.center}
+              onPress={() => open("Activity")}
+            >
+              <Avatar bot={bot} size={46} />
+              <Text variant="label" numberOfLines={1} style={s.name}>
+                {bot.name}
+              </Text>
+            </Pressable>
+            {openOutput ? (
+              <GlassButton
+                size={44}
+                accessibilityLabel="Open outputs"
+                icon="panel"
+                onPress={openOutput}
+              />
+            ) : (
+              <GlassButton
+                size={44}
+                accessibilityLabel="Back"
+                icon="back"
+                onPress={() =>
+                  navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home")
+                }
+              />
+            )}
+          </View>
+          {thread?.parentThreadId && (
+            <Pressable
+              onPress={() => navigation.navigate("Chat", { threadId: thread.parentThreadId! })}
+              style={s.bar}
+            >
+              <Text>← Back to {botFor(thread.parentBotId, settings).name}</Text>
+            </Pressable>
           )}
-        </View>
-        {thread?.parentThreadId && (
-          <Pressable
-            onPress={() => navigation.navigate("Chat", { threadId: thread.parentThreadId! })}
-            style={s.bar}
-          >
-            <Text>← Back to {botFor(thread.parentBotId, settings).name}</Text>
-          </Pressable>
-        )}
-        {thread?.specialists?.map((child) => (
-          <Pressable
-            key={child.threadId}
-            disabled={child.status === "running" || child.status === "queued"}
-            onPress={() => navigation.push("Chat", { threadId: child.threadId })}
-            style={[
-              s.tools,
-              { alignItems: "center", padding: 12, backgroundColor: colors["surface-2"] },
-            ]}
-          >
-            <Avatar
-              working={child.status === "running"}
-              bot={botFor(child.botId, settings)}
-              size={32}
-            />
-            <Text style={s.fill} numberOfLines={2}>
-              {botFor(child.botId, settings).name} ·{" "}
-              {child.question ??
-                (child.status === "waiting-for-children"
-                  ? "Waiting for specialists"
-                  : child.status)}
-            </Text>
-            <Icon name="chevR" size={16} color={colors.fg} />
-          </Pressable>
-        ))}
-        {children}
+          {thread?.specialists?.map((child) => (
+            <Pressable
+              key={child.threadId}
+              disabled={child.status === "running" || child.status === "queued"}
+              onPress={() => navigation.push("Chat", { threadId: child.threadId })}
+              style={[
+                s.tools,
+                { alignItems: "center", padding: 12, backgroundColor: colors["surface-2"] },
+              ]}
+            >
+              <Avatar
+                working={child.status === "running"}
+                bot={botFor(child.botId, settings)}
+                size={32}
+              />
+              <Text style={s.fill} numberOfLines={2}>
+                {botFor(child.botId, settings).name} ·{" "}
+                {child.question ??
+                  (child.status === "waiting-for-children"
+                    ? "Waiting for specialists"
+                    : child.status)}
+              </Text>
+              <Icon name="chevR" size={16} color={colors.fg} />
+            </Pressable>
+          ))}
+          {children}
+        </Screen>
       </BlurTargetView>
       {page && (
         <BotOverlay
           initial={page}
+          // Keep the drawer on the departing chat during the single stack transition.
+          selectTab={(tab) => navigation.dispatch(StackActions.popTo("Home", { tab }))}
           settings={settings}
           activeBot={bot}
           folderId={thread?.folderId}
@@ -144,6 +201,7 @@ export function BotNavigation({
 
 export function BotOverlay({
   initial,
+  selectTab,
   settings,
   activeBot,
   folderId,
@@ -153,6 +211,7 @@ export function BotOverlay({
 }: {
   settings: UserSettings | undefined;
   initial: "Navigation" | "Activity" | "Bots";
+  selectTab: (tab: "notebooks" | "notes" | "sources") => void;
   activeBot: Bot;
   folderId: FolderId | null | undefined;
   navigation: Navigation;
@@ -270,7 +329,9 @@ export function BotOverlay({
           {
             backgroundColor: glass ? "transparent" : colors.bg,
             paddingBottom: Math.max(12, insets.bottom),
-            paddingHorizontal: 16,
+            paddingTop: insets.top,
+            paddingLeft: 16 + insets.left,
+            paddingRight: 16 + insets.right,
           },
         ]}
       >
@@ -336,49 +397,23 @@ export function BotOverlay({
                 </View>
               )}
             </View>
-            <ScrollView
-              key={page}
-              keyboardShouldPersistTaps="handled"
-              style={s.fill}
-              contentContainerStyle={s.content}
-            >
+            <DrawerScroll key={page}>
               {glass || page === "Bots" ? (
                 <>
                   {query === undefined ? (
                     <View style={s.nav}>
-                      {glass && (
-                        <>
+                      {glass &&
+                        destinations.map(([label, icon, tab]) => (
                           <Pressable
+                            key={label}
+                            accessibilityRole="button"
                             style={s.link}
-                            onPress={() => {
-                              close();
-                              navigation.navigate("Home");
-                            }}
+                            onPress={() => selectTab(tab)}
                           >
-                            <Icon name="home" size={26} color={colors.fg} />
-                            <Text variant="title">Home</Text>
+                            <Icon name={icon} size={22} color={colors.fg} />
+                            <Text variant="rowTitle">{label}</Text>
                           </Pressable>
-                          {(["notebooks", "notes", "sources"] as const).map((tab) => (
-                            <Pressable
-                              key={tab}
-                              style={s.link}
-                              onPress={() => {
-                                close();
-                                navigation.navigate("Home", { tab });
-                              }}
-                            >
-                              <Icon
-                                name={
-                                  tab === "notebooks" ? "folder" : tab === "notes" ? "note" : "doc"
-                                }
-                                size={22}
-                                color={colors.fg}
-                              />
-                              <Text variant="rowTitle">{tab[0]!.toUpperCase() + tab.slice(1)}</Text>
-                            </Pressable>
-                          ))}
-                        </>
-                      )}
+                        ))}
                       <Text variant="section">Bots</Text>
                       {bots.map((item) => (
                         <Pressable
@@ -571,7 +606,7 @@ export function BotOverlay({
                   }}
                 />
               )}
-            </ScrollView>
+            </DrawerScroll>
             {error && <Text color="red">{error}</Text>}
             {glass ? (
               <View style={s.bar}>
@@ -630,6 +665,14 @@ const s = StyleSheet.create({
   },
   content: { paddingHorizontal: 8, paddingBottom: 24 },
   nav: { marginTop: 25 },
+  thumb: {
+    position: "absolute",
+    right: -8,
+    top: 0,
+    width: 3,
+    borderRadius: 2,
+    backgroundColor: colors["accent-text"],
+  },
   link: { height: 56, flexDirection: "row", gap: 16, alignItems: "center" },
   input: {
     fontSize: 16,
