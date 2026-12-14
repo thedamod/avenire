@@ -160,6 +160,7 @@ await writeFile(
     {
       name: source.name,
       version: source.version,
+      desktopName: source.desktopName,
       description: "Avenire desktop",
       author: "Avenire",
       main: "boot.cjs",

@@ -269,10 +269,7 @@ function Content({
       </Section>
 
       <Section id="overnight" title="Overnight runs">
-        <Row
-          title="Have results ready by"
-          description="The morning report appears the first time you open Avenire after this."
-        >
+        <Row title="Have results ready by" description={settings.timeZone}>
           <Choice
             label="Have results ready by"
             value={settings.resultsReadyBy}
@@ -280,12 +277,9 @@ function Content({
             onChange={(resultsReadyBy) => void save({ resultsReadyBy })}
           />
         </Row>
-        <Row
-          title="Ruth can change files"
-          description="Default for new tasks. You can change it per task."
-        >
+        <Row title="Ava can change files" description="Default for new tasks">
           <Choice
-            label="Ruth can change files"
+            label="Ava can change files"
             value={settings.fileChanges}
             options={[
               { value: "propose", label: "Propose, I accept" },
@@ -294,10 +288,7 @@ function Content({
             onChange={(fileChanges) => void save({ fileChanges })}
           />
         </Row>
-        <Row
-          title="Sort Unfiled sources every night"
-          description="Ruth proposes notebooks for new captures. Uses no runs."
-        >
+        <Row title="Sort Unfiled sources every night" description="Doesn’t count against your runs">
           <Toggle
             label="Sort Unfiled sources every night"
             checked={settings.sortUnfiledNightly}
@@ -307,6 +298,27 @@ function Content({
       </Section>
 
       <Section id="capture" title="Capture">
+        <Row
+          title="Share screen with Ava"
+          description={
+            <>
+              When needed, Ava can send your whole display to AI, including sensitive windows.
+              <details className="mt-1">
+                <summary className="w-fit cursor-pointer text-foreground-soft">
+                  How sharing works
+                </summary>
+                Sharing starts off. Opening the prompt never takes a screenshot. Turning sharing off
+                blocks new screenshots and clears local context. Chat answers stay.
+              </details>
+            </>
+          }
+        >
+          <Toggle
+            label="Share screen with Ava"
+            checked={settings.shareScreenWithAi === true}
+            onChange={(shareScreenWithAi) => void save({ shareScreenWithAi })}
+          />
+        </Row>
         <Row
           title="Capture shortcut"
           description={
@@ -319,7 +331,7 @@ function Content({
         </Row>
         <Row
           title="Capture pages you're logged into"
-          description="Off. On for: nothing yet. Uses your own browser session; nothing is shared."
+          description="Uses your browser session on this computer"
         >
           <Toggle
             label="Capture pages you're logged into"
@@ -327,7 +339,7 @@ function Content({
             onChange={(captureLoggedInPages) => void save({ captureLoggedInPages })}
           />
         </Row>
-        <Row title="Paywalled pages" description="What to keep when a page is behind a paywall.">
+        <Row title="Paywalled pages">
           <Choice
             label="Paywalled pages"
             value={settings.paywalledPages}
@@ -341,21 +353,21 @@ function Content({
       </Section>
 
       <Section id="notifications" title="Notifications">
-        <Row title="Morning report" description="When the overnight run finishes">
+        <Row title="Morning report">
           <Toggle
             label="Morning report"
             checked={settings.notifications.morningReport}
             onChange={(morningReport) => void save({ notifications: { morningReport } })}
           />
         </Row>
-        <Row title="Ruth needs you" description="When a run is waiting for your answer">
+        <Row title="Requests for input">
           <Toggle
-            label="Ruth needs you"
+            label="Requests for input"
             checked={settings.notifications.needsYou}
             onChange={(needsYou) => void save({ notifications: { needsYou } })}
           />
         </Row>
-        <Row title="Run failed" description="When an overnight run couldn't finish">
+        <Row title="Run failed">
           <Toggle
             label="Run failed"
             checked={settings.notifications.runFailed}

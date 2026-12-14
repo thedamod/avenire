@@ -33,6 +33,16 @@ it.each([
   expect(exposed.platform).toBe("win32");
   if (name === "avenire") {
     expect(exposed.captureOverlay).toBe(true);
+    await exposed.readScreen(7);
+    expect(invoke).toHaveBeenLastCalledWith("avenire:read-screen", 7);
+    await exposed.clearNativeOverlay(7);
+    expect(invoke).toHaveBeenLastCalledWith("avenire:native-overlay-clear", 7);
+    const unsubscribe = exposed.onScreenInvalidated(vi.fn());
+    unsubscribe();
+    expect(removeListener).toHaveBeenLastCalledWith(
+      "avenire:screen-invalidated",
+      expect.any(Function),
+    );
     const diagnostic = on.mock.calls.find(
       ([channel]) => channel === "avenire:capture-diagnostic",
     )![1];

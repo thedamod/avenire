@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => {
       on: ReturnType<typeof vi.fn>;
     };
     isDestroyed: () => boolean;
+    destroy: ReturnType<typeof vi.fn>;
     loadURL: ReturnType<typeof vi.fn>;
     on: ReturnType<typeof vi.fn>;
     show: ReturnType<typeof vi.fn>;
@@ -61,6 +62,8 @@ const mocks = vi.hoisted(() => {
   };
 });
 vi.mock("./config.ts", () => ({
+  isHyprland: false,
+  isWayland: false,
   appUrl: "https://app.avenire.space",
   defaultCaptureShortcut: "Ctrl+Shift+Space",
   defaultPromptShortcut: "Alt+Space",
@@ -93,7 +96,7 @@ vi.mock("./capture/native.ts", () => ({
   clearNativeCache: vi.fn(),
 }));
 vi.mock("./capture/foreground.ts", () => ({ startForegroundPoll: () => () => {} }));
-vi.mock("./capture/research/electron/collectors/ps-queue.ts", () => ({
+vi.mock("./capture/collectors/ps-queue.ts", () => ({
   prewarmPowerShell: async () => {},
 }));
 vi.mock("./capture/tabs.ts", () => ({
@@ -156,6 +159,7 @@ vi.mock("electron", () => ({
     whenReady: () => Promise.resolve(),
     on: (event: string, callback: (...args: any[]) => unknown) =>
       mocks.appEvents.set(event, callback),
+    getAppPath: () => "/tmp/avenire-tests",
     getPath: () => "/tmp/avenire-tests",
     quit: vi.fn(),
   },
@@ -189,6 +193,7 @@ vi.mock("electron", () => ({
     show = vi.fn();
     showInactive = vi.fn();
     focused = false;
+    isVisible = () => this.focused;
     isFocused = () => this.focused;
     focus = vi.fn(() => {
       this.focused = true;
@@ -331,7 +336,7 @@ it("uses first paint throttling, hides to tray and bounds renderer recovery", ()
   expect(mocks.authStart).toHaveBeenCalledOnce();
 });
 
-it("toggles a reused prompt on the cursor display and keeps a reply on screen through blur", async () => {
+it("fits the prompt on the cursor display and opens a fresh session after dismissal", async () => {
   await import("./main.ts");
   const toggle = mocks.shortcuts.get("Alt+Space")!;
   const count = mocks.windows.length;
@@ -351,27 +356,20 @@ it("toggles a reused prompt on the cursor display and keeps a reply on screen th
   );
   expect(prompt.loadURL).toHaveBeenCalledWith("https://app.avenire.space/prompt");
   expect(prompt.setAlwaysOnTop).toHaveBeenCalledWith(true, "floating");
-  expect(prompt.setBounds).toHaveBeenCalledWith({ x: -520, y: 620, width: 520, height: 420 });
+  prompt.webContents.mainFrame.url = "https://app.avenire.space/prompt";
+  const trusted = { sender: prompt.webContents, senderFrame: prompt.webContents.mainFrame };
+  expect(prompt.show).not.toHaveBeenCalled();
+  mocks.ipc.get("avenire:prompt-fit")!(trusted, 240);
+  expect(prompt.setBounds).toHaveBeenLastCalledWith({ x: -412, y: 788, width: 400, height: 240 });
   expect(prompt.show).toHaveBeenCalledOnce();
   expect(prompt.focus).toHaveBeenCalledOnce();
   expect(prompt.webContents.send).toHaveBeenCalledWith("avenire:prompt-shown");
   toggle();
-  expect(prompt.hide).toHaveBeenCalledOnce();
+  expect(prompt.destroy).toHaveBeenCalledOnce();
+  prompt.on.mock.calls.find(([event]) => event === "closed")![1]();
   toggle();
-  expect(mocks.windows).toHaveLength(count + 1);
-  const trusted = { sender: prompt.webContents, senderFrame: prompt.webContents.mainFrame };
-  const setBusy = mocks.ipc.get("avenire:set-prompt-busy")!;
-  const blur = prompt.on.mock.calls.find(([event]) => event === "blur")![1];
-  setBusy(trusted, true);
-  prompt.hide(); // Simulate loss of focus in the mock.
-  prompt.hide.mockClear();
-  blur();
-  expect(prompt.hide).not.toHaveBeenCalled();
-  // A finished reply stays on screen until esc; once released, blur hides it.
-  setBusy(trusted, false);
-  expect(prompt.hide).not.toHaveBeenCalled();
-  blur();
-  expect(prompt.hide).toHaveBeenCalledOnce();
+  expect(mocks.windows).toHaveLength(count + 2);
+  expect(() => mocks.ipc.get("avenire:hide-prompt")!(trusted)).toThrow("Untrusted");
 });
 
 it("openInMain rejects full URLs and untrusted senders, and opens app paths in the main window", async () => {
@@ -406,7 +404,7 @@ it("uses custom title bars and permits chrome IPC only from the exact applicatio
   expect(main.options).toMatchObject({
     titleBarStyle: "hidden",
     titleBarOverlay: { height: 40 },
-    icon: expect.stringContaining("icon.png"),
+    icon: expect.stringContaining(process.platform === "win32" ? "icon.ico" : "icon.png"),
   });
   const trusted = { sender: main.webContents, senderFrame: main.webContents.mainFrame };
   expect(mocks.ipc.get("avenire:window-chrome")!(trusted)).toMatchObject({ height: 40 });
@@ -813,14 +811,14 @@ it("first launch stays in bundled setup and validates its exact frame before com
   setup.webContents.mainFrame.url = pathToFileURL(setup.loadFile.mock.calls[0][0]).href;
   const trusted = { sender: setup.webContents, senderFrame: setup.webContents.mainFrame };
   const status = mocks.ipc.get("avenire:setup-status")!;
-  expect(status(trusted)).toMatchObject({ completed: false });
+  expect(await status(trusted)).toMatchObject({ completed: false });
   expect(() =>
     status({ ...trusted, senderFrame: { url: setup.webContents.mainFrame.url } }),
   ).toThrow("Untrusted");
   const complete = mocks.ipc.get("avenire:setup-complete")!;
   await expect(complete(trusted, { foregroundCapture: "yes" })).rejects.toThrow();
   expect(mocks.windows).toHaveLength(2);
-  expect(mocks.ipc.get("avenire:setup-hotkeys")!(trusted, true)).toMatchObject({
+  expect(await mocks.ipc.get("avenire:setup-hotkeys")!(trusted, true)).toMatchObject({
     hotkeysEnabled: true,
   });
   expect(mocks.shortcuts.has("Ctrl+Shift+Space")).toBe(true);

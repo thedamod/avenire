@@ -9,13 +9,13 @@ const mocks = vi.hoisted(() => ({
   ]),
   notes: vi.fn(async () => ["/home/u/notes.md"]),
 }));
-vi.mock("./research/electron/collectors/background-windows.ts", () => ({
+vi.mock("./collectors/background-windows.ts", () => ({
   getBackgroundWindows: mocks.windows,
 }));
-vi.mock("./research/electron/collectors/background-media.ts", () => ({
+vi.mock("./collectors/background-media.ts", () => ({
   getBackgroundMedia: mocks.media,
 }));
-vi.mock("./research/electron/collectors/obsidian-note.ts", () => ({
+vi.mock("./collectors/obsidian-note.ts", () => ({
   resolveObsidianOpenNotes: mocks.notes,
 }));
 import {
@@ -26,7 +26,7 @@ import {
   clearNativeCache,
 } from "./native.ts";
 import { applyPolicy } from "@avenire/capture/policy";
-import { mergeSessionsAndFiles } from "./research/src/capture/background-merge.ts";
+import { mergeSessionsAndFiles } from "./support/background-merge.ts";
 const tab: CapturedTab = {
   tabId: 1,
   windowId: 2,

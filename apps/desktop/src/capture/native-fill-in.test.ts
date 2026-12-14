@@ -8,18 +8,19 @@ const mocks = vi.hoisted(() => ({
   obsidian: vi.fn(async () => []),
   acquire: vi.fn(async () => ({ id: "uploaded", title: "Cached.pdf" })),
 }));
-vi.mock("./research/electron/collectors/background-windows.ts", () => ({
+vi.mock("./collectors/background-windows.ts", () => ({
   getBackgroundWindows: mocks.windows,
 }));
-vi.mock("./research/electron/collectors/background-media.ts", () => ({
+vi.mock("./collectors/background-media.ts", () => ({
   getBackgroundMedia: mocks.media,
 }));
-vi.mock("./research/electron/collectors/obsidian-note.ts", () => ({
+vi.mock("./collectors/obsidian-note.ts", () => ({
   resolveObsidianOpenNotes: mocks.obsidian,
 }));
 vi.mock("./source-acquisition.ts", () => ({ acquireAndUploadSource: mocks.acquire }));
 vi.mock("./foreground.ts", () => ({
   cachedForeground: () => ({ windows: [], notes: ["Foreground unavailable on Wayland"] }),
+  readForeground: async () => ({ windows: [], notes: ["Foreground unavailable on Wayland"] }),
   resolveForeground: async (observation: unknown) => observation,
 }));
 vi.mock("./tabs.ts", () => ({ latestTabs: () => [] }));

@@ -7,7 +7,7 @@ import {
   mergeNativeWindows,
   retainNative,
 } from "./native.ts";
-import { createCaptureContext } from "./research/electron/collectors/capture-context.ts";
+import { createCaptureContext } from "./collectors/capture-context.ts";
 import { CaptureId } from "@avenire/contracts";
 import type {
   CaptureSnapshot,
@@ -15,7 +15,12 @@ import type {
   CapturedTab,
   CapturedWindow,
 } from "@avenire/contracts";
-import { cachedForeground, resolveForeground, collectForeground } from "./foreground.ts";
+import {
+  cachedForeground,
+  readForeground,
+  resolveForeground,
+  collectForeground,
+} from "./foreground.ts";
 import { collectSelection } from "./selection.ts";
 import { latestTabs } from "./tabs.ts";
 
@@ -126,6 +131,8 @@ export async function collectSnapshot(
 /** The hotkey never waits on an OS call, session lookup, disk read, or extraction. */
 export function instantCapture(capturedAt: string, foreground: boolean) {
   const observation = foreground ? cachedForeground() : { windows: [], notes: [] };
+  // The cached poll can still belong to the prior window after a quick app switch.
+  const activeWindow = foreground && process.platform === "linux" ? readForeground() : undefined;
   const cached = foreground ? cachedNative() : { windows: [], media: [], notes: [] };
   const native = correlateBrowserMedia(cached, latestTabs());
   const tabs = native.tabs;
@@ -159,10 +166,11 @@ export function instantCapture(capturedAt: string, foreground: boolean) {
     resolve: async () => {
       const notes: string[] = [];
       const ctx = createCaptureContext(notes, 9000);
+      const current = (await activeWindow) ?? observation;
       const [resolved, filled] = await Promise.all([
-        resolveForeground(observation, ctx),
+        resolveForeground(current, ctx),
         foreground
-          ? collectNative(observation.app, ctx)
+          ? collectNative(current.app, ctx)
           : Promise.resolve({ windows: [], media: [], notes: [] }),
       ]);
       const correlated = correlateBrowserMedia(retainNative(filled, cached), tabs);

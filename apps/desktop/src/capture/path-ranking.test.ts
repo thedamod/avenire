@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { rankCandidatePaths as rank } from "./research/src/capture/path-ranking.ts";
+import { rankCandidatePaths as rank } from "./support/path-ranking.ts";
 
 describe("rankCandidatePaths: drops", () => {
   it.each([
@@ -145,7 +145,7 @@ describe("rankCandidatePaths: dedupe", () => {
   });
 });
 
-import { pickBestPath } from "./research/src/capture/path-ranking.ts";
+import { pickBestPath } from "./support/path-ranking.ts";
 
 describe("pickBestPath", () => {
   const r = ["/home/a/Documents/notes.pdf", "/home/a/Downloads/Lecture 3.pdf"];

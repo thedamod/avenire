@@ -169,6 +169,7 @@ export const footer = {
         { label: "Get early access", href: "#early-access" },
         { label: "Image credits", href: "/image-credits.html" },
         { label: "Contact", href: "mailto:hello@avenire.space" },
+        { label: "Privacy", href: "/privacy" },
       ],
     },
   ],

@@ -1,5 +1,11 @@
 import type {
   BlockedCategory,
+  DesktopOverlayState,
+  DesktopOverlayAnnotation,
+  DesktopPromptCaptureContext,
+  DesktopNativeScene,
+  DesktopNativeDiagram,
+  DesktopNativeObservation,
   CaptureSnapshot,
   DesktopCaptureUploads,
   DesktopPermission,
@@ -131,7 +137,28 @@ export interface AvenireDesktopBridge extends AvenireWindowBridge {
   readonly getCaptureShortcut: () => Promise<string | null>;
   readonly getOnboardingPreferences: () => Promise<UserSettingsPatch | null>;
   readonly acknowledgeOnboardingPreferences: () => Promise<void>;
+  readonly getPromptCaptureContext: () => Promise<DesktopPromptCaptureContext>;
+  readonly nativeOverlayAvailable: () => Promise<boolean>;
+  readonly readScreen: (
+    sessionId: number,
+  ) => Promise<import("@avenire/contracts").DesktopReadScreenResult>;
+  readonly onScreenInvalidated: (callback: (sessionId: number) => void) => () => void;
+  readonly getNativeObservation: (sessionId: number) => Promise<DesktopNativeObservation>;
+  readonly setNativeOverlayState: (sessionId: number, state: DesktopOverlayState) => Promise<void>;
+  readonly annotateNativeOverlay: (
+    sessionId: number,
+    items: readonly DesktopOverlayAnnotation[],
+  ) => Promise<void>;
+  readonly clearNativeOverlay: (sessionId: number) => Promise<void>;
+  readonly visualizeNativeOverlay: (
+    sessionId: number,
+    visible: boolean,
+    interactive?: boolean,
+    scene?: DesktopNativeScene,
+    diagram?: DesktopNativeDiagram,
+  ) => Promise<void>;
   readonly hidePrompt: () => Promise<void>;
+  readonly onPromptHidden: (callback: () => void) => () => void;
   readonly onPromptShown: (callback: () => void) => () => void;
   readonly setPromptBusy: (busy: boolean) => Promise<void>;
   readonly openInMain: (path: string) => Promise<boolean>;
