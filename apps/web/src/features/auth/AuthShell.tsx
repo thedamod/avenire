@@ -3,12 +3,18 @@ import { useId, useLayoutEffect, useRef } from "react";
 import { MeshGradient } from "./MeshGradient";
 import { wordmark } from "./wordmark";
 
-export function Wordmark({ frosted = false }: { frosted?: boolean }) {
+export function Wordmark({
+  frosted = false,
+  welcome = false,
+}: {
+  frosted?: boolean;
+  welcome?: boolean;
+}) {
   const id = useId();
   const svg = useRef<SVGSVGElement>(null);
   const startedHere = useRef(false);
   useLayoutEffect(() => {
-    const key = frosted ? "avenire-welcome" : "avenire-wordmark";
+    const key = welcome ? "avenire-welcome" : "avenire-wordmark";
     let played = false;
     try {
       played = sessionStorage.getItem(key) === "1";
@@ -56,7 +62,7 @@ export function Wordmark({ frosted = false }: { frosted?: boolean }) {
       pop.cancel();
       reduce.removeEventListener("change", stop);
     };
-  }, [frosted]);
+  }, [welcome]);
   return (
     <svg
       ref={svg}
@@ -100,7 +106,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       <div className="auth-brand">
         <MeshGradient className="auth-mesh" />
         <div className="auth-dim" />
-        <Wordmark />
+        <Wordmark frosted />
       </div>
       <div className="auth-form-panel">
         <div className="auth-form-container">{children}</div>

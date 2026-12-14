@@ -284,6 +284,19 @@
   font-size: 24px;
   font-weight: 400;
 }
+.onboarding-key-held {
+  background: var(--ruth-tint);
+  border-color: var(--ruth-line);
+  color: var(--ruth-text);
+  border-bottom-width: 1px;
+  transform: translateY(2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-key-held {
+    transform: none;
+    border-bottom-width: 3px;
+  }
+}
 .onboarding-captured {
   display: inline-flex;
   align-items: center;

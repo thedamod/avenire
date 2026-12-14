@@ -1,6 +1,5 @@
 import { useEffect } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
-import { useIsFocused } from "@react-navigation/native";
+import { AppState, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -52,8 +51,8 @@ function Glow({
         <Defs>
           <RadialGradient id="glow" cx="50%" cy="50%" r="50%">
             <Stop offset="0" stopColor={color} />
-            <Stop offset=".4" stopColor={color} stopOpacity=".78" />
-            <Stop offset=".78" stopColor={color} stopOpacity=".13" />
+            <Stop offset={0.4} stopColor={color} stopOpacity={0.78} />
+            <Stop offset={0.78} stopColor={color} stopOpacity={0.13} />
             <Stop offset="1" stopColor={color} stopOpacity="0" />
           </RadialGradient>
         </Defs>
@@ -63,19 +62,31 @@ function Glow({
   );
 }
 
-export function DawnBackdrop({ dimmed }: { dimmed: boolean }) {
+export function DawnBackdrop({
+  dimmed = false,
+  focused = true,
+}: {
+  dimmed?: boolean;
+  focused?: boolean;
+}) {
   const reduced = useMotionPreference();
-  const focused = useIsFocused();
   const phase = useSharedValue(0);
   useEffect(() => {
-    phase.value = 0;
-    if (focused && !reduced) {
+    function sync() {
+      cancelAnimation(phase);
+      phase.value = 0;
+      if (!focused || reduced || AppState.currentState !== "active") return;
       phase.value = withRepeat(
         withTiming(2 * Math.PI, { duration: 24000, easing: Easing.linear }),
         -1,
       );
     }
-    return () => cancelAnimation(phase);
+    sync();
+    const subscription = AppState.addEventListener("change", sync);
+    return () => {
+      subscription.remove();
+      cancelAnimation(phase);
+    };
   }, [focused, reduced, phase]);
   return (
     <View
@@ -83,7 +94,7 @@ export function DawnBackdrop({ dimmed }: { dimmed: boolean }) {
       accessible={false}
       style={[
         StyleSheet.absoluteFill,
-        { overflow: "hidden", backgroundColor: "#03050a", opacity: dimmed ? 0.55 : 0.96 },
+        { overflow: "hidden", backgroundColor: "#03050a", opacity: dimmed ? 0.26 : 0.96 },
       ]}
     >
       <Glow phase={phase} color="#00bcb7" offset={0.8} />

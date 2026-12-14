@@ -68,8 +68,8 @@ export function Wordmark({
                 y2="154"
               >
                 <Stop stopColor="#e1fff8" offset="0" />
-                <Stop stopColor="#97f7e5" offset=".38" />
-                <Stop stopColor="#47decd" offset=".72" />
+                <Stop stopColor="#97f7e5" offset={0.38} />
+                <Stop stopColor="#47decd" offset={0.72} />
                 <Stop stopColor="#1fb5b6" offset="1" />
               </LinearGradient>
             </Defs>

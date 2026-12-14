@@ -4,6 +4,7 @@ import {
   type NativeStackScreenProps,
 } from "@react-navigation/native-stack";
 import type { OnboardingPreferences, UserSettings } from "@avenire/contracts";
+import { useIsFocused } from "@react-navigation/native";
 import { DawnBackdrop } from "./DawnBackdrop";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -179,9 +180,10 @@ function BrandedStep({
   footer,
   dimmed = false,
 }: PropsWithChildren<{ footer: ReactNode; dimmed?: boolean }>) {
+  const focused = useIsFocused();
   return (
     <View style={[styles.flex, { backgroundColor: "#090920", overflow: "hidden" }]}>
-      <DawnBackdrop dimmed={dimmed} />
+      <DawnBackdrop dimmed={dimmed} focused={focused} />
       <Screen style={{ backgroundColor: "transparent" }}>
         <ScrollView
           style={styles.flex}
