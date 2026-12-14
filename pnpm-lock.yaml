@@ -237,6 +237,9 @@ importers:
         specifier: 'catalog:'
         version: 4.3.3
     devDependencies:
+      '@avenire/widget-kit':
+        specifier: workspace:*
+        version: link:../../packages/widget-kit
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.0
