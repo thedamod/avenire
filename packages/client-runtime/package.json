@@ -3,6 +3,13 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./routine": "./src/routine.ts",
+    "./schedule": "./src/schedule.ts",
+    "./bots": "./src/bots.ts",
+    "./chat-run": {
+      "types": "./src/chat-run.ts",
+      "import": "./src/chat-run.ts"
+    },
     "./rpc": {
       "types": "./src/rpc.ts",
       "import": "./src/rpc.ts"

@@ -1,4 +1,10 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { recentToastRun } from "@avenire/client-logic/activity";
+import { Wordmark } from "../onboarding/Wordmark";
+import { useBotSettings } from "../bots/BotEditor";
+import { BotOverlay } from "../bots/BotNavigation";
+import { botFor } from "@avenire/client-runtime/bots";
+import { BlurTargetView } from "expo-blur";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { call, invalidateLibrary } from "@avenire/client-runtime/rpc";
@@ -11,7 +17,7 @@ import {
   Divider,
   EmptyState,
   ErrorState,
-  GlassHeader,
+  GlassButton,
   Icon,
   IconButton,
   NewNotebookTile,
@@ -19,7 +25,6 @@ import {
   Pressable,
   Screen,
   ScrollFade,
-  SectionHeader,
   Skeleton,
   SkeletonRow,
   Text,
@@ -30,7 +35,6 @@ import {
 import {
   coverColors,
   coverDrawings,
-  recentToastRun,
   relativeTime,
   useHomeActivity,
   useHomeLibrary,
@@ -41,12 +45,19 @@ import { FirstRun } from "./FirstRun";
 import { HomeToast } from "./HomeToast";
 import { SourcesTab } from "./SourcesTab";
 
-type Tab = "notebooks" | "notes" | "sources";
-export function HomeScreen({ navigation }: ScreenProps<"Home">) {
+export function HomeScreen({ navigation, route }: ScreenProps<"Home">) {
   const api = useApi();
   const library = useHomeLibrary();
   const activity = useHomeActivity(library.folders);
-  const [tab, setTab] = useState<Tab>("notebooks");
+  const tab = route.params?.tab ?? "notebooks";
+  const scroll = useRef<ScrollView>(null);
+  useLayoutEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [route.params]);
+  const [botsOpen, setBotsOpen] = useState<"Navigation" | "Bots">();
+  const settings = useBotSettings();
+  const bot = botFor(undefined, settings);
+  const target = useRef<View>(null);
   const [menu, setMenu] = useState(false);
   const [draft, setDraft] = useState("");
   const [actionError, setActionError] = useState<unknown>();
@@ -130,17 +141,17 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
     );
   const menuItems: { label: string; icon: IconName; action: () => void }[] = [
     {
-      label: "New overnight task",
+      label: "New routine",
       icon: "moon",
       action: () => navigation.navigate("ScheduleTask"),
     },
     {
-      label: "Chats and Tasks",
+      label: "Activity",
       icon: "chat",
       action: () => navigation.navigate("Tasks"),
     },
     {
-      label: "Ruth's clusters",
+      label: "Ava's clusters",
       icon: "folder",
       action: () => navigation.navigate("ClusterReview"),
     },
@@ -157,21 +168,24 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
   ];
   const ask = () => navigation.navigate("Ask");
   return (
-    <Screen edges={["top", "left", "right"]}>
-      <GlassHeader
-        title="Avenire"
-        large
-        trailing={[
-          {
-            icon: "more",
-            accessibilityLabel: "Open Home menu",
-            hitSlop: 2,
-            onPress: () => setMenu(true),
-          },
-        ]}
-      />
+    <>
+      <BlurTargetView
+        style={{ flex: 1 }}
+        ref={target}
+        accessibilityElementsHidden={!!botsOpen}
+        importantForAccessibility={botsOpen ? "no-hide-descendants" : "auto"}
+      >
+      <Screen edges={["top", "left", "right"]}>
+      <View style={styles.botBar}>
+        <GlassButton size={44} icon="menu" accessibilityLabel="Open navigation"
+          onPress={() => setBotsOpen("Navigation")} />
+        <Wordmark width={98} />
+        <GlassButton size={44} icon="more" accessibilityLabel="Open Home menu"
+          onPress={() => setMenu(true)} />
+      </View>
       <ScrollFade top={scrolled}>
         <ScrollView
+          ref={scroll}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={32}
@@ -211,7 +225,7 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
                   accessibilityLabel={`${item.label}${item.count !== undefined ? `, ${item.count}` : ""}`}
                   accessibilityState={{ selected: tab === item.value }}
                   hitSlop={{ top: 7, bottom: 6 }}
-                  onPress={() => setTab(item.value)}
+                  onPress={() => navigation.setParams({ tab: item.value })}
                   style={{
                     flexDirection: "row",
                     gap: 6,
@@ -267,7 +281,7 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
                 {library.folders?.some((folder) => folder.suggested) ? (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Review Ruth's suggested notebooks"
+                    accessibilityLabel="Review Ava's suggested notebooks"
                     onPress={() => navigation.navigate("ClusterReview")}
                     style={{
                       marginHorizontal: 20,
@@ -282,7 +296,7 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
                     }}
                   >
                     <Text style={{ flex: 1 }}>
-                      Ruth grouped your unfiled sources into new notebooks.
+                      Ava grouped your unfiled sources into new notebooks.
                     </Text>
                     <Text variant="label" color="fg">
                       Review
@@ -353,7 +367,7 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
               ) : !library.notes?.length && !library.error ? (
                 <EmptyState
                   title="No notes yet."
-                  description="Write a note, or save one of Ruth's answers."
+                  description="Write a note, or save one of Ava's answers."
                 />
               ) : (
                 library.notes?.map((note) => {
@@ -434,7 +448,7 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
                           ) : null}
                           {ruth ? (
                             <Text variant="meta" color="accent-text">
-                              Written by Ruth
+                              Written by Ava
                             </Text>
                           ) : null}
                         </View>
@@ -467,16 +481,34 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
           ) : null}
           {tab === "notebooks" ? (
             <>
-              <SectionHeader
-                title="Chats and Tasks"
-                {...(!firstRun
-                  ? {
-                      action: "See all",
-                      onAction: () => navigation.navigate("Tasks"),
-                    }
-                  : {})}
-                style={{ paddingTop: 26, paddingBottom: 4 }}
-              />
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  paddingHorizontal: 20,
+                  paddingTop: 18,
+                  gap: 18,
+                }}
+              >
+                <Text style={{ flex: 1, fontWeight: "600" }}>Activity</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  style={{ minHeight: 44, alignItems: "center", flexDirection: "row", gap: 5 }}
+                  onPress={() => navigation.navigate("ScheduleTask")}
+                >
+                  <Icon name="plus" size={14} />
+                  <Text variant="label">New routine</Text>
+                </Pressable>
+                {!firstRun ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    style={{ minHeight: 44, justifyContent: "center" }}
+                    onPress={() => navigation.navigate("Tasks")}
+                  >
+                    <Text variant="label">See all</Text>
+                  </Pressable>
+                ) : null}
+              </View>
               {activity.error ? (
                 <View style={styles.error}>
                   <ErrorState
@@ -522,23 +554,15 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
                       lineHeight: 18,
                     }}
                   >
-                    Ask Ruth below, or leave her a task for tonight.
+                    Ask Ava below, or leave her a task for tonight.
                   </Text>
                 </View>
               ) : (
                 activity.items?.slice(0, 5).map((item) => (
-                  <Fragment
-                    key={item.kind === "chat" ? item.thread.id : item.run.id}
-                  >
+                  <Fragment key={item.id}>
                     <ThreadRow
                       accessibilityLabel={`Open ${item.kind === "chat" ? item.thread.title : item.run.taskTitle}`}
-                      title={
-                        item.kind === "chat"
-                          ? item.thread.title || "New chat"
-                          : /^overnight\b/i.test(item.run.taskTitle)
-                            ? item.run.taskTitle
-                            : `Overnight: ${item.run.taskTitle}`
-                      }
+                      title={item.title}
                       meta={item.folder?.name ?? "All notebooks"}
                       right={
                         item.kind === "run" && item.run.status === "failed"
@@ -582,7 +606,7 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
         </ScrollView>
       </ScrollFade>
       <Composer
-        placeholder="Search or ask Ruth"
+        placeholder="Search or ask Ava"
         value={draft}
         onChangeText={setDraft}
         onFocus={ask}
@@ -593,14 +617,14 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
           <>
             <IconButton
               icon="mic"
-              accessibilityLabel="Open Ask Ruth composer"
+              accessibilityLabel="Open Ask Ava composer"
               size={38}
               hitSlop={3}
               onPress={ask}
             />
             <IconButton
               icon="up"
-              accessibilityLabel="Ask Ruth"
+              accessibilityLabel="Ask Ava"
               size={34}
               hitSlop={5}
               color="#0B1020"
@@ -640,10 +664,31 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
           </Pressable>
         ))}
       </FeatureOverlay>
-    </Screen>
+      </Screen>
+      </BlurTargetView>
+      {botsOpen && (
+        <BotOverlay
+          target={target}
+          navigation={navigation}
+          settings={settings}
+          activeBot={bot}
+          initial={botsOpen}
+          folderId={undefined}
+          selectTab={(tab) => {
+            navigation.setParams({ tab });
+            setBotsOpen(undefined);
+          }}
+          close={() => setBotsOpen(undefined)}
+        />
+      )}
+    </>
   );
 }
 const styles = StyleSheet.create({
+  botBar: {
+    height: 60, flexDirection: "row", alignItems: "center",
+    justifyContent: "space-between", paddingHorizontal: 16,
+  },
   tabs: {
     flexDirection: "row",
     alignItems: "flex-end",

@@ -1,5 +1,5 @@
 /** Bind the shared tool backbone to one request; local tools supply skills and page context. */
-import type { PageContext, ThreadId, UserId } from "@avenire/contracts";
+import type { RoutineRequest, PageContext, ThreadId, UserId } from "@avenire/contracts";
 import type { ChatSandboxes } from "@avenire/cloud/chat-sandbox";
 import { WIDGET_THEME_TOKENS } from "@avenire/ui/tokens";
 import type { ImageTransport } from "./images.ts";
@@ -10,7 +10,15 @@ import { sandboxToolRegistry } from "./sandbox-tools.ts";
 import type { RuthKitServices } from "./library.ts";
 import { tool, type ToolSet } from "ai";
 import type * as Context from "effect/Context";
-import { askUserSpec, getPageContextSpec, type PageContextResult, ruthToolSpecs } from "./index.ts";
+import {
+  scheduleRoutineSpec,
+  specialistTaskSpec,
+  delegateSpec,
+  askUserSpec,
+  getPageContextSpec,
+  type PageContextResult,
+  ruthToolSpecs,
+} from "./index.ts";
 import { VISUAL_BUDGETS, VISUAL_RUNTIME } from "./page.ts";
 import { loadSkillTool } from "./skills.ts";
 
@@ -25,6 +33,21 @@ export type RuthToolServices =
   | ChatSandboxes
   | AssetStore;
 export interface RuthTurn {
+  readonly scheduleRoutine?:
+    | ((input: RoutineRequest, callId: string) => Promise<{ taskId: string; nextRunAt: string }>)
+    | undefined;
+  readonly manageChild?:
+    | ((
+        runId: string,
+        stop: boolean,
+      ) => Promise<{ threadId: string; status: string; stopping: boolean; text: string }>)
+    | undefined;
+  readonly delegate?:
+    | ((
+        input: { botId: string; brief: string },
+        callId: string,
+      ) => Promise<{ runId: string; threadId: string }>)
+    | undefined;
   readonly userId: UserId;
   readonly scope?: import("@avenire/contracts").ChatScope | undefined;
   readonly threadId: ThreadId;
@@ -34,7 +57,16 @@ export interface RuthTurn {
   readonly existingVisuals: PageContextResult["existingVisuals"];
 }
 export const chatToolNames = Object.keys(ruthToolSpecs).filter(
-  (name) => !["load_skill", "get_page_context", "ask_user"].includes(name),
+  (name) =>
+    ![
+      "load_skill",
+      "get_page_context",
+      "ask_user",
+      "schedule_routine",
+      "delegate_specialist",
+      "task_status",
+      "task_cancel",
+    ].includes(name),
 );
 export const createRuthTools = (
   services: Context.Context<RuthToolServices>,
@@ -83,6 +115,35 @@ export const createRuthTools = (
       }),
     }),
     ask_user: tool(askUserSpec),
+    ...(turn.scheduleRoutine
+      ? {
+          schedule_routine: tool({
+            ...scheduleRoutineSpec,
+            needsApproval: true,
+            execute: (input, { toolCallId }) => turn.scheduleRoutine!(input, toolCallId),
+          }),
+        }
+      : {}),
+    ...(turn.manageChild
+      ? {
+          task_status: tool({
+            ...specialistTaskSpec(false),
+            execute: ({ runId }) => turn.manageChild!(runId, false),
+          }),
+          task_cancel: tool({
+            ...specialistTaskSpec(true),
+            execute: ({ runId }) => turn.manageChild!(runId, true),
+          }),
+        }
+      : {}),
+    ...(turn.delegate
+      ? {
+          delegate_specialist: tool({
+            ...delegateSpec,
+            execute: (input, { toolCallId }) => turn.delegate!(input, toolCallId),
+          }),
+        }
+      : {}),
   };
   return { tools: boundTools, toolApproval };
 };

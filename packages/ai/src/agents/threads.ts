@@ -1,5 +1,8 @@
 /** Conversation persistence has no model, sandbox, or provider configuration dependency. */
+import { readProfiles } from "../agents/bot-profile.ts";
 import {
+  BotId,
+  type ChatBot,
   Conflict,
   FolderId,
   MessageId,
@@ -10,9 +13,16 @@ import {
   type UserId,
 } from "@avenire/contracts";
 import { Database } from "@avenire/database/client";
-import { folder, ruthMessage, ruthThread, type RuthThreadRow } from "@avenire/database/schema";
+import { alias } from "drizzle-orm/pg-core";
+import {
+  botRun,
+  folder,
+  ruthMessage,
+  ruthThread,
+  type RuthThreadRow,
+} from "@avenire/database/schema";
 import { newId } from "@avenire/shared/id";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, isNull, sql } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Crypto from "effect/Crypto";
 import * as Effect from "effect/Effect";
@@ -34,6 +44,7 @@ export class ThreadStore extends Context.Service<
       userId: UserId,
       title?: string,
       folderId?: FolderId,
+      botId?: ChatBot,
     ) => Effect.Effect<RuthThread, ThreadStoreError | Conflict | NotFound>;
     readonly getThread: (
       userId: UserId,
@@ -47,7 +58,7 @@ export class ThreadStore extends Context.Service<
     readonly deleteThread: (
       userId: UserId,
       threadId: ThreadId,
-    ) => Effect.Effect<void, ThreadStoreError | NotFound>;
+    ) => Effect.Effect<void, ThreadStoreError | NotFound | Conflict>;
     readonly listMessages: (
       userId: UserId,
       threadId: ThreadId,
@@ -63,6 +74,7 @@ export class ThreadStore extends Context.Service<
 const toThread = (row: RuthThreadRow): RuthThread => ({
   id: ThreadId.make(row.id),
   kind: row.kind,
+  botId: BotId.make(row.botId),
   title: row.title,
   fullAccess: row.fullAccess,
   folderId: row.folderId ? FolderId.make(row.folderId) : null,
@@ -143,7 +155,82 @@ export const ThreadStoreLive = Layer.effect(
         )
         .pipe(Effect.mapError(fail("get thread")));
       if (!row) return yield* new NotFound({ entity: "Thread", id: threadId });
-      return (yield* wire([row]))[0]!;
+      const parent = alias(botRun, "parent");
+      const links = yield* database
+        .use((db) =>
+          db
+            .select({
+              parentThread: parent.threadId,
+              parentBot: parent.botId,
+              id: botRun.id,
+              thread: botRun.threadId,
+              bot: botRun.botId,
+              status: botRun.status,
+              result: botRun.result,
+            })
+            .from(botRun)
+            .innerJoin(parent, eq(botRun.parentRunId, parent.id))
+            .where(
+              and(
+                eq(botRun.userId, userId),
+                eq(parent.userId, userId),
+                or(
+                  and(
+                    eq(parent.threadId, threadId),
+                    inArray(parent.status, ["running", "queued", "waiting-for-children"]),
+                  ),
+                  eq(botRun.threadId, threadId),
+                ),
+              ),
+            )
+            .orderBy(asc(botRun.requestedAt)),
+        )
+        .pipe(Effect.mapError(fail("read specialist links")));
+      const thread = (yield* wire([row]))[0]!;
+      if (!links.length) return thread;
+      const source = links.find((link) => link.thread === threadId);
+      const children = links
+        .filter((link) => link.parentThread === threadId)
+        .map(({ id, thread, bot, status, result }) => ({ id, thread, bot, status, result }));
+      // Bubble unresolved questions up to Ava, retaining the actual answering thread.
+      let frontier = children
+        .filter((link) => link.status === "waiting-for-children" || link.status === "running")
+        .map((link) => link.id);
+      while (frontier.length) {
+        const nested = yield* database
+          .use((db) =>
+            db
+              .select({
+                id: botRun.id,
+                thread: botRun.threadId,
+                bot: botRun.botId,
+                status: botRun.status,
+                result: botRun.result,
+              })
+              .from(botRun)
+              .where(and(eq(botRun.userId, userId), inArray(botRun.parentRunId, frontier))),
+          )
+          .pipe(Effect.mapError(fail("read nested specialist requests")));
+        for (const link of nested) if (link.status === "needs-input") children.push(link);
+        frontier = nested
+          .filter((link) => link.status === "waiting-for-children" || link.status === "running")
+          .map((link) => link.id);
+      }
+      return {
+        ...thread,
+        ...(source
+          ? {
+              parentThreadId: ThreadId.make(source.parentThread),
+              parentBotId: BotId.make(source.parentBot),
+            }
+          : {}),
+        specialists: children.map((child) => ({
+          threadId: ThreadId.make(child.thread),
+          botId: BotId.make(child.bot),
+          status: child.status,
+          ...(child.status === "needs-input" ? { question: child.result || "Review request" } : {}),
+        })),
+      };
     });
     return ThreadStore.of({
       getThread,
@@ -162,6 +249,17 @@ export const ThreadStoreLive = Layer.effect(
         return yield* getThread(userId, threadId);
       }),
       deleteThread: Effect.fn(function* (userId, threadId) {
+        const thread = yield* getThread(userId, threadId);
+        if (
+          thread.specialists?.length ||
+          (thread.parentThreadId &&
+            (yield* getThread(userId, thread.parentThreadId)).specialists?.some(
+              (child) => child.threadId === threadId,
+            ))
+        )
+          return yield* new Conflict({
+            reason: "Finish or stop the specialist request before deleting this conversation.",
+          });
         const rows = yield* database
           .use((db) =>
             db
@@ -183,7 +281,19 @@ export const ThreadStoreLive = Layer.effect(
           .pipe(Effect.mapError(fail("list threads")));
         return yield* wire(rows);
       }),
-      createThread: Effect.fn("ThreadStore.createThread")(function* (userId, title, folderId) {
+      createThread: Effect.fn("ThreadStore.createThread")(function* (
+        userId,
+        title,
+        folderId,
+        botId = "ava",
+      ) {
+        if (
+          botId?.startsWith("bot_") &&
+          !(yield* readProfiles(database, userId).pipe(Effect.mapError(fail("read bots")))).some(
+            (b) => b.id === botId,
+          )
+        )
+          return yield* new NotFound({ entity: "Bot", id: botId });
         const normalized = title?.trim() || "New thread";
         if (normalized.length > 200)
           return yield* new Conflict({
@@ -212,7 +322,10 @@ export const ThreadStoreLive = Layer.effect(
         }
         const [row] = yield* database
           .use((db) =>
-            db.insert(ruthThread).values({ id, userId, title: normalized, folderId }).returning(),
+            db
+              .insert(ruthThread)
+              .values({ id, userId, title: normalized, folderId, botId })
+              .returning(),
           )
           .pipe(Effect.mapError(fail("create the thread")));
         if (!row)

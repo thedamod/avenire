@@ -1,4 +1,5 @@
 /** Request schemas shared by RPC and the HTTP adapters used by every application. */
+import { ChatBot } from "./orchestration.ts";
 import * as Schema from "effect/Schema";
 import { ApprovalDecision, CloudTaskInput } from "./cloud.ts";
 import { Folder, FolderColor, FolderCover, TrashRef } from "./library.ts";
@@ -49,6 +50,7 @@ export const TrashRefsRequest = Schema.Struct({
 });
 
 export const CreateThreadRequest = Schema.Struct({
+  botId: Schema.optionalKey(ChatBot),
   title: Schema.optional(Schema.String.check(Schema.isMaxLength(200))),
   folderId: Schema.optionalKey(FolderId),
 });
@@ -61,6 +63,7 @@ export const SetThreadAccessRequest = Schema.Struct({
   enabled: Schema.Boolean,
 });
 export const CloudTaskPatch = Schema.Struct({
+  delegateTo: CloudTaskInput.fields.delegateTo,
   title: Schema.optionalKey(CloudTaskInput.fields.title),
   prompt: Schema.optionalKey(CloudTaskInput.fields.prompt),
   model: CloudTaskInput.fields.model,

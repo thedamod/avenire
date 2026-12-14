@@ -61,6 +61,7 @@ for (const fullAccess of [false, true]) {
     // Creating a toolset does not execute services; all live providers remain absent.
     const services = Context.empty() as Context.Context<RuthToolServices>;
     const agent = createRuthAgent({
+      botId: "researcher",
       models: RuthModels.of({
         languageModel: () => new MockLanguageModelV4(),
         capabilities: () => ({ vision: true, toolResultImages: true }),
@@ -82,8 +83,12 @@ for (const fullAccess of [false, true]) {
           fonts: { body: "sans-serif", mono: "monospace" },
         },
         existingVisuals: [],
+        scheduleRoutine: async () => ({ taskId: "task", nextRunAt: "2026-12-14T02:00:00Z" }),
       },
     });
+    expect(agent.tools.schedule_routine?.needsApproval).toBe(true);
+    expect(agent.toolApproval.schedule_routine).toBeUndefined();
+    expect(agent.system).toContain("You are Researcher");
     for (const name of ["write_file", "move_file", "rename_file", "archive_file"]) {
       expect(agent.tools[name]?.needsApproval).toBe(!fullAccess);
       expect(agent.toolApproval[name]).toBe(fullAccess ? "approved" : undefined);
@@ -102,7 +107,11 @@ for (const fullAccess of [false, true]) {
     }
     for (const name of ["run_python", "propose_file_action"])
       expect(agent.tools).not.toHaveProperty(name);
-    expect(Object.keys(agent.tools).sort()).toEqual(Object.keys(ruthToolSpecs).sort());
+    expect(Object.keys(agent.tools).sort()).toEqual(
+      Object.keys(ruthToolSpecs)
+        .filter((k) => !["delegate_specialist", "task_cancel", "task_status"].includes(k))
+        .sort(),
+    );
   });
 }
 

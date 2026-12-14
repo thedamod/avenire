@@ -1,11 +1,11 @@
 "use client";
 
+import type { Bot } from "@avenire/client-runtime/bots";
 import type { FolderId } from "@avenire/contracts";
 import { usePresence } from "@avenire/ui/components/presence";
 import { ScrollFade } from "@avenire/ui/components/scroll-fade";
 import { cn } from "@avenire/ui/lib/utils";
 import { FileText, LoaderCircle, Paperclip, Plus, TriangleAlert, X } from "lucide-react";
-import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -21,7 +21,7 @@ import { useIsMobile, useIsTouch } from "~/lib/responsive";
 
 import { nextComposerLayout, type ComposerLayout } from "../logic/composerLayout.ts";
 import { useLibraryIndex } from "../useLibraryIndex.ts";
-import { ControlDivider, RuthModelMenu, ScopePicker, SendButton, WhenMenu } from "./controls.tsx";
+import { ControlDivider, RuthModelMenu, ScopePicker, SendButton } from "./controls.tsx";
 import {
   activeTrigger,
   liveReferences,
@@ -38,6 +38,7 @@ export interface ComposerSubmission {
 }
 
 export interface ChatComposerProps {
+  readonly bot?: Bot;
   /** `full`: chat page (controls inside; capsule at rest on phone). `compact`: one row that stacks. */
   readonly variant?: "full" | "compact";
   /** Drafts persist per key while the app is open. */
@@ -79,9 +80,10 @@ interface Upload {
 }
 
 export function ChatComposer({
+  bot,
   variant = "full",
   draftKey,
-  placeholder = "Ask Ruth, @ a source or note, or / for commands",
+  placeholder = "Ask Ava, @ a source or note, or / for commands",
   busy = false,
   onStop,
   disabled = false,
@@ -95,7 +97,6 @@ export function ChatComposer({
   autoFocus = false,
   className,
 }: ChatComposerProps) {
-  const router = useRouter();
   const phone = useIsMobile();
   const touch = useIsTouch();
   const library = useLibraryIndex();
@@ -108,7 +109,7 @@ export function ChatComposer({
   const [highlight, setHighlight] = useState(0);
   const [menuDismissed, setMenuDismissed] = useState(false);
   const [sending, setSending] = useState(false);
-  const [activeControlMenu, setActiveControlMenu] = useState<"model" | "scope" | "when" | null>(
+  const [activeControlMenu, setActiveControlMenu] = useState<"model" | "scope" | null>(
     null,
   );
   const historyCursor = useRef(0);
@@ -301,12 +302,6 @@ export function ChatComposer({
     }
   };
 
-  const tonight = () => {
-    const params = new URLSearchParams({ schedule: "1" });
-    if (text.trim()) params.set("prompt", text.trim());
-    router.push(`/tasks?${params.toString()}`);
-  };
-
   const canSend = (text.trim().length > 0 || attachedFiles.length > 0) && !disabled && !sending;
   const capsule = !expanded;
   const showControls = variant === "full" && expanded;
@@ -416,7 +411,7 @@ export function ChatComposer({
             ref={textarea}
             value={text}
             rows={1}
-            aria-label="Message Ruth"
+            aria-label={`Message ${bot?.name ?? "Ava"}`}
             placeholder={placeholder}
             disabled={disabled}
             enterKeyHint={touch ? "enter" : "send"}
@@ -454,12 +449,6 @@ export function ChatComposer({
                 onChange={(value) => onFolderChange?.(value)}
                 open={activeControlMenu === "scope"}
                 onOpenChange={(open) => setActiveControlMenu(open ? "scope" : null)}
-              />
-              <ControlDivider />
-              <WhenMenu
-                onTonight={tonight}
-                open={activeControlMenu === "when"}
-                onOpenChange={(open) => setActiveControlMenu(open ? "when" : null)}
               />
             </div>
           ) : null}

@@ -9,7 +9,7 @@
     "typecheck": "astro sync && tsc --noEmit",
     "check:design": "node scripts/check-design.mjs",
     "build:api": "esbuild src/server/waitlist.ts --bundle --platform=node --format=esm --banner:js='import { createRequire } from \"node:module\"; const require = createRequire(import.meta.url);' --outfile=api/waitlist.js",
-    "figures:generate": "node scripts/anatomy/examples/ripple-tank/build.mjs"
+    "figures:generate": "node scripts/figures/examples/ripple-tank/build.mjs"
   },
   "dependencies": {
     "@astrojs/react": "7.1.1",
@@ -25,6 +25,7 @@
     "tailwindcss": "catalog:"
   },
   "devDependencies": {
+    "@avenire/widget-kit": "workspace:*",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "esbuild": "0.28.2",

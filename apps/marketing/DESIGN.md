@@ -149,4 +149,4 @@ Astro renders the React sections to static HTML. `HeroArt` hydrates on load. `Ct
 2. No hex, `rgb()` or `px` values outside `src/styles/marketing.css`.
 3. No `style=` props.
 
-The ripple tank is generated from the local Anatomy source in `scripts/anatomy` with `pnpm figures:generate`. Keep its decorative figure labels hidden; keyboard instructions remain in its accessible name. Image attribution lives on `/image-credits.html`, outside the demos.
+The ripple tank is generated from the local figure source in `scripts/figures` with `pnpm figures:generate`. Keep its decorative figure labels hidden; keyboard instructions remain in its accessible name. Image attribution lives on `/image-credits.html`, outside the demos.

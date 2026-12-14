@@ -17,7 +17,7 @@ import { errorMessage, useApi, useQuery } from "~/lib/rpc";
 import { useBack } from "~/lib/navigation";
 import { parseCitation } from "./citation";
 import { MoveToNotebook } from "./MoveToNotebook";
-import { hasOriginal } from "./reopen";
+import { hasOriginal } from "@avenire/client-logic/sources";
 import { useIsDesktop, useReopenFile } from "./useReopenFile";
 import { SourceViewerBody } from "./SourceViewer";
 import { ViewerLoading } from "./ViewerLoading";

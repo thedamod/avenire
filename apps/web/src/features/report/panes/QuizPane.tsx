@@ -5,12 +5,16 @@ import Link from "next/link";
 import { Button } from "@avenire/ui/components/button";
 import { cn } from "@avenire/ui/lib/utils";
 import { Moon } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { FileKindIcon } from "~/components/app";
-import { formatTimestamp } from "~/features/chat/logic/citations";
+import { formatTimestamp } from "@avenire/client-logic/chat/citations";
 import {
   LETTERS,
+  readProgress,
+  chooseAnswer,
+  advanceQuiz,
+  quizReview,
   NEW_PROGRESS,
   marks,
   score,
@@ -19,18 +23,18 @@ import {
   type Quiz,
   type QuizProgress,
   type QuizSource,
-} from "../logic/quiz.ts";
+} from "@avenire/client-logic/quiz";
 import { sourceHref, useReport, type CitationRequest } from "../ReportContext.ts";
 
 const storageKey = (runId: string, fileId: string) => `avenire.quiz.${runId}.${fileId}`;
 
 /** Answers persist on this device per run, so the quiz survives a reload. */
-function useProgress(runId: string, fileId: string) {
+function useProgress(runId: string, fileId: string, quiz: Quiz) {
   // The pane is client-only and keyed per file, so the saved answers load on first render.
   const [progress, setProgress] = useState<QuizProgress>(() => {
     try {
       const saved = localStorage.getItem(storageKey(runId, fileId));
-      if (saved) return { ...NEW_PROGRESS, ...(JSON.parse(saved) as QuizProgress) };
+      return readProgress(saved, quiz);
     } catch {
       // A broken entry starts the quiz over.
     }
@@ -70,7 +74,6 @@ export default function QuizPane({
   const { runId: reportRunId, openCitation: reportOpenCitation } = useReport();
   const runId = runIdOverride ?? reportRunId;
   const openCitation = onOpenCitation ?? (reportRunId ? reportOpenCitation : undefined);
-  const [progress, setProgress] = useProgress(runId, fileId);
   if (quiz === undefined) return <QuizSkeleton />;
   if (quiz === null)
     return (
@@ -78,6 +81,30 @@ export default function QuizPane({
         This quiz couldn't be read.
       </p>
     );
+  return (
+    <QuizSession
+      key={storageKey(runId, fileId)}
+      {...{ runId, fileId, quiz, fileById, openCitation, onAskRuth }}
+    />
+  );
+}
+
+function QuizSession({
+  runId,
+  fileId,
+  quiz,
+  fileById,
+  openCitation,
+  onAskRuth,
+}: {
+  runId: string;
+  fileId: FileId;
+  quiz: Quiz;
+  fileById: ReadonlyMap<FileId, LibraryFile>;
+  openCitation: ((request: CitationRequest) => void) | undefined;
+  onAskRuth: ((text: string) => void) | undefined;
+}) {
+  const [progress, setProgress] = useProgress(runId, fileId, quiz);
   const done = progress.current >= quiz.questions.length;
   return done ? (
     <QuizScore
@@ -136,29 +163,8 @@ function QuizQuestionView({
   const tally = score(quiz, progress);
   const last = index === quiz.questions.length - 1;
 
-  const choose = (choice: number) => {
-    if (answered) return;
-    setProgress((current) => ({
-      ...current,
-      startedAt: current.startedAt ?? Date.now(),
-      answers: { ...current.answers, [item.id]: choice },
-    }));
-  };
-  const next = () =>
-    setProgress((current) => {
-      // After "Retry missed", skip past questions that are already right.
-      let target = current.current + 1;
-      while (
-        target < quiz.questions.length &&
-        current.answers[quiz.questions[target]!.id] !== undefined
-      )
-        target++;
-      return {
-        ...current,
-        current: target,
-        finishedAt: target >= quiz.questions.length ? Date.now() : current.finishedAt,
-      };
-    });
+  const choose = (choice: number) => setProgress((current) => chooseAnswer(current, item, choice));
+  const next = () => setProgress((current) => advanceQuiz(quiz, current));
 
   return (
     <div className="flex min-h-full flex-col">
@@ -319,13 +325,7 @@ function QuizScore({
   const ask = onAskRuth ?? askRuth;
   const all = marks(quiz, progress);
   const tally = score(quiz, progress);
-  const missed = useMemo(
-    () =>
-      quiz.questions
-        .map((item, index) => ({ item, index }))
-        .filter(({ index }) => all[index] === "wrong"),
-    [all, quiz.questions],
-  );
+  const { missed, followUp, retryMissed } = quizReview(quiz, progress);
   const minutes =
     progress.startedAt && progress.finishedAt
       ? Math.max(1, Math.round((progress.finishedAt - progress.startedAt) / 60_000))
@@ -337,19 +337,7 @@ function QuizScore({
     .filter(Boolean)
     .join(" · ");
 
-  const retry = () =>
-    setProgress((current) => {
-      const answers = { ...current.answers };
-      const ids = missed.map(({ item }) => item.id);
-      for (const id of ids) delete answers[id];
-      return {
-        ...current,
-        answers,
-        current: missed[0]?.index ?? 0,
-        finishedAt: null,
-        retried: [...new Set([...current.retried, ...ids])],
-      };
-    });
+  const retry = () => setProgress(retryMissed);
   const restart = () => setProgress(() => NEW_PROGRESS);
 
   return (
@@ -390,25 +378,15 @@ function QuizScore({
       <div className="flex flex-col gap-3 border-l-2 border-ruth py-0.5 pl-3.5">
         <p className="flex items-center gap-2 text-[14px] font-semibold text-ruth-text md:text-[13.5px]">
           <Moon className="size-3.5" />
-          Ruth
+          Ava
         </p>
         <p className="text-[14px] leading-5 text-foreground-soft md:text-[13.5px]">
           {missed.length
-            ? "Ask Ruth to go over what you missed, or try those questions again."
-            : "Nothing missed. Ask Ruth for harder questions on the same material."}
+            ? "Ask Ava to go over what you missed, or try those questions again."
+            : "Nothing missed. Ask Ava for harder questions on the same material."}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            onClick={() =>
-              ask(
-                missed.length
-                  ? `I took the quiz and missed ${missed
-                      .map(({ item, index }) => `Q${index + 1} (${item.topic ?? item.question})`)
-                      .join(", ")}. Walk me through what I got wrong.`
-                  : "I got everything right on the quiz. Give me three harder questions on the same material.",
-              )
-            }
-          >
+          <Button onClick={() => ask(followUp)}>
             {missed.length ? "Go over what I missed" : "Ask for harder questions"}
           </Button>
           {missed.length ? (

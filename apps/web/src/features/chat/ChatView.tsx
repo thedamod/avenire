@@ -1,5 +1,9 @@
 "use client";
 
+import { useSettings } from "../settings/SettingsProvider";
+import Link from "next/link";
+import { BotAvatar } from "../bots/BotAvatar";
+import { botFor } from "@avenire/client-runtime/bots";
 import type { FileId, FolderId, RuthThread, ThreadId } from "@avenire/contracts";
 import { call, invalidate } from "@avenire/client-runtime/rpc";
 import { useArrivedLate } from "@avenire/ui/components/presence";
@@ -15,10 +19,10 @@ import { draftChat, dropThreadChat, threadChat, type ThreadChat } from "./chatSt
 import { ChatComposer, type ComposerSubmission } from "./composer/ChatComposer.tsx";
 import { scopeWith } from "./composer/CompactComposer.tsx";
 import { useKeyboardInset } from "./composer/useKeyboardInset.ts";
-import { collectCitations, type CitationMap } from "./logic/citations.ts";
-import { pendingRequests, type PendingApproval } from "./logic/requests.ts";
-import { createRowsDeriver } from "./logic/rows.ts";
-import type { DeriveRowsInput } from "./logic/types.ts";
+import { collectCitations, type CitationMap } from "@avenire/client-logic/chat/citations";
+import { pendingRequests, type PendingApproval } from "@avenire/client-logic/chat/requests";
+import { createRowsDeriver } from "@avenire/client-logic/chat/rows";
+import type { DeriveRowsInput } from "@avenire/client-logic/chat/types";
 import { CitationContext } from "./markdown/Markdown.tsx";
 import { measurePage, useWidgetTheme } from "./pageContext.ts";
 import { MessagesTimeline } from "./timeline/MessagesTimeline.tsx";
@@ -87,7 +91,7 @@ export function ChatView({
   entry.measure = () => measurePage(measureTarget.current);
 
   useEffect(() => {
-    entry.hydrate().catch((cause: unknown) => setLoadError(errorMessage(cause)));
+    entry.hydrate(true).catch((cause: unknown) => setLoadError(errorMessage(cause)));
   }, [entry]);
 
   const send = useCallback(
@@ -101,7 +105,9 @@ export function ChatView({
         setFollowSignal((value) => value + 1);
         void entry
           .send({ text, references })
-          .catch((cause: unknown) => toast.error(`Couldn't reach Ruth: ${errorMessage(cause)}`));
+          .catch((cause: unknown) =>
+            toast.error(`Couldn’t send your message. ${errorMessage(cause)}`),
+          );
       } catch (cause) {
         toast.error(`Couldn't start the chat: ${errorMessage(cause)}`);
         return false;
@@ -219,7 +225,7 @@ export function ChatView({
     />
   ) : unanswered ? (
     <ErrorTray
-      message="Ruth didn't reply to this message."
+      message="No reply was received."
       onRetry={() => void entry.chat.regenerate().catch(fail)}
     />
   ) : null;
@@ -237,6 +243,22 @@ export function ChatView({
 
   const folder = folderId ? library.folderById.get(folderId) : undefined;
   const headerFolder = threadData?.folderId ? library.folderById.get(threadData.folderId) : folder;
+  const settings = useSettings().data?.settings;
+  const bot = botFor(threadData?.botId, settings);
+  const waiting = !!threadData?.specialists?.length;
+  const wasWaiting = useRef(false);
+  useEffect(() => {
+    if (wasWaiting.current && !waiting)
+      void entry.hydrate(true).catch((cause: unknown) => setLoadError(errorMessage(cause)));
+    wasWaiting.current = waiting;
+  }, [waiting, entry]);
+  const tracking = busy || waiting;
+  const refresh = thread.refetch;
+  useEffect(() => {
+    if (!threadId || !tracking) return;
+    const timer = setInterval(() => void refresh(), 1800);
+    return () => clearInterval(timer);
+  }, [tracking, threadId, refresh]);
   const empty = chat.hydrated && rows.length === 0;
 
   return (
@@ -268,6 +290,45 @@ export function ChatView({
           }
         }}
       />
+      {threadData?.parentThreadId && (
+        <Link
+          className="mx-auto py-2 text-sm text-foreground-soft"
+          href={`/chat/${threadData.parentThreadId}`}
+        >
+          ← Back to {botFor(threadData.parentBotId, settings).name}
+        </Link>
+      )}
+      {threadData?.specialists?.map((child) => {
+        const specialist = botFor(child.botId, settings);
+        if (child.status === "running" || child.status === "queued")
+          return (
+            <div
+              key={child.threadId}
+              role="status"
+              className="mx-auto flex items-center gap-2 py-2 text-sm"
+            >
+              <BotAvatar working={child.status === "running"} bot={specialist} size={32} />
+              {specialist.name} · {child.status}
+            </div>
+          );
+        return (
+          <Link
+            className="mx-auto flex w-full max-w-2xl items-center gap-2 bg-surface-2 px-4 py-2 text-sm md:rounded-xl"
+            key={child.threadId}
+            href={`/chat/${child.threadId}`}
+          >
+            <BotAvatar bot={specialist} size={32} />
+            <strong>{specialist.name}</strong>
+            <span className="flex-1 truncate">
+              {child.question ??
+                (child.status === "waiting-for-children"
+                  ? "Waiting for specialists"
+                  : child.status)}
+            </span>
+            →
+          </Link>
+        );
+      })}
       <main className="relative min-h-0 flex-1 @container/chat-view">
         <CitationContext.Provider value={citations}>
           <TimelineContext.Provider value={timeline}>
@@ -294,7 +355,7 @@ export function ChatView({
         {empty ? (
           <div className="pointer-events-none absolute inset-x-0 top-[28%] mx-auto max-w-[46rem] px-5 text-center @min-[776px]/chat-view:px-0">
             <p className="text-[15px] text-foreground-soft">
-              {folder ? `Ask Ruth about ${folder.name}.` : "Ask Ruth about your notes and sources."}
+              {folder ? `Ask ${bot.name} about ${folder.name}.` : bot.role}
             </p>
             <p className="mt-1 text-[13px] text-muted-foreground">
               Type @ to point at a source or note.
@@ -308,14 +369,13 @@ export function ChatView({
         >
           <div ref={measureTarget} className="pointer-events-auto mx-auto w-full max-w-[46rem]">
             <ChatComposer
+              bot={bot}
               draftKey={threadId ?? entry.key}
               placeholder={
-                question?.allowCustom
-                  ? "Or type your own answer"
-                  : "Ask Ruth, @ a source or note, or / for commands"
+                question?.allowCustom ? "Or type your own answer" : `Message ${bot.name}`
               }
               busy={busy && !question}
-              onStop={() => void entry.chat.stop()}
+              onStop={() => void entry.stop().catch(fail)}
               disabled={!chat.hydrated}
               autoFocus
               folderId={folderId}

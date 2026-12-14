@@ -36,7 +36,7 @@ export function Section({
       >
         {title}
       </h2>
-      <div className="flex flex-col rounded-[10px] bg-surface-2 md:rounded-none md:bg-transparent">
+      <div className="flex flex-col divide-y divide-border/50 md:divide-y-0">
         {children}
       </div>
       {note ? (

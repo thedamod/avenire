@@ -10,11 +10,16 @@ import {
   ComposerTrayHeader,
   ComposerTrayRow,
 } from "@avenire/ui/components/composer-tray";
-import { AlertCircle, CircleHelp, FilePen, FileText, Trash2 } from "lucide-react";
+import { routineApproval } from "@avenire/client-runtime/bots";
+import { CalendarClock, AlertCircle, CircleHelp, FilePen, FileText, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { splitChoice, type PendingApproval, type PendingQuestion } from "../logic/requests.ts";
-import { field, quote, text } from "../logic/toolParts.ts";
+import {
+  splitChoice,
+  type PendingApproval,
+  type PendingQuestion,
+} from "@avenire/client-logic/chat/requests";
+import { field, quote, text } from "@avenire/client-logic/chat/toolParts";
 import type { LibraryIndex } from "../useLibraryIndex.ts";
 
 function fileTitle(library: LibraryIndex, id: string | undefined): string {
@@ -29,6 +34,8 @@ function groupTitle(group: readonly PendingApproval[]): string {
   const n = group.length;
   const files = n === 1 ? "a file" : `${n} files`;
   switch (group[0]!.tool) {
+    case "schedule_routine":
+      return n === 1 ? "Create routine" : `Create ${n} routines`;
     case "archive_file":
       return `Move ${files} to Trash`;
     case "move_file":
@@ -47,6 +54,8 @@ function groupTitle(group: readonly PendingApproval[]): string {
 function approvalRow(library: LibraryIndex, approval: PendingApproval) {
   const input = approval.input;
   switch (approval.tool) {
+    case "schedule_routine":
+      return routineApproval(input);
     case "archive_file":
       return {
         label: fileTitle(library, text(input, "fileId")),
@@ -97,7 +106,8 @@ export function ApprovalTray({
   const [collapsed, setCollapsed] = useState(false);
   const group = groups[0];
   if (!group) return null;
-  const Icon = group[0]!.tool === "archive_file" ? Trash2 : FilePen;
+  const scheduling = group[0]!.tool === "schedule_routine";
+  const Icon = scheduling ? CalendarClock : group[0]!.tool === "archive_file" ? Trash2 : FilePen;
   return (
     <ComposerTray collapsed={collapsed}>
       <ComposerTrayHeader
@@ -120,6 +130,13 @@ export function ApprovalTray({
         <ScrollFade className="max-h-48 overflow-y-auto">
           {group.map((approval) => {
             const row = approvalRow(library, approval);
+            if (scheduling)
+              return (
+                <div key={approval.approvalId} className="px-3 py-2 text-sm wrap-anywhere">
+                  <p className="font-medium">{row.label}</p>
+                  <p className="whitespace-pre-line text-muted-foreground">{row.detail}</p>
+                </div>
+              );
             return (
               <ComposerTrayRow
                 key={approval.approvalId}
@@ -136,9 +153,11 @@ export function ApprovalTray({
               <Button variant="ghost" onClick={onCancel}>
                 Cancel
               </Button>
-              <Button variant="ghost" onClick={() => onAlwaysAllow(group)}>
-                Always allow
-              </Button>
+              {!scheduling && (
+                <Button variant="ghost" onClick={() => onAlwaysAllow(group)}>
+                  Always allow
+                </Button>
+              )}
             </>
           }
         >
@@ -206,7 +225,7 @@ export function QuestionTray({
           question.multiSelect
             ? "Choose any that apply"
             : question.choices.length
-              ? "Ruth needs one answer to continue"
+              ? "Choose one"
               : "Type your answer below"
         }
         {...(questions.length > 1 ? { step: `1/${questions.length}` } : {})}
@@ -271,7 +290,7 @@ export function ErrorTray({
       <AlertCircle className="size-[15px] shrink-0 text-destructive" />
       <div className="flex min-w-0 flex-1 items-baseline gap-x-2 gap-y-0.5 max-md:flex-wrap">
         <span className="shrink-0 text-sm leading-5 font-semibold text-foreground">
-          Ruth stopped
+          Reply stopped
         </span>
         <span className="min-w-0 truncate text-xs text-muted-foreground">{message}</span>
       </div>

@@ -37,9 +37,9 @@ import { errorMessage, useApi, useQuery } from "~/lib/rpc";
 import { formatDuration } from "~/lib/time";
 import { ActivityItemContextMenu } from "./ActivityItemContextMenu";
 import { runHref, runTime, taskFolderIds, useCloudTasks } from "./activity";
-import { ScheduleTaskDialog } from "./ScheduleTaskDialog";
+import { RoutineDialog } from "./RoutineDialog";
 import { readsLabel } from "./TasksPage";
-import { describeSchedule } from "./schedule";
+import { describeSchedule } from "@avenire/client-runtime/schedule";
 import { useDocumentTitle } from "~/lib/document-title";
 
 /** One overnight task: schedule, on/off, the latest failure and run history (21b / M25). */
@@ -82,7 +82,7 @@ export function TaskDetailPage({ taskId }: { taskId: CloudTaskId }) {
     setBusy(true);
     try {
       await call(api, (client) => client["cloud.runTaskNow"]({ taskId }));
-      toast("Ruth started it. You'll see it in the morning report.");
+      toast("Ava started it. You'll see it in the morning report.");
       void runs.refetch();
     } catch (cause) {
       toast.error(`Couldn't start it: ${errorMessage(cause)}`);
@@ -119,17 +119,17 @@ export function TaskDetailPage({ taskId }: { taskId: CloudTaskId }) {
     ...(folder
       ? [{ label: folder.name, href: `/notebooks/${folder.id}`, color: folder.color }]
       : []),
-    { label: task?.title ?? "Overnight task" },
+    { label: task?.title ?? "Routine" },
   ];
   const failed = latest?.status === "failed";
-  useDocumentTitle(task?.title ?? "Overnight task");
+  useDocumentTitle(task?.title ?? "Routine");
 
   return (
     <main className="pb-[calc(48px+env(safe-area-inset-bottom))]">
       <PageHeader
         backHref="/tasks"
         crumbs={crumbs}
-        title={task?.title ?? "Overnight task"}
+        title={task?.title ?? "Routine"}
         status={failed ? <span className="text-destructive/85">Didn't finish</span> : undefined}
         actions={[
           { label: "Edit task", icon: Pencil, onSelect: () => setEditing(true), disabled: !task },
@@ -154,7 +154,7 @@ export function TaskDetailPage({ taskId }: { taskId: CloudTaskId }) {
           <p className="text-[13.5px] text-muted-foreground">
             This task doesn't exist any more.{" "}
             <Link href="/tasks" className="text-foreground hover:underline">
-              Back to Chats and Tasks
+              Back to Activity
             </Link>
           </p>
         ) : (
@@ -224,7 +224,7 @@ export function TaskDetailPage({ taskId }: { taskId: CloudTaskId }) {
         )}
       </PageColumn>
 
-      <ScheduleTaskDialog
+      <RoutineDialog
         open={editing}
         onOpenChange={setEditing}
         task={task}
@@ -239,7 +239,7 @@ export function TaskDetailPage({ taskId }: { taskId: CloudTaskId }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this task?</AlertDialogTitle>
             <AlertDialogDescription>
-              Ruth stops running it. Past morning reports and anything you accepted stay.
+              Ava stops running it. Past morning reports and anything you accepted stay.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

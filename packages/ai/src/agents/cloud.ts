@@ -44,6 +44,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import { routeRoutine, selectSpecialist } from "../scheduler/route.ts";
+import { readProfiles } from "./bot-profile.ts";
+import { profilePrompt } from "../prompts/identity.ts";
 import { makeRunPrompt } from "../prompts/cloud.ts";
 import { buildReport, readFiles, reportMessage } from "./cloud-report.ts";
 import { createAgent } from "./factory.ts";
@@ -154,7 +157,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
     if (terminalRecovery && (!loaded.leasedBy || loaded.usage.cleanupComplete)) return;
     // The lease may have expired and been reclaimed while this claim waited for a permit.
     if (loaded.leasedBy !== lease) return;
-    const run = loaded;
+    const run = { ...loaded };
     const userId = UserId.make(run.userId);
     const leaseOwner = lease;
     const ownedWhere = and(eq(cloudRun.id, runId), eq(cloudRun.userId, userId));
@@ -204,7 +207,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
         sandbox: box.sandbox,
         recordingId: id,
         ctx: { userId, runId },
-        title: "Ruth Cloud session recording",
+        title: "Ava Cloud session recording",
       }).pipe(Effect.provideService(AssetStore, assets));
       recording = { id: finalized.asset.id, url: finalized.asset.url };
       // Keep the identity through report commit so a crash can recover the same asset/link.
@@ -290,7 +293,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
       yield* database.use((db) =>
         db
           .insert(ruthThread)
-          .values({ id: proposedThreadId, userId, kind: "ruth-cloud", title: "Ruth Cloud" })
+          .values({ id: proposedThreadId, userId, kind: "ruth-cloud", title: "Ava Cloud" })
           .onConflictDoNothing({
             target: ruthThread.userId,
             where: eq(ruthThread.kind, "ruth-cloud"),
@@ -516,6 +519,8 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
         yield* finishReport("succeeded", run.usage.execution.text);
         return;
       }
+      const bots = yield* readProfiles(database, userId);
+      run.botId = yield* routeRoutine(database, run, task, bots, selectSpecialist(models));
       const modelName = run.modelName ?? task.model ?? "ruth-core";
       if (!RUTH_MODEL_NAMES.includes(modelName as (typeof RUTH_MODEL_NAMES)[number]))
         return yield* new RuthCloudError({ runId, reason: "The task model is not registered." });
@@ -600,22 +605,25 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
             else hydrationFailures.push("A pre-hydration rule could not complete.");
           }
         }
+        const bot = bots.find((b) => b.id === run.botId);
         const checkpoint: LoopCheckpoint = {
           messages: run.messages.length
             ? run.messages
             : [
                 {
                   role: "user",
-                  content: makeRunPrompt({
-                    taskPrompt: task!.prompt,
-                    timeZone: task!.timeZone,
-                    date: DateTime.formatIsoDate(
-                      DateTime.makeZonedUnsafe(now, { timeZone: task!.timeZone }),
-                    ),
-                    outDir: paths.outDir,
-                    hydrations,
-                    hydrationFailures,
-                  }),
+                  content:
+                    makeRunPrompt({
+                      botId: run.botId,
+                      taskPrompt: task!.prompt,
+                      timeZone: task!.timeZone,
+                      date: DateTime.formatIsoDate(
+                        DateTime.makeZonedUnsafe(now, { timeZone: task!.timeZone }),
+                      ),
+                      outDir: paths.outDir,
+                      hydrations,
+                      hydrationFailures,
+                    }) + (bot ? "\n" + profilePrompt(bot) : ""),
                 },
               ],
           stepIndex: run.stepIndex,
@@ -669,6 +677,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
         });
         const agent = createAgent({
           kind: "ruth-cloud",
+          botId: run.botId,
           models,
           name,
           bindTools: () =>
@@ -733,7 +742,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
         });
         const current = yield* cancelled();
         if (current.error) return yield* new RuthCloudError({ runId, reason: current.error });
-        yield* finishReport("succeeded", current.summary ?? result.text ?? "Ruth Cloud finished.");
+        yield* finishReport("succeeded", current.summary ?? result.text ?? "Cloud run finished.");
       });
       const remaining = Math.max(
         1,
@@ -802,7 +811,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
           }
           yield* finishReport(
             cancelledRun ? "cancelled" : "failed",
-            current.summary ?? "Ruth Cloud could not finish this task.",
+            current.summary ?? "Ava Cloud could not finish this task.",
             cancelledRun
               ? undefined
               : (describeFailure(Option.getOrUndefined(error)) ?? "The Cloud executor failed."),

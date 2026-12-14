@@ -297,6 +297,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         try {
           const thread = await call(api, (client) =>
             client["ruth.createThread"]({
+              botId: "ava",
               title: text.slice(0, 120),
               ...(scope?.folderId ? { folderId: scope.folderId } : {}),
             }),
@@ -306,7 +307,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           if (scope?.fileIds?.length) params.set("files", scope.fileIds.join(","));
           router.push(`/chat/${thread.id}?${params.toString()}`);
         } catch (cause) {
-          toast.error(`Couldn't reach Ruth: ${errorMessage(cause)}`);
+          toast.error(`Couldn't reach Ava: ${errorMessage(cause)}`);
         }
       },
     }),

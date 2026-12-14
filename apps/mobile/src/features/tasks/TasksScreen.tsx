@@ -5,7 +5,7 @@ import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useReducedMotion } from "react-native-reanimated";
-import type { CloudRun, CloudTask, Folder, FolderId, RuthThread } from "@avenire/contracts";
+import type { CloudTask, Folder, FolderId } from "@avenire/contracts";
 import type { ScreenProps } from "../../navigation";
 import { colors } from "../../theme/tokens";
 import {
@@ -25,21 +25,18 @@ import {
   errorMessage,
 } from "../../ui";
 import { FeatureOverlay, FeatureSheetHeader } from "./FeatureOverlay";
-import { TaskScheduleForm } from "./TaskScheduleForm";
-import { runStatus, runTime, useTaskActions, useTaskActivity } from "./data";
-import { describeSchedule, fromRules } from "./schedule";
+import { RoutineForm } from "./RoutineForm";
+import { runStatus, useTaskActions, useTaskActivity } from "./data";
+import { describeSchedule } from "@avenire/client-runtime/schedule";
 import { notebookColor } from "./notebookColor";
 
-type Filter = "all" | "chats" | "overnight" | "scheduled";
-type Activity =
-  | { kind: "chat"; at: string; thread: RuthThread }
-  | { kind: "run"; at: string; run: CloudRun };
-function groupLabel(at: string) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const days = Math.floor((today.getTime() - Date.parse(at)) / 86_400_000) + 1;
-  return days <= 0 ? "Today" : days < 7 ? "This week" : days < 31 ? "This month" : "Earlier";
-}
+import {
+  activityList,
+  buildActivity,
+  groupLabel,
+  type ActivityFilter as Filter,
+  type ActivityItem as Activity,
+} from "@avenire/client-logic/activity";
 function SectionLabel({ children }: { children: string }) {
   return (
     <Text
@@ -185,12 +182,7 @@ function ActivityRow({
   onPress: () => void;
 }) {
   const status = item.kind === "run" ? runStatus(item.run, pending) : undefined;
-  const title =
-    item.kind === "chat"
-      ? item.thread.title || "New chat"
-      : /^overnight\b/i.test(item.run.taskTitle)
-        ? item.run.taskTitle
-        : `Overnight · ${item.run.taskTitle}`;
+  const { title } = item;
   const at = new Date(item.at);
   const time =
     groupLabel(item.at) === "Today"
@@ -258,35 +250,23 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
     }, [refresh]),
   );
   const actions = useTaskActions(refresh);
-  const chats = (threads.data ?? []).filter((thread) => thread.kind === "chat");
-  const items = useMemo<Activity[]>(
+  const items = useMemo(
     () =>
-      [
-        ...(threads.data ?? [])
-          .filter((thread) => thread.kind === "chat")
-          .map((thread) => ({
-            kind: "chat" as const,
-            thread,
-            at: thread.lastMessageAt ?? thread.updatedAt,
-          })),
-        ...(runs.data ?? []).map((run) => ({ kind: "run" as const, run, at: runTime(run) })),
-      ].sort((a, b) => b.at.localeCompare(a.at)),
-    [threads.data, runs.data],
+      buildActivity(threads.data ?? [], runs.data ?? [], tasks.data ?? [], {
+        separator: " · ",
+        preserveCase: true,
+      }),
+    [threads.data, runs.data, tasks.data],
   );
-  const filtered = items.filter(
-    (item) =>
-      filter === "all" ||
-      (filter === "chats" ? item.kind === "chat" : filter === "overnight" && item.kind === "run"),
-  );
-  const groups = new Map<string, Activity[]>();
-  for (const item of filtered) {
-    const label = groupLabel(item.at);
-    groups.set(label, [...(groups.get(label) ?? []), item]);
-  }
+  const {
+    groups,
+    counts,
+    pendingByRun,
+    tasks: scheduled,
+  } = activityList(items, tasks.data ?? [], approvals.data ?? [], filter);
   const folderById = new Map<FolderId, Folder>(
     (folders.data ?? []).map((folder) => [folder.id, folder]),
   );
-  const showTasks = filter === "all" || filter === "scheduled";
   const loading =
     filter === "chats"
       ? threads
@@ -301,7 +281,7 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
   const deleteTask = (task: CloudTask) =>
     Alert.alert(
       "Delete this task?",
-      "Ruth stops running it. Past morning reports and anything you accepted stay.",
+      "Ava stops running it. Past morning reports and anything you accepted stay.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -311,12 +291,6 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
         },
       ],
     );
-  const counts = {
-    all: items.length + (tasks.data?.length ?? 0),
-    chats: chats.length,
-    overnight: runs.data?.length ?? 0,
-    scheduled: tasks.data?.length ?? 0,
-  };
   return (
     <Screen>
       <GlassHeader
@@ -333,8 +307,8 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
         trailing={[
           {
             icon: "moon",
-            label: "New task",
-            accessibilityLabel: "Schedule a new overnight task",
+            label: "New routine",
+            accessibilityLabel: "Create a routine",
             hitSlop: 2,
             onPress: () => navigation.navigate("ScheduleTask"),
           },
@@ -352,7 +326,7 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
           letterSpacing: -0.56,
         }}
       >
-        Chats and Tasks
+        Activity
       </Text>
       <View style={{ height: 44 }}>
         <ScrollView
@@ -369,9 +343,7 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
             <Chip
               key={value}
               label={
-                { all: "All", chats: "Chats", overnight: "Overnight", scheduled: "Scheduled" }[
-                  value
-                ]
+                { all: "All", chats: "Chats", overnight: "Overnight", scheduled: "Routines" }[value]
               }
               accessibilityLabel={`Show ${value}, ${counts[value]}`}
               count={counts[value]}
@@ -428,10 +400,10 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
               {actions.notice}
             </Text>
           ) : null}
-          {showTasks && tasks.data?.length ? (
+          {scheduled.length ? (
             <>
               <SectionLabel>Scheduled</SectionLabel>
-              {tasks.data.map((task) => (
+              {scheduled.map((task) => (
                 <ScheduledRow
                   key={task.id}
                   task={task}
@@ -453,31 +425,18 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
               <SkeletonRow />
             </>
           ) : null}
-          {[...groups].map(([label, rows]) => (
+          {groups.map(([label, rows]) => (
             <View key={label}>
               <SectionLabel>{label}</SectionLabel>
               {rows.map((item, index) => {
-                const folderId =
-                  item.kind === "chat"
-                    ? item.thread.folderId
-                    : (item.run.folderId ??
-                      fromRules(
-                        tasks.data?.find((task) => task.id === item.run.taskId)?.preHydration ?? [],
-                      ).folderIds[0]);
+                const { folderId } = item;
                 return (
                   <View key={`${item.kind}-${item.kind === "chat" ? item.thread.id : item.run.id}`}>
                     {index ? <Divider /> : null}
                     <ActivityRow
                       item={item}
                       folder={folderId ? folderById.get(folderId) : undefined}
-                      pending={
-                        item.kind === "run"
-                          ? (approvals.data ?? []).filter(
-                              (approval) =>
-                                approval.runId === item.run.id && approval.status === "pending",
-                            ).length
-                          : 0
-                      }
+                      pending={item.kind === "run" ? (pendingByRun.get(item.run.id) ?? 0) : 0}
                       onPress={() =>
                         item.kind === "chat"
                           ? navigation.navigate("Chat", { threadId: item.thread.id })
@@ -490,22 +449,20 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
             </View>
           ))}
           {!initialLoading &&
-          !filtered.length &&
-          (!showTasks || !tasks.data?.length) &&
+          !groups.length &&
+          !scheduled.length &&
           ![threads, runs, tasks].some((query) => query.error) ? (
             <EmptyState
-              title={
-                filter === "scheduled" ? "No scheduled tasks" : "No chats or overnight runs yet"
-              }
-              description="Leave Ruth something to do overnight."
+              title={filter === "scheduled" ? "No routines yet" : "No chats or overnight runs yet"}
+              description="Ask Ava to schedule something or create a routine."
               icon="moon"
               action={
                 <Button
-                  accessibilityLabel="Schedule an overnight task"
+                  accessibilityLabel="Create a routine"
                   hitSlop={6}
                   onPress={() => navigation.navigate("ScheduleTask")}
                 >
-                  New overnight task
+                  New routine
                 </Button>
               }
             />
@@ -514,7 +471,7 @@ export function TasksScreen({ navigation }: ScreenProps<"Tasks">) {
       </ScrollFade>
       <FeatureOverlay visible={Boolean(editing)} onClose={() => setEditing(undefined)} full>
         {editing ? (
-          <TaskScheduleForm
+          <RoutineForm
             key={editing.id}
             task={editing}
             onClose={() => setEditing(undefined)}

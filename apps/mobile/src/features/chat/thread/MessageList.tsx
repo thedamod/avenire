@@ -17,12 +17,12 @@ import {
   Text,
 } from "../../../ui";
 import { AssistantMessage } from "./AssistantMessage";
-import { collectCitations, type Citation, type CitationMap } from "./citations";
+import { collectCitations, type Citation, type CitationMap } from "@avenire/client-logic/chat/citations";
 import { FigureFrame } from "./FigureFrame";
 import { OutputButtons } from "./OutputButtons";
 import type { OutputItem } from "./report";
-import { deriveRows } from "./rows";
-import type { ChatRow, MediaItem, TurnTiming } from "./types";
+import { deriveRows } from "@avenire/client-logic/chat/rows";
+import type { ChatRow, MediaItem, TurnTiming } from "@avenire/client-logic/chat/types";
 import { UserBubble } from "./UserBubble";
 import { VideoTile } from "./VideoTile";
 import { WidgetView } from "./WidgetView";
@@ -51,6 +51,7 @@ export function MessageList({
   timings,
   startedAt,
   report,
+  botName = "Ava",
   scrollVersion = 0,
   bottomInset = 0,
 }: {
@@ -64,6 +65,7 @@ export function MessageList({
   timings: ReadonlyMap<string, TurnTiming>;
   startedAt: number | null;
   report?: ReportPresentation | undefined;
+  botName?: string;
   scrollVersion?: number;
   /** Height of anything floating over the bottom of the list, so the last row can scroll clear of it. */
   bottomInset?: number;
@@ -199,7 +201,7 @@ export function MessageList({
         ) : null}
         {!loading && !report && !rows.length && !error ? (
           <EmptyState
-            title="Ask Ruth"
+            title={`Ask ${botName}`}
             description="Ask a question about your sources or notes."
             icon="moon"
           />
@@ -418,7 +420,7 @@ function ThreadRow({
         <View accessibilityLiveRegion="polite" style={{ gap: 8 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Icon name="spinner" size={14} color={colors.accent} />
-            <Text color="accent-text">Ruth is working…</Text>
+            <Text color="accent-text">Working…</Text>
           </View>
           <Skeleton width="55%" />
         </View>
@@ -441,7 +443,7 @@ function Reasoning({ text }: { text: string }) {
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Ruth's reasoning"
+        accessibilityLabel="Reasoning"
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(!open)}
         style={{ minHeight: 44, justifyContent: "center" }}

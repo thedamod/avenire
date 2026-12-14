@@ -18,7 +18,7 @@ import {
   Text,
   errorMessage,
 } from "../../ui";
-import { originLabel, phoneReopen, savedOn } from "../sources/reopen";
+import { originLabel, portableReopen, savedOn } from "@avenire/client-logic/sources";
 import { useCitationSource } from "./citations/data";
 import { citationFocus, object, string, timestamp, youtubeId } from "./citations/model";
 import {
@@ -59,7 +59,7 @@ export function CitationSheet({ route, navigation }: ScreenProps<"Citation">) {
   const url = data?.content?.url;
   // This sheet is Avenire's own viewer: when the original only lives on a computer, the stored
   // bytes are the way out.
-  const plan = file ? phoneReopen(file) : undefined;
+  const plan = file ? portableReopen(file) : undefined;
   const original = plan?._tag === "OpenUrl" ? plan.url : url;
   const youtube = youtubeId(file?.sourceUrl ?? null);
   const time =
@@ -96,7 +96,7 @@ export function CitationSheet({ route, navigation }: ScreenProps<"Citation">) {
     body = target.page ? (
       <>
         <View style={{ paddingHorizontal: 20, paddingBottom: 12 }}>
-          <CitedLabel>Cited in Ruth's answer</CitedLabel>
+          <CitedLabel>Cited in Ava's answer</CitedLabel>
         </View>
         <PdfLoadingFrame />
       </>
@@ -125,7 +125,7 @@ export function CitationSheet({ route, navigation }: ScreenProps<"Citation">) {
       <>
         {target.page ? (
           <View style={{ paddingHorizontal: 20, paddingBottom: 12 }}>
-            <CitedLabel>Cited in Ruth's answer</CitedLabel>
+            <CitedLabel>Cited in Ava's answer</CitedLabel>
           </View>
         ) : null}
         <PdfSource

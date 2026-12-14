@@ -1,0 +1,38 @@
+{
+  "name": "@avenire/client-logic",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./chat/rows": "./src/chat/rows.ts",
+    "./chat/types": "./src/chat/types.ts",
+    "./chat/workGroups": "./src/chat/workGroups.ts",
+    "./chat/toolParts": "./src/chat/toolParts.ts",
+    "./chat/requests": "./src/chat/requests.ts",
+    "./chat/citations": "./src/chat/citations.ts",
+    "./quiz": "./src/quiz.ts",
+    "./sources": "./src/sources.ts",
+    "./ingestion": "./src/ingestion.ts",
+    "./activity": "./src/activity.ts",
+    "./use-bot-editor": "./src/use-bot-editor.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run --config ../../vite.config.ts --dir ."
+  },
+  "dependencies": {
+    "@avenire/capture": "workspace:*",
+    "@avenire/client-runtime": "workspace:*",
+    "@avenire/contracts": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@avenire/ai": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
+  }
+}

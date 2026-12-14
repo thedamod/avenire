@@ -1,5 +1,10 @@
+import { createHash } from "node:crypto";
+import { readProfiles } from "../agents/bot-profile.ts";
 import { AssetStore } from "../outputs/assets.ts";
 import {
+  BotId,
+  isChatBot,
+  routineSpecialists,
   CloudRunId,
   CloudTaskId,
   FolderId,
@@ -47,6 +52,7 @@ export class CloudTasks extends Context.Service<
     readonly create: (
       userId: UserId,
       input: CloudTaskInput,
+      approval?: { threadId: string; toolCallId: string },
     ) => Effect.Effect<ContractTask, CloudTasksError>;
     readonly update: (
       userId: UserId,
@@ -86,6 +92,8 @@ export class CloudTasks extends Context.Service<
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 export const taskToContract = (row: CloudTaskRow): ContractTask => ({
   id: CloudTaskId.make(row.id),
+  ...(isChatBot(row.botId) ? { botId: row.botId } : {}),
+  delegateTo: row.delegateTo ?? null,
   title: row.title,
   prompt: row.prompt,
   model: row.model,
@@ -108,6 +116,7 @@ export const runToContract = (
   assets: ContractRun["assets"],
 ): ContractRun => ({
   id: CloudRunId.make(row.id),
+  botId: BotId.make(row.botId),
   taskId: CloudTaskId.make(row.taskId),
   taskTitle,
   status: row.status,
@@ -197,6 +206,15 @@ export const CloudTasksLive = Layer.effect(
           }),
       );
     });
+    const validateDelegate = Effect.fn("CloudTasks.validateDelegate")(function* (
+      userId: UserId,
+      delegate: string | null | undefined,
+    ) {
+      if (!delegate || delegate === "ava") return;
+      const bots = yield* readProfiles(database, userId);
+      if (!routineSpecialists(bots).some((b) => b.id === delegate))
+        return yield* new Conflict({ reason: "Choose an available specialist or let Ava decide." });
+    });
     const service = CloudTasks.of({
       ensureDefaultTask,
       getRun,
@@ -213,10 +231,24 @@ export const CloudTasksLive = Layer.effect(
           }),
         )).map(taskToContract);
       }),
-      create: Effect.fn("CloudTasks.create")(function* (userId, input) {
+      create: Effect.fn("CloudTasks.create")(function* (userId, input, approval) {
         const now = yield* DateTime.now;
+        if (
+          input.botId?.startsWith("bot_") &&
+          !(yield* readProfiles(database, userId)).some((b) => b.id === input.botId)
+        )
+          return yield* new NotFound({ entity: "Bot", id: input.botId });
+        yield* validateDelegate(userId, input.delegateTo);
         const next = yield* validateSchedule(input.schedule, input.timeZone, now);
-        const id = yield* newId(CloudTaskId).pipe(Effect.provideService(Crypto.Crypto, crypto));
+        // A replay of an approved tool call must never enqueue a second routine.
+        const id = approval
+          ? CloudTaskId.make(
+              "routine_" +
+                createHash("sha256")
+                  .update(JSON.stringify([userId, approval.threadId, approval.toolCallId]))
+                  .digest("hex"),
+            )
+          : yield* newId(CloudTaskId).pipe(Effect.provideService(Crypto.Crypto, crypto));
         const [row] = yield* database.use((db) =>
           db
             .insert(cloudTask)
@@ -226,13 +258,16 @@ export const CloudTasksLive = Layer.effect(
               userId,
               nextRunAt: input.enabled ? nextDate(next) : null,
             })
+            .onConflictDoNothing({ target: cloudTask.id })
             .returning(),
         );
-        if (!row) return yield* new NotFound({ entity: "CloudTask", id });
-        return taskToContract(row);
+        const saved = row ?? (yield* ownedTask(userId, id));
+        if (saved.retiredAt) return yield* new NotFound({ entity: "CloudTask", id });
+        return taskToContract(saved);
       }),
       update: Effect.fn("CloudTasks.update")(function* (userId, taskId, patch) {
         const now = yield* DateTime.now;
+        yield* validateDelegate(userId, patch.delegateTo);
         // Serialize patches with the scheduler so an edit cannot restore an already consumed occurrence.
         const result = yield* database.useTransaction(async (tx) => {
           const [row] = await tx
@@ -339,6 +374,7 @@ export const CloudTasksLive = Layer.effect(
             id,
             userId,
             taskId,
+            botId: task.botId,
             status: "scheduled",
             scheduledFor: now,
             attempt: 1,

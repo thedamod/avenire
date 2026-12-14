@@ -12,7 +12,7 @@ import { errorMessage } from "~/lib/rpc";
 import { MoveToNotebook } from "~/features/sources/MoveToNotebook";
 import { NewNotebookDialog } from "./NewNotebookDialog";
 import { useLibrary } from "./LibraryProvider";
-import { hasOriginal } from "~/features/sources/reopen";
+import { hasOriginal } from "@avenire/client-logic/sources";
 import { useIsDesktop, useReopenFile } from "~/features/sources/useReopenFile";
 import { buildFileActions, type ActionFile } from "./fileActions";
 

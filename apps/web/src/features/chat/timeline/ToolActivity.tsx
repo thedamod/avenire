@@ -3,8 +3,8 @@
 import { cn } from "@avenire/ui/lib/utils";
 import { ChevronRight, LoaderCircle } from "lucide-react";
 import { memo, useId, useMemo, useState } from "react";
-import { activitySummary, groupWorkEntries } from "../logic/workGroups.ts";
-import type { WorkCall, WorkEntry } from "../logic/types.ts";
+import { activitySummary, groupWorkEntries } from "@avenire/client-logic/chat/workGroups";
+import type { WorkCall, WorkEntry } from "@avenire/client-logic/chat/types";
 
 // Adapted from the reference rolling-tool-activity.tsx: 22px rows, three-row
 // rolling window, fading leading edge, and a completed exploration accordion.

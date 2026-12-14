@@ -1,0 +1,1 @@
+ALTER TABLE "cloud_task" ADD COLUMN "delegate_to" text;

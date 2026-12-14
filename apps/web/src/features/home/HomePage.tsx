@@ -1,9 +1,11 @@
 "use client";
 
+import { Repeat2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import type { FileId, FolderId } from "@avenire/contracts";
+import { BotMenu } from "../bots/BotMenu";
 import { HeaderMenu, headerMenuButton } from "~/components/app/HeaderMenu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@avenire/ui/components/tabs";
 import { PageColumn, glassButton, plural } from "~/components/app";
@@ -15,7 +17,7 @@ import { useSelection } from "~/features/library/useSelection";
 import { DesktopTitlebar, useTitlebarSlots } from "~/features/desktop/titlebar";
 import { ActivityList } from "~/features/tasks/ActivityList";
 import { useActivity } from "~/features/tasks/activity";
-import { ScheduleTaskDialog } from "~/features/tasks/ScheduleTaskDialog";
+import { RoutineDialog } from "~/features/tasks/RoutineDialog";
 import { useLocalSet } from "~/lib/localSet";
 import { ClusterReview, REVIEWED_CLUSTERS } from "./ClusterReview";
 import { FirstRunSteps } from "./FirstRunSteps";
@@ -122,7 +124,7 @@ export function HomePage() {
   return (
     <main className="pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-24">
       {/* Phone header */}
-      <header className="flex h-[calc(48px+env(safe-area-inset-top))] items-center justify-between pt-[env(safe-area-inset-top)] pr-4 pl-5 md:hidden">
+      <header className="flex h-[calc(60px+env(safe-area-inset-top))] items-center justify-between pt-[env(safe-area-inset-top)] pr-4 pl-5 md:hidden">
         {query ? (
           <>
             <span className="text-[15px] font-semibold">Search</span>
@@ -136,7 +138,8 @@ export function HomePage() {
           </>
         ) : (
           <>
-            <span className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">Avenire</span>
+            <BotMenu mode="drawer" />
+            <span className="font-medium">Avenire</span>
             <HomeMenu onSchedule={() => setScheduling(true)} />
           </>
         )}
@@ -146,10 +149,17 @@ export function HomePage() {
         <DesktopTitlebar
           slots={titlebar}
           start={<span className="truncate font-medium text-foreground-soft">Avenire</span>}
-          end={<HomeMenu onSchedule={() => setScheduling(true)} className={headerMenuButton} />}
+          end={
+            <div className="flex items-center gap-2">
+              <HomeMenu onSchedule={() => setScheduling(true)} className={headerMenuButton} />
+            </div>
+          }
         />
       ) : (
-        <div data-desktop-header className="fixed top-4 right-5 z-20 hidden md:block">
+        <div
+          data-desktop-header
+          className="fixed top-4 right-5 z-20 hidden items-center gap-2 md:flex"
+        >
           <HomeMenu onSchedule={() => setScheduling(true)} />
         </div>
       )}
@@ -203,7 +213,7 @@ export function HomePage() {
                 {clusters.length ? (
                   <div className="flex items-center gap-3 border-l-2 border-ruth-line py-1 pl-3 text-[13px]">
                     <span className="min-w-0 flex-1 text-foreground-soft">
-                      Ruth grouped your unfiled sources into{" "}
+                      Ava grouped your unfiled sources into{" "}
                       {plural(clusters.length, "new notebook")}.
                     </span>
                     <Link
@@ -245,7 +255,18 @@ export function HomePage() {
 
             <section className="mt-10 flex flex-col gap-3 md:mt-12">
               <div className="flex items-center justify-between">
-                <h2 className="text-[17px] font-semibold md:text-[13.5px]">Chats and Tasks</h2>
+                <h2 className="text-[17px] font-semibold md:text-[13.5px]">Activity</h2>
+                <div className="mr-auto ml-3 hidden md:block">
+                  <BotMenu mode="desktop" />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setScheduling(true)}
+                  className="ml-auto mr-4 flex min-h-11 items-center gap-1.5 text-sm font-medium text-ruth-text md:min-h-8 md:text-[13px]"
+                >
+                  <Repeat2 size={16} />
+                  New routine
+                </button>
                 <Link
                   href="/tasks"
                   className="text-[15px] text-muted-foreground hover:text-foreground md:text-[12.5px]"
@@ -263,7 +284,7 @@ export function HomePage() {
                 <div className="rounded-[10px] border border-dashed border-input px-5 py-8 text-center">
                   <p className="text-[13.5px] text-foreground-soft">No chats or tasks yet.</p>
                   <p className="mt-1 text-[12.5px] text-muted-foreground">
-                    Ask Ruth something above, or leave her a task to do overnight.
+                    Ask Ava something above, or leave her a task to do overnight.
                   </p>
                 </div>
               ) : (
@@ -280,11 +301,7 @@ export function HomePage() {
         allIds={visibleIds}
       />
       <NewNotebookDialog open={creatingNotebook} onOpenChange={setCreatingNotebook} />
-      <ScheduleTaskDialog
-        open={scheduling}
-        onOpenChange={setScheduling}
-        onSaved={activity.refetch}
-      />
+      <RoutineDialog open={scheduling} onOpenChange={setScheduling} onSaved={activity.refetch} />
     </main>
   );
 }
@@ -318,7 +335,7 @@ function HomeMenu({
   return (
     <HeaderMenu
       className={className}
-      actions={[{ label: "New overnight task", onSelect: onSchedule }]}
+      actions={[{ label: "New routine", icon: Repeat2, onSelect: onSchedule }]}
     />
   );
 }

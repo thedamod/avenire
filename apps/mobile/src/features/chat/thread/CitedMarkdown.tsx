@@ -4,7 +4,7 @@ import { Renderer, useMarkdown, type MarkedStyles } from "react-native-marked";
 import { colors } from "../../../theme/tokens";
 
 import { Pressable, Text } from "../../../ui";
-import { citationLabel, type Citation, type CitationMap } from "./citations";
+import { citationLabel, type Citation, type CitationMap } from "@avenire/client-logic/chat/citations";
 
 const mono = Platform.select({ web: "'Geist Mono', ui-monospace, monospace", default: "GeistMono" });
 const sans = "Geist";

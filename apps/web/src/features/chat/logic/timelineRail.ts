@@ -1,4 +1,4 @@
-import type { ChatRow } from "./types.ts";
+import type { ChatRow } from "@avenire/client-logic/chat/types";
 
 export interface TimelineRailItem {
   readonly id: string;
@@ -40,7 +40,7 @@ export function timelineRailItems(rows: readonly ChatRow[], report: boolean): Ti
       items.push({
         id: row.id,
         rowIndex,
-        title: "Ruth’s activity",
+        title: "Activity",
         preview: row.entries.map((entry) => entry.label).join(" · "),
       });
     } else if (!inFollowUp && row.kind === "media") {

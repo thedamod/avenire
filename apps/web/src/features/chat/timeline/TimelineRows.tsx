@@ -16,7 +16,7 @@ import {
 import Link from "next/link";
 import { createContext, memo, useContext, useState } from "react";
 
-import type { ChatRow, MediaItem } from "../logic/types.ts";
+import type { ChatRow, MediaItem } from "@avenire/client-logic/chat/types";
 import { ChatMarkdown } from "../markdown/Markdown.tsx";
 import { Elapsed, formatDuration } from "./Elapsed.tsx";
 import { ToolActivity } from "./ToolActivity.tsx";
@@ -127,7 +127,7 @@ function RowBody({ row }: { readonly row: ChatRow }) {
           className="flex min-h-[30px] items-center gap-2.5 text-[14px] text-foreground-soft transition-colors hover:text-foreground"
         >
           <Sparkles className="size-3.5 shrink-0 text-ruth" />
-          Ruth Cloud is working on this · Open
+          Ava Cloud is working on this · Open
           <ChevronRight className="size-3 text-muted-foreground" />
         </Link>
       );

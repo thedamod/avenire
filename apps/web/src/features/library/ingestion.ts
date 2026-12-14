@@ -8,8 +8,12 @@ import { addToLocalSet } from "~/lib/localSet";
 import { errorMessage, useApi } from "~/lib/rpc";
 
 import { useIngestionStream } from "./ingestionStream";
-import { ingestionState } from "./ingestionState";
-export { ingestionState, isPublishedPartialRetry, type IngestionState } from "./ingestionState";
+import { ingestionState } from "@avenire/client-logic/ingestion";
+export {
+  ingestionState,
+  isPublishedPartialRetry,
+  type IngestionState,
+} from "@avenire/client-logic/ingestion";
 
 /**
  * Latest ingestion job per visible file, live. New captures (a job for a file we haven't

@@ -19,7 +19,7 @@ import Link from "next/link";
 import { memo, useEffect, useRef } from "react";
 
 import { FileKindIcon } from "~/components/app";
-import type { Quiz } from "./logic/quiz.ts";
+import type { Quiz } from "@avenire/client-logic/quiz";
 import type { OutputTab } from "./logic/report.ts";
 import NotePane, { NoteSkeleton } from "./panes/NotePane.tsx";
 import { QuizSkeleton } from "./panes/QuizPane.tsx";

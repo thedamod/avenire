@@ -21,6 +21,10 @@ import { type Citation } from "../citations/model";
 import { useOutputJson } from "./data";
 import {
   LETTERS,
+  readProgress,
+  chooseAnswer,
+  advanceQuiz,
+  quizReview,
   NEW_PROGRESS,
   marks,
   parseQuiz,
@@ -28,55 +32,12 @@ import {
   verdict,
   type Quiz,
   type QuizProgress,
-} from "./quiz";
+} from "@avenire/client-logic/quiz";
 
 const enter = FadeIn.duration(200)
   .easing(Easing.bezier(...motion.easing.out))
   .reduceMotion(ReduceMotion.System);
 const exit = FadeOut.duration(150).reduceMotion(ReduceMotion.System);
-
-function readProgress(value: string | null, quiz: Quiz): QuizProgress {
-  if (!value) return NEW_PROGRESS;
-  try {
-    const raw = JSON.parse(value) as Partial<QuizProgress>;
-    const answers: Record<string, number> = {};
-    for (const question of quiz.questions) {
-      const answer = raw.answers?.[question.id];
-      if (
-        typeof answer === "number" &&
-        Number.isInteger(answer) &&
-        answer >= 0 &&
-        answer < question.choices.length
-      )
-        answers[question.id] = answer;
-    }
-    // Never restore a score or advance past a question that has not been answered.
-    const requested =
-      typeof raw.current === "number" && Number.isInteger(raw.current)
-        ? Math.max(0, Math.min(raw.current, quiz.questions.length))
-        : 0;
-    const firstUnanswered = quiz.questions.findIndex(
-      (question, index) => index < requested && answers[question.id] === undefined,
-    );
-    return {
-      answers,
-      current: firstUnanswered >= 0 ? firstUnanswered : requested,
-      startedAt:
-        typeof raw.startedAt === "number" && Number.isFinite(raw.startedAt) ? raw.startedAt : null,
-      finishedAt:
-        typeof raw.finishedAt === "number" && Number.isFinite(raw.finishedAt)
-          ? raw.finishedAt
-          : null,
-      retried: Array.isArray(raw.retried)
-        ? raw.retried.filter(
-            (id) => typeof id === "string" && quiz.questions.some((question) => question.id === id),
-          )
-        : [],
-    };
-  } catch {
-    return NEW_PROGRESS;
-  }
-}
 
 /** Like web QuizPane, progress is per account/run/file on this device; no answer RPC exists. */
 function useProgress(key: string, quiz: Quiz) {
@@ -230,18 +191,8 @@ function QuizSession({
   const question = quiz.questions[progress.current];
   const chosen = question ? progress.answers[question.id] : undefined;
   const tally = score(quiz, progress);
-  const missed = quiz.questions
-    .map((item, index) => ({ item, index }))
-    .filter(
-      ({ item }) =>
-        progress.answers[item.id] !== undefined && progress.answers[item.id] !== item.answer,
-    );
-  const ask = () =>
-    onAsk(
-      missed.length
-        ? `I took the quiz and missed ${missed.map(({ item, index }) => `Q${index + 1} (${item.topic ?? item.question})`).join(", ")}. Walk me through what I got wrong.`
-        : "I got everything right on the quiz. Give me three harder questions on the same material.",
-    );
+  const { missed, followUp, retryMissed } = quizReview(quiz, progress);
+  const ask = () => onAsk(followUp);
   return (
     <View style={{ flex: 1 }}>
       <ScrollFade top={scrolled} color={colors.sheet}>
@@ -330,13 +281,13 @@ function QuizSession({
                 <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
                   <Icon name="moon" size={14} color={colors["accent-text"]} />
                   <Text color="accent-text" weight="600">
-                    Ruth suggests
+                    Ava suggests
                   </Text>
                 </View>
                 <Text style={{ fontSize: 15, lineHeight: 22, color: colors.fg }}>
                   {missed.length
-                    ? "Ask Ruth to go over what you missed, or try those questions again."
-                    : "Nothing missed. Ask Ruth for harder questions on the same material."}
+                    ? "Ask Ava to go over what you missed, or try those questions again."
+                    : "Nothing missed. Ask Ava for harder questions on the same material."}
                 </Text>
                 <View
                   style={{
@@ -350,8 +301,8 @@ function QuizSession({
                   <Button
                     accessibilityLabel={
                       missed.length
-                        ? "Go over what I missed with Ruth"
-                        : "Ask Ruth for harder questions"
+                        ? "Go over what I missed with Ava"
+                        : "Ask Ava for harder questions"
                     }
                     hitSlop={6}
                     onPress={ask}
@@ -363,24 +314,7 @@ function QuizSession({
                       variant="ghost"
                       accessibilityLabel="Retry missed questions"
                       hitSlop={6}
-                      onPress={() =>
-                        update((current) => {
-                          const answers = { ...current.answers };
-                          for (const { item } of missed) delete answers[item.id];
-                          return {
-                            ...current,
-                            answers,
-                            current: missed[0]!.index,
-                            finishedAt: null,
-                            retried: [
-                              ...new Set([
-                                ...current.retried,
-                                ...missed.map(({ item }) => item.id),
-                              ]),
-                            ],
-                          };
-                        })
-                      }
+                      onPress={() => update(retryMissed)}
                     >
                       Retry missed
                     </Button>
@@ -439,13 +373,7 @@ function QuizSession({
                       }}
                       disabled={chosen !== undefined}
                       disabledOpacity={1}
-                      onPress={() =>
-                        update((current) => ({
-                          ...current,
-                          startedAt: current.startedAt ?? Date.now(),
-                          answers: { ...current.answers, [question.id]: index },
-                        }))
-                      }
+                      onPress={() => update((current) => chooseAnswer(current, question, index))}
                       style={{
                         minHeight: 52,
                         paddingVertical: 10,
@@ -549,21 +477,7 @@ function QuizSession({
             }
             hitSlop={6}
             disabled={chosen === undefined}
-            onPress={() =>
-              update((current) => {
-                let next = current.current + 1;
-                while (
-                  next < quiz.questions.length &&
-                  current.answers[quiz.questions[next]!.id] !== undefined
-                )
-                  next++;
-                return {
-                  ...current,
-                  current: next,
-                  finishedAt: next >= quiz.questions.length ? Date.now() : null,
-                };
-              })
-            }
+            onPress={() => update((current) => advanceQuiz(quiz, current))}
           >
             {progress.current === quiz.questions.length - 1 ? "See score" : "Next question"}
           </Button>

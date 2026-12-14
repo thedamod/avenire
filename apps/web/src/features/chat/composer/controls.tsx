@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@avenire/ui/components/dropdown-menu";
 import { cn } from "@avenire/ui/lib/utils";
-import { ArrowUp, Check, ChevronDown, Clock, Library, Moon, Square, Zap } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Library, Moon, Square, Zap } from "lucide-react";
 import { NotebookSwatch } from "~/components/app";
 
 const control =
@@ -34,16 +34,16 @@ export function RuthModelMenu({
 }) {
   return (
     <DropdownMenu modal={false} {...(open === undefined ? {} : { open, onOpenChange })}>
-      <DropdownMenuTrigger className={control} aria-label="Ruth mode">
+      <DropdownMenuTrigger className={control} aria-label="Response mode">
         {fast ? <Zap className="size-3.5" /> : <Moon className="size-3.5" />}
-        <span>{fast ? "Fast" : "Ruth"}</span>
+        <span>{fast ? "Fast" : "Standard"}</span>
         <ChevronDown className="size-3 text-muted-foreground" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="top" className="w-64">
+      <DropdownMenuContent data-composer-overlay="" align="start" side="top" className="w-64">
         {(
           [
-            [false, "Ruth", "Searches your material and explains in depth", Moon],
-            [true, "Ruth Fast", "Quicker answers with fewer tools", Zap],
+            [false, "Standard", "Searches your material and explains in depth", Moon],
+            [true, "Fast", "Quicker answers with fewer tools", Zap],
           ] as const
         ).map(([value, label, detail, Icon]) => (
           <DropdownMenuItem
@@ -64,7 +64,7 @@ export function RuthModelMenu({
   );
 }
 
-/** Which notebook Ruth searches by default (ChatScope.folderIds); "All notebooks" = no scope. */
+/** Which notebook Search scope by default (ChatScope.folderIds); "All notebooks" = no scope. */
 export function ScopePicker({
   folderId,
   folders,
@@ -89,8 +89,13 @@ export function ScopePicker({
         <span className="truncate">{current?.name ?? thisNoteLabel ?? "All notebooks"}</span>
         <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="top" className="max-h-80 w-60">
-        <DropdownMenuLabel>Ruth searches</DropdownMenuLabel>
+      <DropdownMenuContent
+        data-composer-overlay=""
+        align="start"
+        side="top"
+        className="max-h-80 w-60"
+      >
+        <DropdownMenuLabel>Ava searches</DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => onChange(null)}>
           <Library className="size-3.5" />
           <span className="flex-1">{thisNoteLabel ?? "All notebooks"}</span>
@@ -104,44 +109,6 @@ export function ScopePicker({
             {folder.id === folderId ? <Check className="size-3.5 text-ruth" /> : null}
           </DropdownMenuItem>
         ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** Now, or Tonight (opens the schedule-a-task flow with the draft as the prompt). */
-export function WhenMenu({
-  onTonight,
-  open,
-  onOpenChange,
-}: {
-  readonly onTonight: () => void;
-  readonly open?: boolean;
-  readonly onOpenChange?: (open: boolean) => void;
-}) {
-  return (
-    <DropdownMenu modal={false} {...(open === undefined ? {} : { open, onOpenChange })}>
-      <DropdownMenuTrigger className={control} aria-label="When">
-        <Clock className="size-3.5" />
-        <span>Now</span>
-        <ChevronDown className="size-3 text-muted-foreground" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="top" className="w-64">
-        <DropdownMenuItem className="h-auto items-start gap-2.5 py-2">
-          <Clock className="mt-0.5 size-3.5" />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span>Now</span>
-            <span className="text-xs text-muted-foreground">Ruth answers here</span>
-          </span>
-          <Check className="mt-0.5 size-3.5 text-ruth" />
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onTonight} className="h-auto items-start gap-2.5 py-2">
-          <Moon className="mt-0.5 size-3.5" />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span>Tonight</span>
-            <span className="text-xs text-muted-foreground">Ruth Cloud works on it overnight</span>
-          </span>
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

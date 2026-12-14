@@ -15,7 +15,7 @@ const item = (state: TrayState, id: string) =>
 
 it("offers Avenire actions and only routes with known destinations", () => {
   expect(trayTemplate(ready).map((entry) => entry.label ?? entry.type)).toEqual([
-    "Ask Ruth…",
+    "Ask Ava…",
     "Capture now",
     "separator",
     "Open Avenire",

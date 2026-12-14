@@ -8,12 +8,14 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Layer from "effect/Layer";
 import { fakeCrypto, recordingDatabase } from "../cloud-test-support.ts";
 import { CloudRuns, schedulerTick } from "./index.ts";
+import { scheduleRoutine } from "./routine.ts";
 import { CloudTasks, CloudTasksLive } from "./tasks.ts";
 
 const userId = UserId.make("owner");
 const taskId = CloudTaskId.make("task");
 const input: CloudTaskInput = {
   title: "Study",
+  botId: "researcher",
   prompt: "Create study notes",
   schedule: { _tag: "cron", expression: "0 3 * * *" },
   timeZone: "UTC",
@@ -84,6 +86,7 @@ describe("scheduler tick", () => {
       expect(f.rows("cloud_run")).toHaveLength(1);
       expect(f.rows("cloud_run")[0]).toMatchObject({
         taskId,
+        botId: "researcher",
         scheduledFor: new Date(0),
         attempt: 1,
         notBefore: new Date(0),
@@ -180,6 +183,7 @@ describe("CloudTasks", () => {
       expect(first).toMatchObject({
         taskId,
         taskTitle: "Study",
+        botId: "researcher",
         scheduledFor: "1970-01-01T00:00:00.000Z",
         attempt: 1,
         summary: null,
@@ -189,7 +193,7 @@ describe("CloudTasks", () => {
         "NotFound",
       );
       expect((yield* service.cancelRun(userId, first.id)).status).toBe("cancelled");
-      expect(yield* service.listRuns(userId)).toHaveLength(1);
+      expect((yield* service.listRuns(userId)).map((run) => run.botId)).toEqual(["researcher"]);
       yield* service.delete(userId, taskId);
       expect(f.rows("cloud_task").find((row) => row.id === taskId)).toMatchObject({
         retiredAt: expect.any(Date),
@@ -261,4 +265,100 @@ it.effect("retiring a terminal task retains pending review and recoverable clean
     Effect.provide(CloudTasksLive.pipe(Layer.provide(f.services))),
     Effect.provide(f.services),
   );
+});
+
+it.effect(
+  "schedules an approved chat request once, in local time, without extra permissions",
+  () => {
+    const f = fixture();
+    return Effect.gen(function* () {
+      const tasks = yield* CloudTasks;
+      const request = {
+        title: "Recap",
+        prompt: "Compare my notes",
+        readyBy: "07:00",
+        repeat: "weeknights",
+        sources: "captures",
+        timeZone: "Asia/Kolkata",
+      } as const;
+      const approval = { threadId: "thread", toolCallId: "tool" };
+      const schedule = () => scheduleRoutine(tasks, userId, "ava", undefined, request, approval);
+      const first = yield* schedule();
+      expect(yield* schedule()).toEqual(first);
+      const rows = f.rows("cloud_task").filter((t) => t.id === first.taskId);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        botId: "ava",
+        schedule: { _tag: "cron", expression: "0 5 * * 1-5" },
+        network: "packages",
+        delivery: { email: false },
+        preHydration: [{ selector: { time: { lastDays: 1 } } }],
+      });
+      const early = yield* scheduleRoutine(
+        tasks,
+        userId,
+        "ava",
+        undefined,
+        { ...request, readyBy: "01:47" },
+        { ...approval, toolCallId: "early" },
+      );
+      expect(f.rows("cloud_task").find((t) => t.id === early.taskId)?.schedule).toEqual({
+        _tag: "cron",
+        expression: "47 23 * * 0-4",
+      });
+      const once = yield* scheduleRoutine(
+        tasks,
+        userId,
+        "ava",
+        undefined,
+        { ...request, repeat: "tonight" },
+        { ...approval, toolCallId: "once" },
+      );
+      expect(once.nextRunAt).toBe("1970-01-01T23:30:00.000Z");
+      expect(
+        yield* Effect.flip(
+          scheduleRoutine(
+            tasks,
+            userId,
+            "ava",
+            undefined,
+            { ...request, sources: "selection" },
+            approval,
+          ),
+        ),
+      ).toMatchObject({ _tag: "Conflict" });
+      expect(
+        yield* Effect.flip(
+          scheduleRoutine(
+            tasks,
+            userId,
+            "ava",
+            undefined,
+            { ...request, timeZone: "Unknown/Zone" },
+            approval,
+          ),
+        ),
+      ).toMatchObject({ _tag: "Conflict" });
+    }).pipe(Effect.provide(CloudTasksLive.pipe(Layer.provide(f.services))));
+  },
+);
+
+it.effect("keeps delegation separate from ownership and supports returning to automatic", () => {
+  const f = fixture();
+  return Effect.gen(function* () {
+    const tasks = yield* CloudTasks;
+    const created = yield* tasks.create(userId, {
+      ...input,
+      botId: "ava",
+      delegateTo: "researcher",
+    });
+    expect(created).toMatchObject({ botId: "ava", delegateTo: "researcher" });
+    const solo = yield* tasks.update(userId, created.id, { delegateTo: "ava" });
+    expect(solo.delegateTo).toBe("ava");
+    const automatic = yield* tasks.update(userId, created.id, { delegateTo: null });
+    expect(automatic.delegateTo).toBeNull();
+    expect(
+      yield* Effect.flip(tasks.update(userId, created.id, { delegateTo: "bot_0123456789abcdef" })),
+    ).toMatchObject({ _tag: "Conflict" });
+  }).pipe(Effect.provide(CloudTasksLive.pipe(Layer.provide(f.services))));
 });

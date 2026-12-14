@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
 
@@ -18,6 +19,7 @@ const IGNORED = [
 
 export default defineConfig({
   test: {
+    alias: { "~": fileURLToPath(new URL("./apps/web/src", import.meta.url)) },
     environment: "node",
     exclude: ["**/context/**", "**/node_modules/**", "**/dist/**", "**/.next/**", "**/patches/**"],
     hookTimeout: 60_000,

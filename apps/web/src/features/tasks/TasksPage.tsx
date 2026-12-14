@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CloudTask, Folder, FolderId } from "@avenire/contracts";
-import { Clock, Moon, Search, X } from "lucide-react";
+import { Clock, Repeat2, Search, X } from "lucide-react";
 import { ScrollFade } from "@avenire/ui/components/scroll-fade";
 import { Button } from "@avenire/ui/components/button";
 import { Chip } from "@avenire/ui/components/chip";
@@ -12,14 +12,17 @@ import { Tabs, TabsList, TabsTrigger } from "@avenire/ui/components/tabs";
 import { PageColumn, PageHeader } from "~/components/app";
 import { ErrorRow, ListSkeleton } from "~/features/home/states";
 import { useQuery } from "~/lib/rpc";
-import { daysAgo } from "~/lib/time";
+import { activityList, type ActivityFilter as Filter } from "@avenire/client-logic/activity";
 import { TaskContextMenu } from "./TaskContextMenu";
 import { ActivityList } from "./ActivityList";
-import { useActivity, type ActivityItem } from "./activity";
-import { ScheduleTaskDialog } from "./ScheduleTaskDialog";
-import { describeSchedule, fromRules, nextRunLabel } from "./schedule";
-
-type Filter = "all" | "chats" | "overnight" | "scheduled";
+import { useActivity } from "./activity";
+import { RoutineDialog } from "./RoutineDialog";
+import {
+  describeSchedule,
+  captureLabel,
+  fromRules,
+  nextRunLabel,
+} from "@avenire/client-runtime/schedule";
 
 function parseFilter(value: string | null): Filter {
   return value === "chats" || value === "overnight" || value === "scheduled" ? value : "all";
@@ -34,7 +37,7 @@ export function TasksPage() {
   const [needle, setNeedle] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const [scheduling, setScheduling] = useState(false);
+  const [scheduling, setScheduling] = useState(params.get("schedule") === "1");
   const [editing, setEditing] = useState<CloudTask>();
 
   const activity = useActivity("tasks-page", " · ");
@@ -47,45 +50,13 @@ export function TasksPage() {
     () => new Map((folders.data ?? []).map((folder) => [folder.id, folder] as const)),
     [folders.data],
   );
-  const pendingByRun = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const approval of approvals.data ?? [])
-      if (approval.status === "pending")
-        counts.set(approval.runId, (counts.get(approval.runId) ?? 0) + 1);
-    return counts;
-  }, [approvals.data]);
-
-  // Runs have no live projection: poll while one is in flight.
-  const live = activity.runs.data?.some(
-    (run) => run.status === "running" || run.status === "provisioning",
+  const { groups, tasks, pendingByRun, counts, query } = activityList(
+    activity.items ?? [],
+    activity.tasks.data ?? [],
+    approvals.data ?? [],
+    filter,
+    needle,
   );
-  const refetchRuns = activity.runs.refetch;
-  useEffect(() => {
-    if (!live) return;
-    const timer = setInterval(() => void refetchRuns(), 10_000);
-    return () => clearInterval(timer);
-  }, [live, refetchRuns]);
-
-  const query = needle.trim().toLowerCase();
-  const items = (activity.items ?? []).filter(
-    (item) =>
-      (filter === "all" ||
-        (filter === "chats"
-          ? item.kind === "chat"
-          : filter === "overnight" && item.kind === "run")) &&
-      (!query || item.title.toLowerCase().includes(query)),
-  );
-  const tasks = (activity.tasks.data ?? []).filter(
-    (task) =>
-      (filter === "all" || filter === "scheduled") &&
-      (!query || task.title.toLowerCase().includes(query)),
-  );
-  const counts = {
-    all: (activity.items?.length ?? 0) + (activity.tasks.data?.length ?? 0),
-    chats: activity.items?.filter((item) => item.kind === "chat").length ?? 0,
-    overnight: activity.items?.filter((item) => item.kind === "run").length ?? 0,
-    scheduled: activity.tasks.data?.length ?? 0,
-  };
 
   const setFilter = (next: string) =>
     router.replace(next === "all" ? pathname : `${pathname}?filter=${next}`, { scroll: false });
@@ -94,16 +65,14 @@ export function TasksPage() {
     if (searchOpen) searchInputRef.current?.focus();
   }, [searchOpen]);
 
-  const groups = groupByTime(items);
-
   return (
     <main className="pb-[calc(48px+env(safe-area-inset-bottom))]">
       <PageHeader
-        title="Chats and Tasks"
+        title="Activity"
         actions={[
           {
-            label: "New overnight task",
-            icon: Moon,
+            label: "New routine",
+            icon: Repeat2,
             pinned: true,
             onSelect: () => setScheduling(true),
           },
@@ -112,11 +81,11 @@ export function TasksPage() {
       <PageColumn className="pt-2 md:pt-6">
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-[28px] leading-[34px] font-semibold tracking-[-0.02em] md:text-2xl md:leading-[30px]">
-            Chats and Tasks
+            Activity
           </h1>
           <Button variant="outline" onClick={() => setScheduling(true)} className="max-md:hidden">
-            <Moon />
-            New overnight task
+            <Repeat2 />
+            New routine
           </Button>
         </div>
 
@@ -148,7 +117,7 @@ export function TasksPage() {
                     value={needle}
                     onChange={(event) => setNeedle(event.target.value)}
                     placeholder="Search"
-                    aria-label="Search chats and tasks"
+                    aria-label="Search activity"
                     onKeyDown={(event) => {
                       if (event.key === "Escape") {
                         setNeedle("");
@@ -173,7 +142,7 @@ export function TasksPage() {
                 <button
                   type="button"
                   onClick={() => setSearchOpen(true)}
-                  aria-label="Search chats and tasks"
+                  aria-label="Search activity"
                   className="inline-flex h-full w-full items-center justify-center gap-1.5 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <Search className="size-3.5" aria-hidden="true" />
@@ -207,8 +176,8 @@ export function TasksPage() {
             <input
               value={needle}
               onChange={(event) => setNeedle(event.target.value)}
-              placeholder="Search chats and tasks"
-              aria-label="Search chats and tasks"
+              placeholder="Search activity"
+              aria-label="Search activity"
               className="h-11 w-full rounded-lg border border-input bg-surface-3 pr-3 pl-8 text-[13.5px] outline-none placeholder:text-muted-foreground focus-visible:border-ring"
             />
           </label>
@@ -253,17 +222,21 @@ export function TasksPage() {
             )
           ) : tasks.length === 0 ? (
             <p className="py-8 text-center text-[13.5px] text-muted-foreground">
-              No scheduled tasks. Leave Ruth something to do overnight.
+              No routines yet. Ask Ava to schedule something or create a routine.
             </p>
           ) : null}
         </div>
       </PageColumn>
-      <ScheduleTaskDialog
+      <RoutineDialog
         open={scheduling}
-        onOpenChange={setScheduling}
+        initialPrompt={params.get("prompt") ?? ""}
+        onOpenChange={(show) => {
+          setScheduling(show);
+          if (!show && params.has("schedule")) router.replace(pathname);
+        }}
         onSaved={activity.refetch}
       />
-      <ScheduleTaskDialog
+      <RoutineDialog
         open={editing !== undefined}
         task={editing}
         onOpenChange={(open) => !open && setEditing(undefined)}
@@ -274,18 +247,7 @@ export function TasksPage() {
 }
 
 function filterLabel(filter: Filter) {
-  return { all: "All", chats: "Chats", overnight: "Overnight", scheduled: "Scheduled" }[filter];
-}
-
-function groupByTime(items: readonly ActivityItem[]): [string, ActivityItem[]][] {
-  const groups = new Map<string, ActivityItem[]>();
-  for (const item of items) {
-    const days = daysAgo(item.at);
-    const label =
-      days <= 0 ? "Today" : days < 7 ? "This week" : days < 31 ? "This month" : "Earlier";
-    groups.set(label, [...(groups.get(label) ?? []), item]);
-  }
-  return [...groups];
+  return { all: "All", chats: "Chats", overnight: "Overnight", scheduled: "Routines" }[filter];
 }
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
@@ -301,9 +263,9 @@ export function readsLabel(
   task: CloudTask,
   folderById: ReadonlyMap<FolderId, Folder>,
 ): string | null {
-  const { folderIds, todaysCaptures } = fromRules(task.preHydration);
+  const { folderIds, captures } = fromRules(task.preHydration);
   const names = folderIds.map((id) => folderById.get(id)?.name).filter(Boolean) as string[];
-  if (todaysCaptures) names.push("today's captures");
+  if (captures) names.push(captureLabel(task.preHydration).toLowerCase());
   return names.length ? `reads ${names.join(" + ")}` : null;
 }
 

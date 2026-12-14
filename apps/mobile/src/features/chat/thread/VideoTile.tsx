@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 import { colors } from "../../../theme/tokens";
 import { ErrorState, Icon, Pressable, Text } from "../../../ui";
-import { formatTimestamp } from "./citations";
+import { formatTimestamp } from "@avenire/client-logic/chat/citations";
 import { useAssetSource } from "../../../lib/useAssetSource";
 import { Skeleton } from "../../../ui/Skeleton";
 

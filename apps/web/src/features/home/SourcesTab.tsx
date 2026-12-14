@@ -43,7 +43,7 @@ import {
   type IngestionState,
 } from "~/features/library/ingestion";
 import type { Selection } from "~/features/library/useSelection";
-import { hasOriginal, originLabel, savedOn } from "~/features/sources/reopen";
+import { hasOriginal, originLabel, savedOn } from "@avenire/client-logic/sources";
 import { useIsDesktop, useReopenFile } from "~/features/sources/useReopenFile";
 import { useLocalSet } from "~/lib/localSet";
 import { formatTimestamp } from "~/lib/time";
@@ -320,7 +320,7 @@ function needsYouCopy(state: IngestionState, canOpen: boolean) {
       } as const;
     case "paused":
       return {
-        reason: "Paused. Ruth won't read it until you resume.",
+        reason: "Paused. Ava won't read it until you resume.",
         tone: "text-foreground-soft",
         primary: "retry",
         secondary: "remove",

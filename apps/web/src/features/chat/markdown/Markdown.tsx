@@ -28,7 +28,7 @@ import {
   citationLabel,
   linkCitations,
   type CitationMap,
-} from "../logic/citations.ts";
+} from "@avenire/client-logic/chat/citations";
 import { hasOpenFence, splitBlocks } from "./splitBlocks.ts";
 
 const EMPTY: CitationMap = new Map();

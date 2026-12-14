@@ -3,11 +3,13 @@
  *
  * Changes to existing material are represented as pending approvals.
  */
+import { BotId, ChatBot } from "./orchestration.ts";
 import * as Schema from "effect/Schema";
 
 import { CloudRunId, CloudTaskId, FileId, FolderId, MessageId, PendingApprovalId } from "./ids.ts";
 
 import { Asset } from "./assets.ts";
+import { ClockTime } from "./settings.ts";
 import { HydrationRule } from "./hydration.ts";
 
 export const CloudRunStatus = Schema.Literals([
@@ -22,6 +24,7 @@ export type CloudRunStatus = typeof CloudRunStatus.Type;
 
 export const CloudRun = Schema.Struct({
   id: CloudRunId,
+  botId: Schema.optionalKey(BotId),
   status: CloudRunStatus,
   taskId: CloudTaskId,
   taskTitle: Schema.String,
@@ -47,6 +50,32 @@ export const CloudTaskSchedule = Schema.Union([
 ]);
 export type CloudTaskSchedule = typeof CloudTaskSchedule.Type;
 
+/** The assistant can propose the same schedules as the routine form. */
+export const RoutineRequest = Schema.Struct({
+  title: Schema.NonEmptyString.check(Schema.isMaxLength(200), Schema.isPattern(/\S/)),
+  prompt: Schema.NonEmptyString.check(Schema.isMaxLength(20000), Schema.isPattern(/\S/)),
+  repeat: Schema.Literals(["tonight", "nightly", "weeknights"]),
+  readyBy: ClockTime,
+  timeZone: Schema.NonEmptyString.check(Schema.isMaxLength(100)),
+  sources: Schema.Literals(["captures", "selection", "none"]),
+});
+export type RoutineRequest = typeof RoutineRequest.Type;
+
+export const ROUTINE_LEAD_MINUTES = 120;
+
+/** Both routine forms and approved chat requests encode the same local start time. */
+export function routineCron(repeat: RoutineRequest["repeat"], readyBy: string): CloudTaskSchedule {
+  const [hour, minute] = readyBy.split(":").map(Number) as [number, number];
+  const start = hour * 60 + minute - ROUTINE_LEAD_MINUTES;
+  // A Monday deadline before 02:00 needs a Sunday start.
+  const weekdays = start < 0 ? "0-4" : "1-5";
+  const local = (start + 1440) % 1440;
+  return {
+    _tag: "cron",
+    expression: `${local % 60} ${Math.floor(local / 60)} * * ${repeat === "weeknights" ? weekdays : "*"}`,
+  };
+}
+
 export const CloudTaskDelivery = Schema.Struct({ email: Schema.Boolean });
 export type CloudTaskDelivery = typeof CloudTaskDelivery.Type;
 
@@ -57,6 +86,9 @@ export const CloudWorkspaceRetention = Schema.Literals(["keep", "delete"]);
 export type CloudWorkspaceRetention = typeof CloudWorkspaceRetention.Type;
 
 export const CloudTaskInput = Schema.Struct({
+  botId: Schema.optionalKey(ChatBot),
+  /** null lets Ava choose, "ava" keeps the run with Ava, otherwise prefer this specialist. */
+  delegateTo: Schema.optionalKey(Schema.NullOr(ChatBot)),
   title: Schema.NonEmptyString.check(Schema.isMaxLength(200)),
   prompt: Schema.NonEmptyString.check(Schema.isMaxLength(20_000)),
   model: Schema.optionalKey(CloudModelName),

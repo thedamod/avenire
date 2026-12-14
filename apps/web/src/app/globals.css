@@ -51,3 +51,15 @@
 @utility animate-sweep {
   animation: avenire-sweep 1.6s var(--ease-in-out) infinite;
 }
+
+textarea {
+  resize: none !important;
+}
+
+[data-composer-overlay][role="menu"],
+[data-composer-overlay] [data-slot="composer-tray"] {
+  background: color-mix(in srgb, var(--popover) 76%, transparent);
+  backdrop-filter: blur(28px) saturate(150%);
+  box-shadow: 0 12px 38px #0002;
+  border-radius: 20px;
+}

@@ -1,7 +1,7 @@
 import type { RuthUIMessage } from "@avenire/ai/message-types";
 import type { Asset, CloudRun, LibraryFile, PendingApproval } from "@avenire/contracts";
 import type { RootStackParamList } from "../../../navigation";
-import { asToolPart, text, toolName } from "./toolParts";
+import { asToolPart, text, toolName } from "@avenire/client-logic/chat/toolParts";
 import type { IconName } from "../../../ui";
 
 export interface OutputItem {

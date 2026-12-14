@@ -1,4 +1,4 @@
-import { UserId } from "@avenire/contracts";
+import { defaultBots, profiles, UserId } from "@avenire/contracts";
 import { Database } from "@avenire/database/client";
 import { CloudTasks } from "@avenire/ai/scheduler";
 import { expect, it } from "@effect/vitest";
@@ -93,6 +93,38 @@ it.effect("onboarding merges preferences and preserves the first completion time
     expect(f.rows("user")[0]!.onboardingCompletedAt).toEqual(
       new Date(first.onboardingCompletedAt!),
     );
+  }).pipe(
+    Effect.provide(
+      SettingsLive.pipe(
+        Layer.provide(
+          Layer.mergeAll(Layer.succeed(Database, f.database), Layer.succeed(CloudTasks, tasks)),
+        ),
+      ),
+    ),
+  );
+});
+
+it.effect("saves bot profiles without replacing other bots or unrelated preferences", () => {
+  const f = recordingDatabase();
+  const viewer = { id: UserId.make("student"), name: "Student", email: "student@test" };
+  f.rows("user").push({ id: viewer.id });
+  f.rows("user_settings").push({ userId: viewer.id, preferences: defaultSettings() });
+  const tasks = { ensureDefaultTask: () => Effect.void } as unknown as CloudTasks["Service"];
+  return Effect.gen(function* () {
+    const service = yield* Settings;
+    const bot = { ...defaultBots[1]!, id: "bot_1234567890abcdef", name: "Pip" };
+    yield* service.update(viewer, { bot });
+    yield* service.update(viewer, { bot: { ...defaultBots[0]!, delegation: false } });
+    const settings = yield* service.update(viewer, {
+      bot: { ...bot, name: "  Nova  ", accessory: "Sprout" },
+    });
+    expect(profiles(settings)).toMatchObject([
+      { id: "ava", delegation: false },
+      { id: "researcher" },
+      { id: bot.id, name: "Nova", accessory: "Sprout" },
+    ]);
+    expect(settings.notifications).toEqual(defaultSettings().notifications);
+    expect(settings).not.toHaveProperty("bot");
   }).pipe(
     Effect.provide(
       SettingsLive.pipe(

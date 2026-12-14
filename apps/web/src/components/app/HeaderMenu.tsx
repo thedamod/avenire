@@ -22,7 +22,7 @@ const NO_ACTIONS: readonly HeaderAction[] = [];
 
 const destinations = [
   { label: "Home", href: "/" },
-  { label: "Chats and Tasks", href: "/tasks" },
+  { label: "Activity", href: "/tasks" },
   { label: "Trash", href: "/trash" },
   { label: "Settings", href: "/settings" },
 ];

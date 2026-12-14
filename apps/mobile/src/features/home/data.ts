@@ -1,13 +1,13 @@
+import { WORKING } from "@avenire/client-logic/ingestion";
+import { buildActivity, type ActivityItem } from "@avenire/client-logic/activity";
 import { useMemo, useRef, useState } from "react";
 import type {
-  CloudRun,
   FileId,
   Folder,
   FolderColor,
   FolderCover,
   IngestionJob,
   LibraryFile,
-  RuthThread,
 } from "@avenire/contracts";
 import {
   call,
@@ -93,9 +93,7 @@ export function useHomeLibrary() {
   };
 }
 
-export type HomeActivity =
-  | { kind: "chat"; at: string; thread: RuthThread; folder: Folder | undefined }
-  | { kind: "run"; at: string; run: CloudRun; folder: Folder | undefined };
+export type HomeActivity = ActivityItem & { folder: Folder | undefined };
 
 export function useHomeActivity(folders: readonly Folder[] | undefined) {
   const threads = useQuery(
@@ -113,31 +111,12 @@ export function useHomeActivity(folders: readonly Folder[] | undefined) {
   const items = useMemo<HomeActivity[] | undefined>(() => {
     if (threads.data === undefined && runs.data === undefined) return undefined;
     const folderById = new Map(folders?.map((folder) => [folder.id, folder]));
-    const taskFolders = new Map(
-      tasks.data?.map((task) => [
-        task.id,
-        task.preHydration.flatMap(
-          ({ selector }) =>
-            selector.explicit?.folderIds ?? selector.filters?.folderIds ?? [],
-        )[0],
-      ]),
-    );
-    return [
-      ...(threads.data ?? [])
-        .filter((thread) => thread.kind === "chat")
-        .map((thread): HomeActivity => ({
-          kind: "chat",
-          at: thread.lastMessageAt ?? thread.updatedAt,
-          thread,
-          folder: thread.folderId ? folderById.get(thread.folderId) : undefined,
-        })),
-      ...(runs.data ?? []).map((run): HomeActivity => ({
-        kind: "run",
-        at: run.finishedAt ?? run.startedAt ?? run.scheduledFor,
-        run,
-        folder: folderById.get(run.folderId ?? taskFolders.get(run.taskId)!),
-      })),
-    ].sort((a, b) => b.at.localeCompare(a.at));
+    return buildActivity(threads.data ?? [], runs.data ?? [], tasks.data ?? [], {
+      preserveCase: true,
+    }).map((item) => ({
+      ...item,
+      folder: item.folderId ? folderById.get(item.folderId) : undefined,
+    }));
   }, [threads.data, runs.data, tasks.data, folders]);
   return {
     items,
@@ -150,101 +129,6 @@ export function useHomeActivity(folders: readonly Folder[] | undefined) {
       void tasks.refetch();
     },
   };
-}
-
-export function recentToastRun(
-  runs: readonly CloudRun[] | undefined,
-  now: number,
-) {
-  return runs
-    ?.filter(
-      (run) =>
-        run.finishedAt &&
-        now - Date.parse(run.finishedAt) < 86_400_000 &&
-        now >= Date.parse(run.finishedAt) &&
-        ((run.status === "succeeded" && run.assets.length > 0) ||
-          run.status === "failed"),
-    )
-    .sort((a, b) => b.finishedAt!.localeCompare(a.finishedAt!))[0];
-}
-
-export type SourceState =
-  | { kind: "processing"; label: string }
-  | {
-      kind: "password" | "paywall" | "login" | "paused" | "failed";
-      reason: string;
-    };
-const working = new Set([
-  "queued",
-  "extracting",
-  "chunking",
-  "embedding",
-  "graphing",
-  "foldering",
-]);
-const stageLabels: Record<string, string> = {
-  queued: "Waiting to read",
-  extracting: "Reading",
-  chunking: "Reading",
-  embedding: "Indexing",
-  graphing: "Linking ideas",
-  foldering: "Finding a notebook",
-};
-function siteOf(file: Pick<LibraryFile, "origin" | "sourceUrl">): string | null {
-  const url = file.origin?._tag === "Web" ? file.origin.url : file.sourceUrl;
-  if (!url) return null;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-      ? parsed.hostname.replace(/^www\./, "")
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Paywall and login states come from `file.access`, never from error text (as on web). */
-export function sourceState(
-  job: IngestionJob | undefined,
-  file: Pick<LibraryFile, "access" | "origin" | "sourceUrl">,
-): SourceState | null {
-  const busy = !!job && working.has(job.status);
-  // A re-capture after logging in is read again; until then the stub keeps its access state.
-  if (!busy && job?.status !== "paused") {
-    if (file.access === "paywalled")
-      return {
-        kind: "paywall",
-        reason: "Behind a paywall. Saved the title and abstract only.",
-      };
-    if (file.access === "login-required")
-      return {
-        kind: "login",
-        reason: `Needs your ${siteOf(file) ?? "site"} login. Capture it again on your computer with logged-in capture on.`,
-      };
-  }
-  if (!job) return null;
-  if (busy) return { kind: "processing", label: stageLabels[job.status] ?? "Reading" };
-  if (job.status === "paused")
-    return {
-      kind: "paused",
-      reason: "Paused. Ruth won't read it until you resume.",
-    };
-  const detail = [
-    job.error ?? "",
-    ...(job.coverage?.parts.map((part) => part.detail ?? "") ?? []),
-  ].join(" ");
-  if (job.status === "indexed") return null;
-  if (/password|encrypt/i.test(detail))
-    return {
-      kind: "password",
-      reason: "Couldn't open it. The file is password-protected.",
-    };
-  return job.status === "failed"
-    ? {
-        kind: "failed",
-        reason: `Couldn't read it. ${job.error ?? "Something went wrong."}`,
-      }
-    : null;
 }
 
 export function useSourceJobs(files: readonly LibraryFile[] | undefined) {
@@ -271,7 +155,7 @@ export function useSourceJobs(files: readonly LibraryFile[] | undefined) {
       }
       setJobs((before) => updateLatestJob(before, job));
       // Indexing can change filing and counts; duplicate terminal events need no refresh.
-      if (!working.has(job.status) && !requested.current.has(job.id)) {
+      if (!WORKING.has(job.status) && !requested.current.has(job.id)) {
         requested.current.add(job.id);
         invalidateLibrary(api, ["files", "folders"]);
       }

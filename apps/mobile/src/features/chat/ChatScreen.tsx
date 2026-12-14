@@ -1,6 +1,9 @@
+import { useBotSettings } from "../bots/BotEditor";
+import { BotNavigation } from "../bots/BotNavigation";
+import { botFor } from "@avenire/client-runtime/bots";
 import type { CloudRunId, FileId } from "@avenire/contracts";
 import { call, invalidate } from "@avenire/client-runtime/rpc";
-import { useCallback, useMemo, useState } from "react";
+import { useRef, useEffect, useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,15 +11,15 @@ import type { ScreenProps } from "../../navigation";
 import { useApi } from "../../state/api";
 import { Composer, EmptyState, ErrorState, errorMessage, GlassHeader, Icon, IconButton, Screen, SkeletonRow } from "../../ui";
 import { ApprovalTray } from "./thread/ApprovalTray";
-import type { Citation } from "./thread/citations";
+import type { Citation } from "@avenire/client-logic/chat/citations";
 import { latestRunId, useReport, useThread } from "./thread/data";
 import { FileChangesTray } from "./thread/FileChangesTray";
 import { MessageList, type ReportPresentation } from "./thread/MessageList";
 import { QuestionTray } from "./thread/QuestionTray";
 import { cloudChanges, liveChanges, reportOutputs, runDate, type FileChange, type OutputItem } from "./thread/report";
-import { pendingRequests, type PendingApproval, type PendingQuestion } from "./thread/requests";
+import { pendingRequests, type PendingApproval, type PendingQuestion } from "@avenire/client-logic/chat/requests";
 import { ErrorTray, ThreadTray, TrayButton, TrayRow } from "./thread/ThreadTray";
-import { asToolPart, field, text, toolName } from "./thread/toolParts";
+import { asToolPart, field, text, toolName } from "@avenire/client-logic/chat/toolParts";
 
 /** The composer wrapper's 8pt top padding plus the 16pt of tray that sits behind the composer. */
 const TRAY_TUCK = 24;
@@ -140,21 +143,38 @@ function ThreadScreen({ navigation, route, thread, report, runId }: ScreenProps<
   const queryError = thread.hydrationError ?? thread.thread.error ?? report?.run.error;
   const error = queryError ?? (errorInTray ? undefined : thread.error) ?? thread.actionError ?? sendError;
   const retry = () => { setSendError(undefined); thread.clearActionError(); void thread.reload(); void thread.thread.refetch(); if (report) void report.run.refetch(); if (thread.status === "error") handle(() => thread.regenerate()); };
-  return <Screen edges={["top", "left", "right"]}>
-    <GlassHeader title={title} {...(subtitle ? { subtitle } : {})} onBack={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home")}
-      trailing={outputs.length ? [{ icon: "panel", accessibilityLabel: "Open outputs", onPress: () => onOutput(outputs[0]!) }] : []} />
-    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top + 52} style={{ flex: 1 }}>
+  const settings = useBotSettings();
+  const bot = botFor(thread.thread.data?.botId, settings);
+  const waiting = !!thread.thread.data?.specialists?.length;
+  const wasWaiting = useRef(false);
+  const reload = thread.reload;
+  useEffect(() => {
+    if (wasWaiting.current && !waiting) void reload();
+    wasWaiting.current = waiting;
+  }, [waiting, reload]);
+  const tracking = waiting || thread.status === "submitted" || thread.status === "streaming";
+  const refresh = thread.thread.refetch;
+  useEffect(() => {
+    if (!tracking) return;
+    const timer = setInterval(() => void refresh(), 1800);
+    return () => clearInterval(timer);
+  }, [refresh, tracking]);
+  const content = <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top + (report ? 52 : 86)} style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
-        <MessageList messages={followUps} status={thread.status} loading={!thread.ready && !thread.hydrationError || Boolean(report?.run.loading && !report.run.data)} error={error ? errorMessage(error) : undefined} onRetry={retry} onCitation={onCitation} onOutput={onOutput} timings={thread.entry.timing.turns} startedAt={thread.entry.timing.startedAt} report={reportView} scrollVersion={scrollVersion} bottomInset={tray ? Math.max(0, trayHeight - TRAY_TUCK) + 8 : 0} />
+        <MessageList botName={bot.name} messages={followUps} status={thread.status} loading={!thread.ready && !thread.hydrationError || Boolean(report?.run.loading && !report.run.data)} error={error ? errorMessage(error) : undefined} onRetry={retry} onCitation={onCitation} onOutput={onOutput} timings={thread.entry.timing.turns} startedAt={thread.entry.timing.startedAt} report={reportView} scrollVersion={scrollVersion} bottomInset={tray ? Math.max(0, trayHeight - TRAY_TUCK) + 8 : 0} />
         {/* Floats over the thread so opening it never shifts the messages; its bottom is tucked behind the composer like desktop's ComposerTray. */}
         {tray ? <View pointerEvents="box-none" onLayout={(event) => setTrayHeight(event.nativeEvent.layout.height)} style={{ position: "absolute", left: 12, right: 12, bottom: -TRAY_TUCK }}>{tray}</View> : null}
       </View>
       <View style={{ paddingBottom: Math.max(insets.bottom, 12), paddingTop: 8 }}>
         <Composer floating={false} value={draft} onChangeText={setDraft} onSend={(value) => handle(() => send(value))} onAdd={() => setSourcesOpen(!sourcesOpen)}
-          placeholder={question ? question.allowCustom ? "Or type your own answer" : "Choose an answer above" : "Ask Ruth, @ a source or note"}
+          placeholder={question ? question.allowCustom ? "Or type your own answer" : "Choose an answer above" : report ? "Ask about this report" : `Message ${bot.name}`}
           disabled={!thread.ready || thread.pending || Boolean(question && !question.allowCustom)} sending={streaming} controls={[]}
-          trailing={streaming ? <IconButton icon="pause" size={34} hitSlop={5} accessibilityLabel="Stop Ruth's reply" onPress={() => handle(() => thread.stop())} /> : undefined} />
+          trailing={streaming ? <IconButton icon="pause" size={34} hitSlop={5} accessibilityLabel="Stop reply" onPress={() => handle(() => thread.stop())} /> : undefined} />
       </View>
-    </KeyboardAvoidingView>
-  </Screen>;
+    </KeyboardAvoidingView>;
+  return report ? <Screen edges={["top", "left", "right"]}>
+    <GlassHeader title={title} {...(subtitle ? { subtitle } : {})} onBack={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home")}
+      trailing={outputs.length ? [{ icon: "panel", accessibilityLabel: "Open outputs", onPress: () => onOutput(outputs[0]!) }] : []} />
+    {content}
+    </Screen> : <BotNavigation settings={settings} navigation={navigation} thread={thread.thread.data} openOutput={outputs.length ? ()=>onOutput(outputs[0]!) : undefined}>{content}</BotNavigation>;
 }

@@ -23,8 +23,10 @@ import {
   FeatureOverlay,
   FeatureSheetHeader as SheetHeader,
 } from "../tasks/FeatureOverlay";
-import { READY_TIMES, formatClock } from "../tasks/schedule";
-import { useDesktopSettings, useNotificationPermission, useSettingsData } from "./data";
+import { READY_TIMES, formatClock } from "@avenire/client-runtime/schedule";
+import { BotAvatar, BotEditor, blankBot } from "../bots/BotEditor";
+import { profiles, type BotProfile } from "@avenire/contracts";
+import { useNotificationPermission, useSettingsData } from "./data";
 
 function Group({ title, foot, children }: PropsWithChildren<{ title?: string; foot?: ReactNode }>) {
   return (
@@ -37,7 +39,7 @@ function Group({ title, foot, children }: PropsWithChildren<{ title?: string; fo
           {title.toUpperCase()}
         </Text>
       ) : null}
-      <View style={{ backgroundColor: "#141414", borderRadius: 10, overflow: "hidden" }}>
+      <View>
         {children}
       </View>
       {foot ? (
@@ -167,23 +169,27 @@ function bytes(value: number) {
 export function SettingsScreen({ navigation }: ScreenProps<"Settings">) {
   const settings = useSettingsData();
   const notifications = useNotificationPermission();
-  const desktop = useDesktopSettings();
+  const [draft, edit] = useState<BotProfile>();
   const [scrolled, setScrolled] = useState(false);
-  const [choice, setChoice] = useState<"time" | "changes" | "paywall">();
-  const [panel, setPanel] = useState<"profile" | "devices" | "plan" | "privacy">();
+  const [choice, setChoice] = useState<"time" | "paywall">();
+  const [panel, setPanel] = useState<"profile" | "devices">();
   const [name, setName] = useState("");
   const [requesting, setRequesting] = useState(false);
   const notificationLock = useRef(false);
   const { data, refetch, trash } = settings;
+  const reloadTrash = trash.refetch;
   useFocusEffect(
     useCallback(() => {
       void refetch();
-      void trash.refetch();
-    }, [refetch, trash.refetch]),
+      void reloadTrash();
+    }, [refetch, reloadTrash]),
   );
   const busy = settings.busy || requesting;
   const preferences = data?.settings;
-  async function changeNotification(kind: "morningReport" | "needsYou", value: boolean) {
+  async function changeNotification(
+    kind: "morningReport" | "needsYou" | "runFailed",
+    value: boolean,
+  ) {
     if (notificationLock.current || busy) return;
     notificationLock.current = true;
     setRequesting(true);
@@ -191,7 +197,7 @@ export function SettingsScreen({ navigation }: ScreenProps<"Settings">) {
       if (value && !notifications.granted && !(await notifications.request())) {
         Alert.alert(
           "Notifications are off",
-          "Allow Avenire notifications in your phone's Settings to hear from Ruth.",
+          "Allow Avenire notifications in your phone's Settings to hear from Ava.",
           [
             { text: "Cancel", style: "cancel" },
             {
@@ -212,8 +218,7 @@ export function SettingsScreen({ navigation }: ScreenProps<"Settings">) {
         return;
       }
       await settings.save({
-        notifications:
-          kind === "needsYou" ? { needsYou: value, runFailed: value } : { morningReport: value },
+        notifications: { [kind]: value },
       });
     } finally {
       notificationLock.current = false;
@@ -333,16 +338,23 @@ export function SettingsScreen({ navigation }: ScreenProps<"Settings">) {
                   onPress={() => setPanel("devices")}
                 />
               </Group>
+              <Group title="Bots">
+                {profiles(preferences).map((bot, i) => (
+                  <Row
+                    key={bot.id}
+                    first={i === 0}
+                    leading={<BotAvatar bot={bot} size={36} />}
+                    title={bot.name}
+                    onPress={() => edit(bot)}
+                  />
+                ))}
+                <Row title="New bot" onPress={() => edit(blankBot())} />
+              </Group>
               <Group
                 title="Plan and usage"
                 foot={`Resets ${new Date(data.usage.resetsAt).toLocaleDateString(undefined, { weekday: "long" })}. Chats are unlimited.`}
               >
-                <Row
-                  first
-                  title={data.usage.plan === "pro" ? "Pro" : "Student · free"}
-                  value="Compare"
-                  onPress={() => setPanel("plan")}
-                />
+                <Row first title={data.usage.plan === "pro" ? "Pro" : "Student · free"} />
                 <Meter
                   label="Overnight runs this week"
                   used={data.usage.overnightRunsThisWeek}
@@ -365,18 +377,8 @@ export function SettingsScreen({ navigation }: ScreenProps<"Settings">) {
                   onPress={() => setChoice("time")}
                 />
                 <Row
-                  title="Ruth can change files"
-                  value={
-                    preferences.fileChanges === "propose"
-                      ? "Propose, I accept"
-                      : "Apply, I can undo"
-                  }
-                  disabled={busy}
-                  onPress={() => setChoice("changes")}
-                />
-                <Row
                   title="Sort Unfiled every night"
-                  subtitle="Uses no runs"
+
                   trailing={toggle(
                     "Sort Unfiled every night",
                     preferences.sortUnfiledNightly,
@@ -394,38 +396,33 @@ export function SettingsScreen({ navigation }: ScreenProps<"Settings">) {
                       : undefined
                 }
               >
-                <Row
-                  first
-                  title="Morning report"
-                  subtitle="When the overnight run finishes"
-                  trailing={toggle(
-                    "Morning report notifications",
-                    notifications.granted && preferences.notifications.morningReport,
-                    (value) => void changeNotification("morningReport", value),
-                    busy || !notifications.supported,
-                  )}
-                />
-                <Row
-                  title="When Ruth needs you"
-                  subtitle="Approvals, questions, failed runs"
-                  trailing={toggle(
-                    "When Ruth needs you notifications",
-                    notifications.granted &&
-                      preferences.notifications.needsYou &&
-                      preferences.notifications.runFailed,
-                    (value) => void changeNotification("needsYou", value),
-                    busy || !notifications.supported,
-                  )}
-                />
+                {(
+                  [
+                    ["morningReport", "Morning report"],
+                    ["needsYou", "Requests for input"],
+                    ["runFailed", "Failed runs"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <Row
+                    key={key}
+                    first={key === "morningReport"}
+                    title={label}
+                    trailing={
+                      <Switch
+                        accessibilityLabel={label}
+                        value={notifications.granted && preferences.notifications[key]}
+                        onValueChange={(value) => void changeNotification(key, value)}
+                        disabled={busy || !notifications.supported}
+                      />
+                    }
+                  />
+                ))}
               </Group>
-              <Group
-                title="Capture"
-                foot="Capture happens in Avenire for Mac and Windows. Everything you capture syncs here."
-              >
+              <Group title="Capture">
                 <Row
                   first
                   title="Capture pages you're logged into"
-                  subtitle="Applies to capture on your computer"
+
                   trailing={toggle(
                     "Capture pages you're logged into",
                     preferences.captureLoggedInPages,
@@ -440,27 +437,6 @@ export function SettingsScreen({ navigation }: ScreenProps<"Settings">) {
                   disabled={busy}
                   onPress={() => setChoice("paywall")}
                 />
-                <Row
-                  title="Capture shortcut"
-                  subtitle="Managed on the computer"
-                  value={desktop.data.shortcut ?? "On computer"}
-                />
-              </Group>
-              <Group
-                title="On your computer"
-                foot="Folders and the drive are set up on the computer."
-              >
-                <Row first title="Window permissions" subtitle="Managed on the computer" />
-                <Row title="Hotkeys" subtitle="Managed on the computer" />
-                <Row
-                  title="Connected folders"
-                  subtitle="Managed on the computer"
-                  value={desktop.data.connectedFolders ?? "On computer"}
-                />
-                <Row
-                  title="Open Avenire in Finder"
-                  subtitle="WebDAV drive · managed on the computer"
-                />
               </Group>
               <Group>
                 <Row
@@ -469,7 +445,6 @@ export function SettingsScreen({ navigation }: ScreenProps<"Settings">) {
                   value={trash.data ? String(trash.data.length) : undefined}
                   onPress={() => navigation.navigate("Trash")}
                 />
-                <Row title="Privacy" onPress={() => setPanel("privacy")} />
               </Group>
               {settings.mutationError || notifications.error ? (
                 <View style={{ padding: 20 }}>
@@ -513,17 +488,6 @@ export function SettingsScreen({ navigation }: ScreenProps<"Settings">) {
         onClose={() => setChoice(undefined)}
       />
       <ChoiceSheet
-        title="Ruth can change files"
-        visible={choice === "changes"}
-        value={preferences?.fileChanges ?? "propose"}
-        options={[
-          { value: "propose", label: "Propose, I accept" },
-          { value: "apply", label: "Apply, I can undo" },
-        ]}
-        onChange={(fileChanges) => void settings.save({ fileChanges })}
-        onClose={() => setChoice(undefined)}
-      />
-      <ChoiceSheet
         title="Paywalled pages"
         visible={choice === "paywall"}
         value={preferences?.paywalledPages ?? "title-abstract"}
@@ -534,14 +498,31 @@ export function SettingsScreen({ navigation }: ScreenProps<"Settings">) {
         onChange={(paywalledPages) => void settings.save({ paywalledPages })}
         onClose={() => setChoice(undefined)}
       />
+      <FeatureOverlay visible={!!draft} onClose={() => edit(undefined)}>
+        {draft && (
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            contentContainerStyle={{ padding: 20 }}
+          >
+            <BotEditor
+              owner={profiles(preferences)[0]!}
+              initial={draft}
+              onSave={() => {
+                edit(undefined);
+                void refetch();
+              }}
+              onCancel={() => edit(undefined)}
+            />
+          </ScrollView>
+        )}
+      </FeatureOverlay>
       <FeatureOverlay visible={Boolean(panel)} onClose={() => setPanel(undefined)}>
         <SheetHeader
           title={
             {
               profile: "Your account",
               devices: "Devices",
-              plan: "Plan and usage",
-              privacy: "Privacy",
             }[panel ?? "profile"]
           }
           onClose={() => setPanel(undefined)}
@@ -611,21 +592,6 @@ export function SettingsScreen({ navigation }: ScreenProps<"Settings">) {
                   }
                 >
                   Sign out other devices
-                </Button>
-              </>
-            ) : null}
-            {panel === "plan" ? (
-              <>
-                <Text color="fg">{data?.usage.plan === "pro" ? "Pro" : "Student · free"}</Text>
-                <Text>Compare and manage plans in Avenire on your computer.</Text>
-              </>
-            ) : null}
-            {panel === "privacy" ? (
-              <>
-                <Text color="fg">Your files are private to you.</Text>
-                <Text>Ruth works on copies in Cloud and proposes changes for you to accept.</Text>
-                <Button accessibilityLabel="Export data, coming soon" disabled variant="secondary">
-                  Export data · coming soon
                 </Button>
               </>
             ) : null}
