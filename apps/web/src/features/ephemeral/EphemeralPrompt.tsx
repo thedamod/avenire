@@ -23,7 +23,10 @@ import { useThreadChat } from "~/features/chat/useThreadChat";
 
 import { SaveToNotebook } from "./SaveToNotebook.tsx";
 import { plainText, streamingSentences } from "./sentences.ts";
-import { NativePresentationTracker, nativePresentationFallback } from "./nativePresentation.ts";
+import {
+  NativePresentationTracker,
+  nativePresentationFallback,
+} from "@avenire/capture/presentation";
 
 const link = "text-[13px] text-foreground-soft transition-colors hover:text-foreground";
 

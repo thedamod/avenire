@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vite-plus/test";
-import { screenSharingPermission } from "./screen-privacy.ts";
+import { screenSharingPermission } from "@avenire/capture/screen";
 const origin = "https://app.avenire.space/subpath";
 const permission = { userId: "owner", sessionId: "session", enabled: false };
 it("reads current owner's explicit opt-in over the authenticated exact-origin session", async () => {

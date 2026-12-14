@@ -9,7 +9,7 @@ import type {
   DesktopShortcutSetupStatus,
   DesktopShortcuts as ShortcutChoices,
 } from "@avenire/contracts";
-import { screenSharingPermission } from "./screen-privacy.ts";
+import { screenSharingPermission } from "@avenire/capture/screen";
 import {
   matchNativeScreen,
   displayStillPresent,
@@ -1665,9 +1665,8 @@ ipcMain.handle("avenire:read-screen", async (event, id: unknown) => {
           timeout: 5000,
           maxBuffer: 32 * 1024 * 1024,
         });
-        checkSession();
-        await verify();
-        checkSession();
+        // Only arm Qt's screen watcher for a frame that still matches its output.
+        await verifySelection();
         const image = encodeScreen(stdout);
         const capturedAt = new Date().toISOString();
         capture = {

@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./screen": "./src/screen.ts",
+    "./presentation": "./src/presentation.ts",
     "./work-queue": {
       "types": "./src/work-queue.ts",
       "import": "./src/work-queue.ts"
@@ -41,11 +43,11 @@
     "test": "vp test run --config ../../vite.config.ts --dir . --passWithNoTests"
   },
   "dependencies": {
-    "@avenire/contracts": "workspace:*"
+    "@avenire/contracts": "workspace:*",
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
-    "effect": "catalog:",
     "happy-dom": "catalog:",
     "vite-plus": "catalog:"
   }

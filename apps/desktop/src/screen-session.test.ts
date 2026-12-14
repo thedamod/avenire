@@ -51,6 +51,7 @@ const mocks = vi.hoisted(() => {
     nativeCreated: vi.fn(),
     nativeDisposed: vi.fn(),
     failNative: () => {},
+    invalidate: () => {},
     activeScreen: "left",
     pointer: { x: -100, y: 100 },
     displays,
@@ -166,7 +167,8 @@ vi.mock("./native-overlay.ts", () => ({
     executable: "/fake",
   }),
   NativeOverlay: class {
-    constructor(_config: unknown, _dismiss: unknown, _invalidate: unknown, fail: () => void) {
+    constructor(_config: unknown, _dismiss: unknown, invalidate: () => void, fail: () => void) {
+      mocks.invalidate = invalidate;
       mocks.failNative = fail;
       mocks.nativeCreated();
     }
@@ -370,6 +372,17 @@ it("keeps disabled screen reads discoverable without native startup; checks owne
   const item = { id: "mark", kind: "label", x: 0.5, y: 0.5 };
   await expect(annotate(event, session, [{ ...item, text: "x".repeat(513) }])).rejects.toThrow();
   await expect(annotate(event, session, [{ ...item, color: "red" }])).rejects.toThrow();
+  const invalidItems = [
+    [null],
+    [item, item],
+    [{ ...item, width: 0.6 }],
+    [{ ...item, x: NaN }],
+    Array.from({ length: 129 }, (_, i) => ({ ...item, id: String(i) })),
+  ];
+  await Promise.all(
+    invalidItems.map((items) => expect(annotate(event, session, items)).rejects.toThrow()),
+  );
+  await expect(annotate(appSender, session, [item])).rejects.toThrow("Untrusted");
   expect(mocks.nativeRequest).not.toHaveBeenCalledWith("annotate", expect.anything());
   await annotate(event, session, [item]);
   expect(mocks.nativeRequest).toHaveBeenCalledWith("annotate", { items: [item] });
@@ -388,6 +401,24 @@ it("keeps disabled screen reads discoverable without native startup; checks owne
   });
   await expect(read()).rejects.toThrow("Stale");
   expect(prompt.setOpacity).toHaveBeenLastCalledWith(1);
+  expect((await context()).capture).toBeNull();
+
+  // A second reader cannot switch displays while the first one owns the frame.
+  mocks.nativeCapture.mockImplementationOnce(async () => {
+    await expect(read()).rejects.toThrow("already running");
+    mocks.invalidate();
+    return frame("invalidated");
+  });
+  await expect(read()).rejects.toThrow("Screen changed");
+  expect((await context()).capture).toBeNull();
+  expect(prompt.setOpacity).toHaveBeenLastCalledWith(1);
+  const disposed = mocks.nativeDisposed.mock.calls.length;
+  mocks.nativeRequest.mockRejectedValueOnce(new Error("inspect failed"));
+  await expect(read()).rejects.toThrow("inspect failed");
+  expect(mocks.nativeDisposed).toHaveBeenCalledTimes(disposed + 1);
+  expect((await context()).capture).toBeNull();
+  mocks.nativeCapture.mockImplementationOnce(async () => ({ ...frame(), screenId: "other" }));
+  await expect(read()).rejects.toThrow("Stale native display selection");
   expect((await context()).capture).toBeNull();
 
   // A native crash during the final permission lookup must prevent pixel delivery.
@@ -441,7 +472,7 @@ it.runIf(process.platform === "linux")(
     mocks.ipc.get("avenire:capture-ready")!(sender(main), true, "wayland-owner");
     mocks.appEvents.get("second-instance")!(undefined, ["avenire", "--avenire-prompt"]);
     await vi.waitFor(() => expect(mocks.windows.at(-1)?.options.title).toBe("Avenire Ask Ava"));
-    const { read } = currentPrompt();
+    const { read, context, prompt } = currentPrompt();
     const first = await read();
     expect(first.capture.screenId).toBe("left");
     expect(mocks.command).toHaveBeenCalledWith(
@@ -473,6 +504,24 @@ it.runIf(process.platform === "linux")(
     mocks.monitors[0]!.transform = 0;
     expect(mocks.nativeCapture).not.toHaveBeenCalled();
 
+    mocks.nativeRequest.mockClear();
+    // A changed mapping during grim must discard the captured pixels and restore the prompt.
+    mocks.command.mockImplementation(async (command) => {
+      if (command === "hyprctl") return { stdout: JSON.stringify(mocks.monitors), stderr: "" };
+      mocks.monitors[0]!.name = "replacement";
+      return { stdout: Buffer.from("private"), stderr: "" };
+    });
+    await expect(read()).rejects.toThrow("Wayland output changed");
+    mocks.monitors[0]!.name = "DP-1";
+    expect(mocks.nativeRequest).toHaveBeenCalledWith("resume_capture", { fresh: false });
+    expect(mocks.nativeRequest).not.toHaveBeenCalledWith(
+      "resume_capture",
+      expect.objectContaining({ fresh: true }),
+    );
+    expect((await context()).capture).toBeNull();
+    expect(prompt.setOpacity).toHaveBeenLastCalledWith(1);
+    mocks.command.mockClear();
+
     // Account teardown while the compositor is answering must stop acquisition.
     let lookups = 0;
     mocks.command.mockImplementation(async (command) => {
@@ -483,9 +532,7 @@ it.runIf(process.platform === "linux")(
       return { stdout: Buffer.from("screen-png"), stderr: "" };
     });
     await expect(read()).rejects.toThrow("Stale");
-    expect(mocks.command.mock.calls.filter(([command]) => command === "grim")).toHaveLength(
-      screenshots,
-    );
+    expect(mocks.command.mock.calls.filter(([command]) => command === "grim")).toHaveLength(0);
   },
 );
 

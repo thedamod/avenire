@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { annotationResults, annotationText, lastParagraph } from "./results";
+import { annotationResults, annotationText } from "@avenire/capture/presentation";
+import { lastParagraph } from "./results";
 const result = {
   requested: true,
   capturedAt: "2026-11-14T10:00:00.000Z",

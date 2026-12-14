@@ -275,6 +275,14 @@ try {
     await assert.rejects(native.request("inspect"), expected);
     await exited(children.at(-1));
   }
+  // Concurrent requests awaiting startup all settle when the owner closes the session.
+  process.env.AVENIRE_OVERLAY_TEST_MODE = "stall";
+  native = new NativeOverlay({ enabled: true, executable: fixture });
+  const waiting = ["show", "inspect", "get_cursor"].map((method) => native.request(method));
+  native.dispose();
+  native.dispose();
+  await Promise.all(waiting.map((request) => assert.rejects(request, /closed/)));
+  await exited(children.at(-1));
   process.env.AVENIRE_OVERLAY_TEST_MODE = "dismiss";
   let dismissed = 0;
   native = new NativeOverlay({ enabled: true, executable: fixture }, () => dismissed++);

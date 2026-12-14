@@ -1,11 +1,10 @@
 /* eslint-disable no-await-in-loop -- Annotation replacement/clear requests must retain stream order. */
+import { screenSharingPermission } from "@avenire/capture/screen";
 import { DefaultChatTransport, readUIMessageStream } from "ai";
 import type { RuthUIMessage } from "@avenire/ai/message-types";
 import {
   DesktopScreenObservation,
   RUTH_CHAT_PATH,
-  ScreenSharingPermission,
-  ScreenSharingPermissionPath,
   ThreadId,
   type PageContext,
 } from "@avenire/contracts";
@@ -15,7 +14,8 @@ import { fetch as expoFetch } from "expo/fetch";
 import { apiUrl, authClient, getCookieHeader } from "../../state/auth";
 import { colors } from "../../theme/tokens";
 import { nativeScreenBridge } from "./native";
-import { annotationResults, annotationText, lastParagraph } from "./results";
+import { annotationResults, annotationText } from "@avenire/capture/presentation";
+import { lastParagraph } from "./results";
 
 /** Headless JS uses the same auth, RPC and AI SDK transport as mobile chat, with no navigation. */
 export async function runAvaTask(input: { session: string; question: string; threadId?: string }) {
@@ -79,21 +79,11 @@ export async function runAvaTask(input: { session: string; question: string; thr
     // Bind delivery to the same credentials that passed the live permission check.
     const headers = await getCookieHeader();
     if (capture) {
-      const response = await fetch(`${apiUrl}${ScreenSharingPermissionPath}`, {
+      const permission = await screenSharingPermission(globalThis, apiUrl, auth.data.user.id, {
         headers,
-        credentials: "omit",
-        redirect: "error",
-        cache: "no-store",
+        sessionId: auth.data.session.id,
         signal: abort.signal,
       });
-      if (!response.ok) throw new Error("Could not verify screen-sharing permission.");
-      const permission = Schema.decodeUnknownSync(ScreenSharingPermission)(await response.json());
-      if (
-        permission.userId !== auth.data.user.id ||
-        !permission.sessionId ||
-        permission.sessionId !== auth.data.session.id
-      )
-        throw new Error("Your account changed. Open Ava again.");
       if (!permission.enabled || !(await bridge.canShareScreen(input.session))) capture = undefined;
       if (abort.signal.aborted || !(await bridge.isSessionActive(input.session))) return;
     }

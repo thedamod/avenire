@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { NativePresentationTracker, nativePresentationFallback } from "./nativePresentation.ts";
+import {
+  NativePresentationTracker,
+  nativePresentationFallback,
+} from "@avenire/capture/presentation";
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
