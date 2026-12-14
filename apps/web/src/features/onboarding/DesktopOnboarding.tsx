@@ -315,7 +315,9 @@ export function DesktopOnboarding({ bridge }: { bridge: AvenireSetupBridge }) {
       {step === "shortcuts" ? (
         <>
           {title("Shortcuts")}
-          <p className="text-sm text-muted-foreground">{status?.shortcutSetup?.note}</p>
+          {!linux && status?.shortcutSetup?.note ? (
+            <p className="onboarding-description">{status.shortcutSetup.note}</p>
+          ) : null}
           <div className="onboarding-shortcut-table">
             {(["capture", "prompt"] as const).map((kind) => (
               <div key={kind} className="onboarding-shortcut-row">
@@ -362,27 +364,32 @@ export function DesktopOnboarding({ bridge }: { bridge: AvenireSetupBridge }) {
             ) : null}
           </div>
           {linux ? (
-            <div className="onboarding-permission-actions">
+            <>
               <p className="onboarding-description">
                 {status?.shortcutSetup?.backend === "unsupported"
                   ? status.shortcutSetup.note
                   : status?.shortcutSetup?.backend === "hyprland"
-                    ? "Set up these shortcuts in Hyprland. Avenire preserves existing bindings."
-                    : "Register these shortcuts with your desktop. It may ask you to approve them."}
+                    ? "Add these shortcuts to Hyprland. Existing bindings stay unchanged."
+                    : "Your desktop may ask you to approve these shortcuts."}
               </p>
-              {primary(
-                "Set up shortcuts",
-                () => configureHotkeys(true, () => setStep("windows")),
-                status?.shortcutSetup?.backend === "unsupported",
-              )}
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={() => configureHotkeys(false, () => setStep("windows"))}
-              >
-                Continue without shortcuts
-              </Button>
-            </div>
+              <div className="onboarding-actions flex-wrap">
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => configureHotkeys(false, () => setStep("windows"))}
+                >
+                  Continue without shortcuts
+                </Button>
+                {status?.shortcutSetup?.backend !== "unsupported" &&
+                  primary(
+                    "Set up shortcuts",
+                    () => configureHotkeys(true, () => setStep("windows")),
+                    Boolean(
+                      status?.shortcutConflicts?.capture || status?.shortcutConflicts?.prompt,
+                    ),
+                  )}
+              </div>
+            </>
           ) : (
             <div className="onboarding-actions">{primary()}</div>
           )}
