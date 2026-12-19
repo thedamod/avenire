@@ -169,8 +169,9 @@ export function ChatView({
         setWorkExpanded((current) => new Map(current).set(messageId, expanded)),
       colorScheme,
       themeTokens: tokens,
+      answerSessions: entry.answerSessions,
     }),
-    [colorScheme, tokens],
+    [colorScheme, tokens, entry],
   );
 
   const fail = (cause: unknown) => toast.error(errorMessage(cause));

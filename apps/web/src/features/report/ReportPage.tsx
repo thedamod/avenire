@@ -236,8 +236,9 @@ function ReportWorkspace({
         setWorkExpanded((current) => new Map(current).set(messageId, expanded)),
       colorScheme,
       themeTokens: tokens,
+      answerSessions: entry.answerSessions,
     }),
-    [colorScheme, tokens],
+    [colorScheme, tokens, entry],
   );
 
   // --- Outputs ---------------------------------------------------------------------------

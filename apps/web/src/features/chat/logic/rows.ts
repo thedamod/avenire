@@ -219,6 +219,15 @@ export function assistantRows(message: RuthUIMessage, context: MessageContext): 
       });
       return;
     }
+    if (part.type === "data-answer-ui") {
+      emit({
+        kind: "answer-ui",
+        id: mid + ":ui:" + part.data.regionId,
+        messageId: mid,
+        data: part.data,
+      });
+      return;
+    }
     if (part.type === "data-subagent") {
       const data = part.data;
       emit({

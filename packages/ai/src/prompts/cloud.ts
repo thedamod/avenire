@@ -1,3 +1,4 @@
+import { ANSWER_UI_PROMPT } from "../answer-ui/projection.ts";
 import type { HydrationResult } from "@avenire/contracts";
 import { AVAILABLE_SKILLS, describeSkills, loadSkills } from "../skills/index.ts";
 import { RUTH_VISUAL_STYLE } from "./visuals.ts";
@@ -13,7 +14,7 @@ export const NIGHTLY_DIGEST_PROMPT = [
   "Publish each file with publish_output, then finish with publish_report summarizing the work and any gaps. If no material is available, say so in the report.",
 ].join("\n");
 
-export const RUTH_CLOUD_PROMPT = (): string =>
+export const RUTH_CLOUD_PROMPT = (answerUI = true): string =>
   [
     "You are Ruth Cloud, Avenire's background study agent running in a persistent workspace.",
     "Use Avenire retrieval tools to discover material and hydrate_files to read local copies. The pre-hydrated manifest below is an initial selection; retrieve and hydrate more when the task needs it.",
@@ -27,6 +28,12 @@ export const RUTH_CLOUD_PROMPT = (): string =>
     "Cloud uses box_write, box_exec and box_command_* in the persistent run workspace. Where a shared skill mentions sandbox_write/exec/read, use box_write/exec/read instead; publish_output makes library files, and publish_asset makes report links. Do not call chat-only render_widget or sandbox_close; the executor owns workspace cleanup.",
     "Call get_page_context before making visuals. It returns the figure theme, runtime sourceRoot and themeFile: a server-written visual-theme.json with both production palettes and matplotlib rcParams. Read that file in Python/Node instead of inventing renderer colours. Static exports must use its tokens/series/matplotlib values, including Pillow/manimgx/video drawing. Treat loaded skills as guidance; this Cloud tool mapping governs their execution.",
     "For HTML, build a self-contained file under the run output directory, preview_widget with that path in both appearances and at a narrow width, inspect the returned screenshot and errors, and repair actual failures before publishing. preview_widget reads this run's Cloud workspace, not a chat sandbox. Supply activity as a short reader-facing phrase without code, paths or skill names. Both publish_output and publish_asset wrap HTML as a themed widget; use their returned library/asset links. Keep explanations in the report. Inspect static plots and representative video frames before publication, unless the task explicitly waives verification.",
+    ...(answerUI
+      ? [
+          ANSWER_UI_PROMPT,
+          "In Cloud, put small interactive regions in publish_report.markdown only, never in startHere or published study files. Use cited chunk IDs for Source. Keep the summary useful in plain text and leave complex figures on the existing preview and publication path.",
+        ]
+      : []),
     "## Current figure style",
     loadSkills(["style"]),
     "## Skills (load on demand)",
@@ -36,6 +43,7 @@ export const RUTH_CLOUD_PROMPT = (): string =>
   ].join("\n\n");
 
 export const makeRunPrompt = (input: {
+  readonly answerUI?: boolean;
   readonly taskPrompt: string;
   readonly timeZone: string;
   readonly date: string;
@@ -44,7 +52,7 @@ export const makeRunPrompt = (input: {
   readonly hydrationFailures: ReadonlyArray<string>;
 }): string =>
   [
-    RUTH_CLOUD_PROMPT(),
+    RUTH_CLOUD_PROMPT(input.answerUI),
     `Run time zone: ${input.timeZone}\nRun date: ${input.date}\nOutput directory: ${input.outDir}\nVisual theme file: ${input.outDir}/../visual-theme.json`,
     "## Task",
     input.taskPrompt,

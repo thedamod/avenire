@@ -45,7 +45,8 @@ import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { makeRunPrompt } from "../prompts/cloud.ts";
-import { buildReport, readFiles, reportMessage } from "./cloud-report.ts";
+import { projectAnswerText, compileAnswerText } from "../answer-ui/stream.ts";
+import { readFiles, richReportMessage } from "./cloud-report.ts";
 import { createAgent } from "./factory.ts";
 import { RuthModels, RuthModelsLive, RUTH_MODEL_NAMES } from "../models/index.ts";
 import { createImageTransport } from "../tools/images.ts";
@@ -88,6 +89,7 @@ export interface RuthCloudOptions {
   readonly appUrl: string;
   readonly maxActions?: number;
   readonly maxCost?: number;
+  readonly answerUI?: boolean;
   readonly hydrate?: typeof hydrate;
 }
 export const cloudUsageSegments = (start: number, end: number) => {
@@ -136,6 +138,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
   const services = yield* Effect.context<CloudToolServices | RuthToolServices | ComputerServices>();
   const hydrationServices = services;
   const hydrateRule = options.hydrate ?? hydrate;
+  const answerUI = options.answerUI ?? true;
   const appUrl = options.appUrl.replace(/\/$/, "");
   const bestEffort = <A, E>(step: string, program: Effect.Effect<A, E>) =>
     program.pipe(
@@ -310,25 +313,36 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
           : undefined;
       const reportUrl = `${appUrl}/ruth/${thread.id}?message=${messageId}`;
       const taskForReport = task;
+      const plainSummary = projectAnswerText(summary);
+      // Stable data-part IDs reconcile retries from the already committed execution checkpoint.
+      if (answerUI && status === "succeeded" && current.usage?.reportText !== undefined) {
+        const regions = compileAnswerText(summary, runId).filter(
+          (part) => part.type === "data-answer-ui",
+        );
+        if (regions.length) yield* emit(regions);
+      }
       // Report and terminal state commit together; restart cannot post the same report twice.
       // The status comes back only from the attempt that posted, which alone sends the email.
       const postedStatus = yield* database.useTransaction(async (tx) => {
         const [locked] = await tx.select().from(cloudRun).where(ownedWhere).for("update");
         if (!locked || locked.reportMessageId || locked.leasedBy !== leaseOwner) return undefined;
         const finalStatus = locked.status === "cancelled" ? "cancelled" : status;
-        const report = buildReport({
-          run: { ...locked, status: finalStatus, finishedAt: now },
-          task: taskForReport,
-          hydrations: manifests,
-          produced,
-          approvals,
-          recording,
-          summary: summary,
-          appUrl,
-          ...(error ? { error: error } : {}),
-          hydrationFailures,
-        });
-        const message = reportMessage(messageId, runId, report, now.toISOString());
+        const message = richReportMessage(
+          messageId,
+          {
+            run: { ...locked, status: finalStatus, finishedAt: now },
+            task: taskForReport,
+            hydrations: manifests,
+            produced,
+            approvals,
+            recording,
+            summary: answerUI ? summary : plainSummary,
+            appUrl,
+            ...(error ? { error: error } : {}),
+            hydrationFailures,
+          },
+          now.toISOString(),
+        );
         await tx.insert(ruthMessage).values({
           id: message.id,
           threadId: thread.id,
@@ -342,7 +356,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
           .update(cloudRun)
           .set({
             status: finalStatus,
-            summary: summary,
+            summary: plainSummary,
             reportMessageId: messageId,
             finishedAt: now,
             error: error ? error : null,
@@ -363,7 +377,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
                 props: {
                   name: person.name,
                   taskTitle: taskForReport.title,
-                  reason: error ?? summary,
+                  reason: error ?? plainSummary,
                   retryUrl: `${appUrl}/cloud`,
                 },
               })
@@ -377,7 +391,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
                     DateTime.makeZonedUnsafe(now, { timeZone: taskForReport.timeZone }),
                   ),
                   taskTitle: taskForReport.title,
-                  summary: summary.slice(0, 600),
+                  summary: plainSummary.slice(0, 600),
                   filesRead: readFiles(manifests).length,
                   produced: produced.map((file) => ({
                     title: file.title,
@@ -607,6 +621,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
                 {
                   role: "user",
                   content: makeRunPrompt({
+                    answerUI,
                     taskPrompt: task!.prompt,
                     timeZone: task!.timeZone,
                     date: DateTime.formatIsoDate(
@@ -669,6 +684,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
         });
         const agent = createAgent({
           kind: "ruth-cloud",
+          answerUI,
           models,
           name,
           bindTools: () =>
@@ -690,6 +706,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
         const result = yield* runCloudLoop({
           model: agent.model,
           system: agent.system,
+          answerUI,
           tools: agent.tools,
           images,
           capabilities,
@@ -733,7 +750,13 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
         });
         const current = yield* cancelled();
         if (current.error) return yield* new RuthCloudError({ runId, reason: current.error });
-        yield* finishReport("succeeded", current.summary ?? result.text ?? "Ruth Cloud finished.");
+        yield* finishReport(
+          "succeeded",
+          result.checkpoint.usage.reportText ??
+            current.summary ??
+            result.text ??
+            "Ruth Cloud finished.",
+        );
       });
       const remaining = Math.max(
         1,
@@ -837,6 +860,7 @@ export const RuthCloudLive = Layer.effect(
       Config.withDefault("https://avenire.space"),
     );
     const maxCost = yield* Config.Number("RUTH_CLOUD_MAX_COST_USD").pipe(Config.withDefault(5));
-    return yield* makeRuthCloud({ appUrl, maxCost });
+    const answerUI = yield* Config.Boolean("RUTH_ANSWER_UI").pipe(Config.withDefault(true));
+    return yield* makeRuthCloud({ appUrl, maxCost, answerUI });
   }),
 ).pipe(Layer.provide(RuthModelsLive));

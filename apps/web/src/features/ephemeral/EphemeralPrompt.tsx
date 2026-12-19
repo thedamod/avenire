@@ -63,7 +63,10 @@ export function EphemeralPrompt({
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState("");
   const asked = useRef(false);
-  entry.measure = () => measurePage(root.current);
+  entry.measure = () => {
+    const { answerUI: _compact, ...page } = measurePage(root.current);
+    return page;
+  };
 
   const ask = (question: string) => {
     const text = question.trim();
@@ -111,7 +114,7 @@ export function EphemeralPrompt({
   const reply = lastMessage?.role === "assistant" ? lastMessage : undefined;
   const replyText =
     reply?.parts
-      .map((part) => (part.type === "text" ? part.text : ""))
+      .map((part) => (part.type === "text" ? part.text : part.type === "data-answer-ui" ? part.data.fallback : ""))
       .filter(Boolean)
       .join("\n\n") ?? "";
   const citations = useMemo(() => collectCitations(messages), [messages]);

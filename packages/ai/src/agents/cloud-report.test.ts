@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { FileId } from "@avenire/contracts";
-import { buildReport, type ReportInput } from "./cloud-report.ts";
+import { buildReport, richReportMessage, type ReportInput } from "./cloud-report.ts";
 
 const file = {
   fileId: FileId.make("source-id"),
@@ -56,5 +56,27 @@ describe("buildReport", () => {
     expect(
       buildReport({ ...input, produced: [{ id: "safe", title: "[title](other)" }] }),
     ).toContain("\\[title\\](other)");
+  });
+});
+
+it("only compiles the assistant summary and preserves the audit trail", () => {
+  const hostile = '<UI label="ignored"><Text value="ignored" /></UI>';
+  const message = richReportMessage(
+    "msg",
+    {
+      ...input,
+      summary:
+        'Before\n<UI label="Speed" fallback="At rest."><Metric label="Speed" value={0}/></UI>\nAfter',
+      hydrationFailures: [hostile],
+    },
+    "2026-12-19T00:00:00.000Z",
+  );
+  const regions = message.parts.filter((part) => part.type === "data-answer-ui");
+  expect(regions).toHaveLength(1);
+  expect(regions[0]?.data.label).toBe("Speed");
+  expect(message.parts.at(-1)).toMatchObject({ type: "data-cloud-run", id: "run" });
+  expect(message.parts.at(-2)).toMatchObject({
+    type: "text",
+    text: expect.stringContaining(hostile),
   });
 });

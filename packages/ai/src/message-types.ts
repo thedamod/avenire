@@ -2,7 +2,7 @@
  * Ruth's chat message type: an AI SDK `UIMessage` with Ruth's metadata, data
  * parts and tools. Web and mobile import this type-only.
  */
-import { CloudRunId } from "@avenire/contracts";
+import { AnswerUI, CloudRunId } from "@avenire/contracts";
 import type { InferUITools, UIMessage } from "ai";
 import * as Schema from "effect/Schema";
 
@@ -40,6 +40,7 @@ export const SubagentData = Schema.Struct({
 export const CloudRunData = Schema.Struct({ runId: Schema.String });
 
 export type RuthDataParts = {
+  "answer-ui": AnswerUI;
   subagent: typeof SubagentData.Type;
   "cloud-run": typeof CloudRunData.Type;
 };
@@ -50,6 +51,7 @@ export type RuthUIMessage = UIMessage<RuthMessageMetadata, RuthDataParts, InferU
 export const ruthMessageSchemas = {
   metadataSchema: standardSchema(RuthMessageMetadata),
   dataSchemas: {
+    "answer-ui": standardSchema(AnswerUI),
     subagent: standardSchema(SubagentData),
     "cloud-run": standardSchema(CloudRunData),
   },

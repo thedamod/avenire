@@ -23,8 +23,11 @@ import type { CloudToolServices } from "../cloud/tools.ts";
 import type { RuthToolServices } from "../tools/ruth.ts";
 import type { ComputerServices } from "../tools/computer.ts";
 
+const interactiveSummary =
+  'Finished\n<UI label="Angles" fallback="At 30 degrees."><Metric value={30} label="Angle" /></UI>';
 const setup = (options: {
   leftRecording: boolean;
+  interactive?: boolean;
   lostDeleteResponse?: boolean;
   cleanupStopFailure?: boolean;
 }) => {
@@ -99,7 +102,17 @@ const setup = (options: {
       }),
   });
   const model = scriptedModel([
-    { toolCalls: [{ id: "report-1", name: "publish_report", input: '{"markdown":"Finished"}' }] },
+    {
+      toolCalls: [
+        {
+          id: "report-1",
+          name: "publish_report",
+          input: JSON.stringify({
+            markdown: options.interactive ? interactiveSummary : "Finished",
+          }),
+        },
+      ],
+    },
   ]);
   const sent: Array<SendRequest<TemplateName>> = [];
   const mailer = Mailer.of({
@@ -121,6 +134,7 @@ const setup = (options: {
 };
 const run = (options: {
   leftRecording: boolean;
+  interactive?: boolean;
   crashAfterExecution?: boolean;
   lostDeleteResponse?: boolean;
   cleanupStopFailure?: boolean;
@@ -204,14 +218,19 @@ const run = (options: {
     if (options.crashAfterExecution || options.lostDeleteResponse) {
       expect(db.rows("cloud_run")[0]).toMatchObject({
         status: "running",
-        usage: { execution: { status: "completed", text: "Finished" } },
+        usage: {
+          execution: {
+            status: "completed",
+            text: options.interactive ? interactiveSummary : "Finished",
+          },
+        },
       });
       expect(db.rows("ruth_message")).toHaveLength(0);
       yield* executor.execute({ runId: CloudRunId.make("run"), lease: "worker" });
     }
     expect(db.rows("cloud_run")[0]).toMatchObject({
       status: "succeeded",
-      summary: "Finished",
+      summary: options.interactive ? expect.stringContaining("At 30 degrees.") : "Finished",
       leasedBy: null,
       usage: { cleanupComplete: true, inputTokens: 10 },
     });
@@ -252,6 +271,13 @@ const run = (options: {
     expect(db.rows("ruth_message")).toHaveLength(1);
     // The durable event log: one start, the steps and tool result, and exactly one terminal row.
     const log = db.rows("cloud_run_event").toSorted((a, b) => Number(a.seq) - Number(b.seq));
+    if (options.interactive) {
+      const stored = db.rows("ruth_message")[0]!.parts as { type: string }[];
+      const region = stored.find((part) => part.type === "data-answer-ui");
+      expect(region).toMatchObject({ data: { label: "Angles", status: "ready" } });
+      expect(log.map((row) => row.chunk)).toContainEqual(region);
+      expect(JSON.stringify(sent)).not.toContain("<UI");
+    }
     expect(log.map((row) => Number(row.seq))).toEqual(log.map((_, index) => index));
     expect(log[0]).toMatchObject({ chunk: { type: "start", messageId: "run" } });
     if (!options.crashAfterExecution)
@@ -287,4 +313,8 @@ it.effect(
 
 it.effect("deletes the sandbox instead of stopping it when the task does not keep it", () =>
   run({ leftRecording: false, deleteWorkspace: true }),
+);
+
+it.effect("replays accepted interactive report data after worker interruption", () =>
+  run({ leftRecording: false, interactive: true, crashAfterExecution: true }),
 );

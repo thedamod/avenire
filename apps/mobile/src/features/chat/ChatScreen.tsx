@@ -145,7 +145,7 @@ function ThreadScreen({ navigation, route, thread, report, runId }: ScreenProps<
       trailing={outputs.length ? [{ icon: "panel", accessibilityLabel: "Open outputs", onPress: () => onOutput(outputs[0]!) }] : []} />
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top + 52} style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
-        <MessageList messages={followUps} status={thread.status} loading={!thread.ready && !thread.hydrationError || Boolean(report?.run.loading && !report.run.data)} error={error ? errorMessage(error) : undefined} onRetry={retry} onCitation={onCitation} onOutput={onOutput} timings={thread.entry.timing.turns} startedAt={thread.entry.timing.startedAt} report={reportView} scrollVersion={scrollVersion} bottomInset={tray ? Math.max(0, trayHeight - TRAY_TUCK) + 8 : 0} />
+        <MessageList answers={thread.entry.answers} messages={followUps} status={thread.status} loading={!thread.ready && !thread.hydrationError || Boolean(report?.run.loading && !report.run.data)} error={error ? errorMessage(error) : undefined} onRetry={retry} onCitation={onCitation} onOutput={onOutput} timings={thread.entry.timing.turns} startedAt={thread.entry.timing.startedAt} report={reportView} scrollVersion={scrollVersion} bottomInset={tray ? Math.max(0, trayHeight - TRAY_TUCK) + 8 : 0} />
         {/* Floats over the thread so opening it never shifts the messages; its bottom is tucked behind the composer like desktop's ComposerTray. */}
         {tray ? <View pointerEvents="box-none" onLayout={(event) => setTrayHeight(event.nativeEvent.layout.height)} style={{ position: "absolute", left: 12, right: 12, bottom: -TRAY_TUCK }}>{tray}</View> : null}
       </View>

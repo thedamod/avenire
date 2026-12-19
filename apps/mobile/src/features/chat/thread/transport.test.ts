@@ -45,6 +45,7 @@ it("carries source-selection scope into the actual SDK request and continuation"
     const request = JSON.parse(init.body);
     expect(request.scope).toEqual(scope);
     expect(request.threadId).toBe(threadId);
+    expect(request.page).toMatchObject({ surface: "chat", platform: "mobile", answerUI: 1 });
     expect(request.message.role).toBe("user");
     expect(request.messages).toBeUndefined();
   }

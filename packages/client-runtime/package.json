@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./answer-ui": {
+      "types": "./src/answer-ui.ts",
+      "import": "./src/answer-ui.ts"
+    },
     "./rpc": {
       "types": "./src/rpc.ts",
       "import": "./src/rpc.ts"
@@ -14,6 +18,7 @@
   },
   "dependencies": {
     "@avenire/contracts": "workspace:*",
+    "acorn": "8.18.0",
     "effect": "catalog:"
   },
   "devDependencies": {

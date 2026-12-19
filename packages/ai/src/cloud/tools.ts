@@ -1,3 +1,4 @@
+import { projectAnswerText } from "../answer-ui/stream.ts";
 import {
   CloudRunId,
   CloudQuiz,
@@ -812,7 +813,7 @@ export const cloudTools: CloudImpls = {
       db
         .update(cloudRun)
         .set({
-          summary: input.markdown,
+          summary: projectAnswerText(input.markdown),
           ...(input.startHere === undefined ? {} : { startHere: input.startHere }),
           error: input.status === "failed" ? "The agent reported failure." : null,
         })

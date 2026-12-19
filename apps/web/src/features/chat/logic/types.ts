@@ -77,6 +77,12 @@ export type RequestState = "waiting" | "approved" | "declined" | "answered";
 
 export type ChatRow =
   | {
+      readonly kind: "answer-ui";
+      readonly id: string;
+      readonly messageId: string;
+      readonly data: import("@avenire/contracts").AnswerUI;
+    }
+  | {
       readonly kind: "user";
       readonly id: string;
       readonly messageId: string;

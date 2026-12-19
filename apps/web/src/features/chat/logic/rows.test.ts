@@ -220,3 +220,43 @@ describe("stabilizeRows and the streaming short-circuit", () => {
     expect(stabilizeRows(rows, again)).toBe(rows);
   });
 });
+
+it("preserves the order and numbering of prose, streamed controls and legacy widgets on both clients", () => {
+  const data = {
+    version: 1,
+    regionId: "angle",
+    revision: 1,
+    status: "ready",
+    label: "Angle",
+    js: "",
+    fallback: "30°",
+    nodes: [],
+  };
+  const messages = [
+    assistant("a1", [
+      { type: "text", text: "Before", state: "done" },
+      { type: "data-answer-ui", id: "angle", data },
+      { type: "text", text: "Between", state: "done" },
+      {
+        type: "tool-render_widget",
+        toolCallId: "w",
+        state: "output-available",
+        input: { title: "Path" },
+        output: { url: "https://w/1", title: "Path", assetId: "w1" },
+      },
+      { type: "data-answer-ui", id: "speed", data: { ...data, regionId: "speed" } },
+      { type: "text", text: "After", state: "done" },
+    ]),
+  ];
+  for (const rows of [deriveRows(input(messages)), mobileRows(input(messages))]) {
+    expect(
+      rows.flatMap((row) => {
+        if (row.kind === "prose") return [row.text];
+        if (row.kind === "answer-ui") return ["control"];
+        if (row.kind === "media")
+          return row.items.flatMap((item) => ("figure" in item ? ["widget " + item.figure] : []));
+        return [];
+      }),
+    ).toEqual(["Before", "control", "Between", "widget 1", "control", "After"]);
+  }
+});

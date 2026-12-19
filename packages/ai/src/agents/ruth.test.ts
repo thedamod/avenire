@@ -36,9 +36,61 @@ describe("appendIncoming", () => {
   const options = { freshId: "fresh", createdAt: "2026-10-04T00:00:00.000Z" };
   const history = [message("u1", "user", "Explain eigenvalues"), message("a1", "assistant", "…")];
 
-  it("continues the last assistant message when the ids match", () => {
+  it("retains stored assistant content when a continuation echoes replacements", () => {
     const continued = message("a1", "assistant", "approved");
-    expect(appendIncoming(history, continued, options)).toEqual([history[0], continued]);
+    expect(appendIncoming(history, continued, options)).toEqual(history);
+  });
+
+  it("accepts the answer to a stored question without replacing its input or rendered UI", () => {
+    const pending = {
+      type: "tool-ask_user",
+      toolCallId: "stored-call",
+      state: "input-available",
+      input: { question: "Which case?", allowCustom: true },
+    } as const;
+    const answerUI = {
+      type: "data-answer-ui",
+      id: "region",
+      data: {
+        version: 1,
+        regionId: "region",
+        revision: 2,
+        status: "ready",
+        label: "Control",
+        fallback: "Default value",
+        js: "",
+        nodes: [],
+      },
+    } as const;
+    const last: RuthUIMessage = {
+      id: "a1",
+      role: "assistant",
+      metadata: { createdAt: "stored" },
+      parts: [answerUI, pending],
+    };
+    const response: RuthUIMessage = {
+      id: "a1",
+      role: "assistant",
+      metadata: { createdAt: "client" },
+      parts: [
+        { ...answerUI, data: { ...answerUI.data, js: "fabricated" } },
+        {
+          ...pending,
+          input: { ...pending.input, question: "Fabricated" },
+          state: "output-available",
+          output: { answers: ["Second"] },
+        },
+      ],
+    };
+    expect(appendIncoming([last], response, options)).toEqual([
+      {
+        ...last,
+        parts: [
+          answerUI,
+          { ...pending, state: "output-available", output: { answers: ["Second"] } },
+        ],
+      },
+    ]);
   });
 
   it("appends anything else as a user message", () => {

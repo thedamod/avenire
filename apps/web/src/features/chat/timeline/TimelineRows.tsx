@@ -17,11 +17,14 @@ import Link from "next/link";
 import { createContext, memo, useContext, useState } from "react";
 
 import type { ChatRow, MediaItem } from "../logic/types.ts";
+import { AnswerRegion } from "./AnswerRegion";
+import type { AnswerSessions } from "@avenire/client-runtime/answer-ui";
 import { ChatMarkdown } from "../markdown/Markdown.tsx";
 import { Elapsed, formatDuration } from "./Elapsed.tsx";
 import { ToolActivity } from "./ToolActivity.tsx";
 
 export interface TimelineActions {
+  readonly answerSessions?: AnswerSessions;
   readonly toggleWork: (messageId: string, expanded: boolean) => void;
   readonly colorScheme: "light" | "dark";
   readonly themeTokens: Readonly<Record<string, string>>;
@@ -41,6 +44,7 @@ const SPACING: Record<ChatRow["kind"], string> = {
   prose: "pb-4",
   reasoning: "pb-3",
   media: "pb-5",
+  "answer-ui": "pb-5",
   request: "pb-3",
   error: "pb-3",
   subagent: "pb-3",
@@ -76,6 +80,8 @@ function RowBody({ row }: { readonly row: ChatRow }) {
       return <ChatMarkdown text={row.text} streaming={row.streaming} />;
     case "reasoning":
       return <ReasoningRow text={row.text} streaming={row.streaming} />;
+    case "answer-ui":
+      return <AnswerFigure row={row} />;
     case "media":
       return <MediaRow items={row.items} />;
     case "request":
@@ -221,6 +227,19 @@ function ReasoningRow({ text, streaming }: { readonly text: string; readonly str
         </div>
       ) : null}
     </div>
+  );
+}
+
+function AnswerFigure({ row }: { row: Extract<ChatRow, { kind: "answer-ui" }> }) {
+  const { answerSessions } = useContext(TimelineContext);
+  return (
+    <AnswerRegion
+      messageId={row.messageId}
+      key={row.id}
+      data={row.data}
+      id={row.id}
+      sessions={answerSessions}
+    />
   );
 }
 

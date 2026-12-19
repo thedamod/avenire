@@ -72,12 +72,40 @@ export const RuthHandlers = {
   }),
   "ruth.listMessages": Effect.fn("RuthRpc.listMessages")(function* ({
     threadId,
+    answerUI,
   }: typeof ThreadMessagesRequest.Type) {
     const viewer = yield* CurrentUser;
     const threads = yield* ThreadStore;
-    return yield* threads
+    const messages = yield* threads
       .listMessages(viewer.id, threadId)
       .pipe(Effect.mapError(toApiError), sanitizeApiDefects);
+    return answerUI === 1
+      ? messages
+      : messages.map((message) => ({
+          ...message,
+          parts: message.parts.map((part) => {
+            if (
+              part &&
+              typeof part === "object" &&
+              "type" in part &&
+              part.type === "data-answer-ui" &&
+              "data" in part
+            ) {
+              const data = part.data;
+              return {
+                type: "text",
+                text:
+                  data &&
+                  typeof data === "object" &&
+                  "fallback" in data &&
+                  typeof data.fallback === "string"
+                    ? data.fallback
+                    : "Interactive figure unavailable.",
+              };
+            }
+            return part;
+          }),
+        }));
   }),
   "ruth.setFullAccess": Effect.fn("RuthRpc.setFullAccess")(function* ({
     threadId,

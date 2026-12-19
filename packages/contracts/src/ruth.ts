@@ -44,6 +44,7 @@ export type RuthMessage = typeof RuthMessage.Type;
 
 /** What the client knows about the page a visual will render into. */
 export const PageContext = Schema.Struct({
+  answerUI: Schema.optionalKey(Schema.Literal(1)),
   surface: Schema.Literals(["chat", "note", "library"]),
   platform: Schema.Literals(["desktop", "web", "mobile"]),
   contentWidthPx: Schema.Int,

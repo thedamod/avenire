@@ -190,6 +190,15 @@ export function assistantRows(message: RuthUIMessage, context: MessageContext): 
       });
       return;
     }
+    if (part.type === "data-answer-ui") {
+      emit({
+        kind: "answer-ui",
+        id: `${mid}:answer:${part.id ?? part.data.regionId ?? index}`,
+        messageId: mid,
+        data: part.data,
+      });
+      return;
+    }
     if (part.type === "reasoning") {
       if (!part.text.trim()) return;
       flushWork();
