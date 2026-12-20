@@ -49,6 +49,12 @@ The mono stack, weight and easing are identical in both themes. Keep lift shadow
 
 Use `plateHtml` or draw directly on the page. Omit outer borders, shadows, card backgrounds, figure numbers, filenames and title bars. Supply a descriptive accessible name. Keep interaction hints at bottom left and mono tabular readouts at bottom right. Legend keys and a concise caption sit below the visual. Keep legend plus caption under about 50 words; put the explanation/derivation in chat. At most one tiny engraved label is inside the machine. Native Step / Run / Reset buttons and parameter sliders have labels and visible focus. Use the same model for readout, part motion and caption. Ensure readout/hint wrap or stack at 390px without colliding. Reduced motion shows a meaningful still state with explicit stepping; stop loops while hidden/offscreen.
 
+### Keep controls still during interaction
+
+At a given container width, dragging a slider or playing an animation should leave the track, plot edges and content below the figure in place. Choose the layout from available space. In a narrow column, put the track on its own line. Reserve enough room for the widest formatted value including sign, decimals and unit, and for both Play and Pause. Tabular digits alone cannot absorb an extra digit.
+
+For custom HTML, give the drawing a stable aspect ratio and the readout a right-aligned column. For example, `-100.00 m/s` needs 11 characters in a monospace font. Keep longer status messages below the controls and allow wrapping. Never clip text to hold the layout still.
+
 ## Widget compatibility aliases
 
 Widget semantic tokens map onto the figure layer: background→page; foreground→text; card/popover→card with strong ink; primary→lit on card ink; secondary→shade-2; muted→shade-3 with muted ink; accent→lit-shade with lit ink; destructive→red; border→mid; input→lo; ring→hi; canvas→paper; canvas-grid→faint; radius→0px. App shadcn tokens remain unchanged. `--chart-1..6` map to hi, mid, lo, red, green, blue respectively. Label or dash every series; use signals only when their meaning earns colour.

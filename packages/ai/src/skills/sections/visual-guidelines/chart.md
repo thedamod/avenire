@@ -11,7 +11,25 @@ When the system provides native UI tags, prefer a native Plot for a function, Ba
 <Chart kind="scatter" label="Observed displacement" series={[[[0,0],[1,4],[2,9]]]} labels={["Trial A"]} xLabel="Time (s)" yLabel="Distance (m)" value={selection} onChange={setSelection} />
 ```
 
-The SVG and preview workflow below applies to custom HTML widgets.
+## Comparing values while dragging
+
+When the learner is comparing amplitudes, use a shared scale that covers the full control range. In this two-tone signal the fundamental has amplitude 1 and the second harmonic contributes at most 0.5 in either direction. Bounds of ±1.5 keep the same vertical ruler even when the second harmonic vanishes.
+
+```jsx
+<UI label="Second harmonic" fallback="With zero second harmonic, the signal is a single sine wave of amplitude 1.">
+:::js
+const [gain, setGain] = useState(0)
+:::
+<Slider label="Second harmonic gain" min={-0.5} max={0.5} step={0.01} value={gain} onChange={setGain} />
+<Plot label="Combined signal" xMin={0} xMax={1} yMin={-1.5} yMax={1.5} xLabel="Time (periods)" yLabel="Amplitude" y={Math.sin(2*Math.PI*x) + gain*Math.sin(4*Math.PI*x)} />
+</UI>
+```
+
+If the range is unknown or the learner requests zoom, let the scale change inside a fixed plot rectangle. Keep all relevant data visible and label the new scale.
+
+## Custom HTML widgets
+
+Size SVG `viewBox`, canvas dimensions and axis margins from the container and the widest expected formatted ticks. Recomputing margins from the current labels makes the whole chart jump as a tick changes from `1` to `−0.765`. On a narrow screen use fewer ticks or shorter labels and retain exact values in the readout or table.
 
 Use a plain chart for data questions, comparisons, and trends. For how/why concept explanations, use `explainer` to choose a direct model, mechanism or analogy. Use hand-written SVG and embedded computed JSON, with no chart library. Call `get_page_context`, load `style`, preview with `preview_widget`, then `render_widget`. Start from a question, identify the relevant fields and units, and do not invent observations.
 

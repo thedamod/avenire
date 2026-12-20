@@ -21,6 +21,8 @@ const area = Math.PI * r * r
 </UI>
 ```
 
+Keep each control mounted in the same place while its value changes. Use a stable record ID for repeated controls and keep changing numbers in the value field. Put conditional feedback after the controls so it cannot move the active slider. Use explicit units and consistent precision for live measurements.
+
 Continue to use the widget workflow for constructions requiring detailed mechanics, browser APIs or large datasets.
 
 Choose the representation that makes the causal relationship easiest to understand. Load `style` for tokens, `mechanism` for real machines and constructed assemblies, and `kit-api` for signatures you need. Keep the explanation in chat and let the widget demonstrate it. Preserve the physical construction and detail of a machine even when its controls and surrounding prose are minimal.
@@ -99,6 +101,8 @@ Use HTML/SVG/Canvas and optional bundled kit imports (`/kits/math.js`, `/kits/is
 Use ES modules or a private IIFE for live code. An inlined kit already declares its helpers: do not redeclare names such as `lineOnTop` in the same global scope. Pin kit imports to the page's bundled runtime; no network, external scripts/fonts or CDN libraries. Inline `ISO_CSS` if using the isometric kit. For sandbox builds copy sources to a writable directory and preserve relative imports; reference sources are read only.
 
 Batch skill/context lookups, then build, preview and deliver. Do not announce a 30–90 minute production workflow for normal chat. Run `preview_widget({html})` or `{path}` once to load and exercise the page in an isolated local browser on the chat server. Inspect its labeled screenshots, `ok`, summary, overflow, console, errors and per-action interaction report. The preview varies controls (min/mid/max, selects, toggles, buttons and detectable drags), checks labels/focus and watches for freezes within a 25-action/20-second exploration budget; coverage beyond that budget is unverified. `path` reads the built file from the thread sandbox, then renders locally. An `error`, `uncaught` exception, broken interaction or visible clipping is a failure: repair it, rebuild if needed, and preview again until it is clean. Use as many steps as necessary to fix the error, freshly preview and deliver. Avoid unnecessary reference browsing, decoration or unrelated audits. Never render a known-broken page or claim an unrun check passed.
+
+Compare the available preview frames at the same width. Watch the track, axis origins and first line below the drawing as values cross zero or gain digits. A clean console can still hide a layout shift. If ordinary input moves these anchors, reserve space for the widest state and preview again. Opening a disclosure or resizing the window may intentionally reflow the page.
 
 After a clean preview call `render_widget({title,html})` or `{title,path}`, explain what to notice in chat, and close the sandbox when finished. A file in the sandbox is not delivery. Use `path` for large built pages; never read a multi-MB HTML file into model context. Full geometry audits and exhaustive theme/orbit checks are for explicitly requested deep verification.
 
