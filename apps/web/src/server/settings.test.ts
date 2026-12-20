@@ -29,9 +29,11 @@ it.effect(
       const service = yield* Settings;
       const preferences = yield* service.update(viewer, {
         resultsReadyBy: "01:30",
+        simpleAnswers: true,
         timeZone: "America/New_York",
         notifications: { morningReport: false },
       });
+      expect(preferences.simpleAnswers).toBe(true);
       expect(preferences.notifications).toEqual({
         morningReport: false,
         needsYou: true,

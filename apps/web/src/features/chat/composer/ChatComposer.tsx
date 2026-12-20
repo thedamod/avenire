@@ -10,6 +10,8 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useImperativeHandle,
+  type Ref,
   useMemo,
   useRef,
   useState,
@@ -42,6 +44,7 @@ export interface ChatComposerProps {
   readonly variant?: "full" | "compact";
   /** Drafts persist per key while the app is open. */
   readonly draftKey: string;
+  readonly appendDraftRef?: Ref<(text: string) => void>;
   readonly placeholder?: string;
   readonly busy?: boolean;
   readonly onStop?: () => void;
@@ -81,6 +84,7 @@ interface Upload {
 export function ChatComposer({
   variant = "full",
   draftKey,
+  appendDraftRef,
   placeholder = "Ask Ruth, @ a source or note, or / for commands",
   busy = false,
   onStop,
@@ -134,6 +138,13 @@ export function ChatComposer({
     setReferences([]);
     historyCursor.current = 0;
   }, [draftKey]);
+
+  useImperativeHandle(appendDraftRef, () => (addition: string) => {
+    const next = text.trim() ? text + "\n\n" + addition : addition;
+    setText(next);
+    setCaret(next.length);
+    textarea.current?.focus();
+  }, [text, setText]);
 
   // Desktop full composer is always expanded; the phone capsule grows when focused or when
   // its text no longer fits on one line (with hysteresis, measured at the inline width).

@@ -55,7 +55,10 @@ export const CreateThreadRequest = Schema.Struct({
 export const ThreadIdRequest = Schema.Struct({ threadId: ThreadId });
 export const RenameThreadRequest = Schema.Struct({ threadId: ThreadId, title: Title });
 
-export const ThreadMessagesRequest = Schema.Struct({ threadId: ThreadId });
+export const ThreadMessagesRequest = Schema.Struct({
+  threadId: ThreadId,
+  answerUI: Schema.optionalKey(Schema.Literal(1)),
+});
 export const SetThreadAccessRequest = Schema.Struct({
   threadId: ThreadId,
   enabled: Schema.Boolean,

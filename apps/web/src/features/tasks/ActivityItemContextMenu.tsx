@@ -7,6 +7,9 @@ import { Button } from "@avenire/ui/components/button";
 import { Input } from "@avenire/ui/components/input";
 import { ItemContextMenu } from "~/components/app/ItemContextMenu";
 import { ResponsiveDialog } from "~/components/app/ResponsiveDialog";
+import { dropThreadChat } from "~/features/chat/chatStore";
+import { forgetLocalAnswers } from "~/features/chat/useAnswerHost";
+import { useSettings } from "~/features/settings/SettingsProvider";
 import { errorMessage, useApi, useQuery } from "~/lib/rpc";
 import type { ActivityItem } from "./activity";
 import { buildActivityActions } from "./activityActions";
@@ -55,6 +58,7 @@ function ChatItemContextMenu({
   children: ReactElement;
 }) {
   const api = useApi();
+  const owner = useSettings().data?.account.userId;
   const threads = useQuery((client) => client["ruth.listThreads"](), "library-threads");
   const [dialog, setDialog] = useState<"rename" | "delete">();
   const [title, setTitle] = useState("");
@@ -70,9 +74,11 @@ function ChatItemContextMenu({
         : rows?.map((row) => (row.id === previous.id ? { ...row, title: title.trim() } : row)),
     );
     try {
-      if (remove)
+      if (remove) {
         await call(api, (client) => client["ruth.deleteThread"]({ threadId: previous.id }));
-      else
+        forgetLocalAnswers(owner, previous.id);
+        dropThreadChat(api, previous.id);
+      } else
         await call(api, (client) =>
           client["ruth.renameThread"]({ threadId: previous.id, title: title.trim() }),
         );

@@ -356,6 +356,18 @@ export function SettingsScreen({ navigation }: ScreenProps<"Settings">) {
                   value={`${bytes(data.usage.storageBytes)} of ${bytes(data.usage.storageLimitBytes)}`}
                 />
               </Group>
+              <Group title="Answers">
+                <Row
+                  first
+                  title="Simpler answers"
+                  subtitle="Prefer text in new replies and morning reports"
+                  trailing={toggle(
+                    "Simpler answers",
+                    preferences.simpleAnswers ?? false,
+                    (simpleAnswers) => void settings.save({ simpleAnswers }),
+                  )}
+                />
+              </Group>
               <Group title="Overnight runs">
                 <Row
                   first

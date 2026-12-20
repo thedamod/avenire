@@ -1,4 +1,5 @@
 "use client";
+import { pdfWorkerUrl } from "../../lib/pdfWorker";
 import { useEffect, useRef, useState } from "react";
 import type { LibraryFile } from "@avenire/contracts";
 import type { PDFDocumentLoadingTask, RenderTask } from "pdfjs-dist";
@@ -55,10 +56,7 @@ export function FileThumbnail({ file, size = 48 }: { file: LibraryFile; size?: n
       if (file.kind === "pdf") {
         const pdfjs = await import("pdfjs-dist");
         if (controller.signal.aborted) return;
-        pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-          "pdfjs-dist/build/pdf.worker.min.mjs",
-          import.meta.url,
-        ).toString();
+        pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
         task = pdfjs.getDocument({ url: content.url });
         const pdf = await task.promise;
         if (controller.signal.aborted) return;

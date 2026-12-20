@@ -1,3 +1,4 @@
+import { AnswerSessions } from "@avenire/client-runtime/answer-ui";
 import { Chat, useChat } from "@ai-sdk/react";
 import type { RuthUIMessage } from "@avenire/ai/message-types";
 import { CLOUD_RUN_PATH, RUTH_CHAT_PATH, type CloudRunId, type FolderId, type ThreadId } from "@avenire/contracts";
@@ -54,6 +55,7 @@ export function createEntry(api: ClientRuntime, threadId: ThreadId) {
   let folderId: FolderId | null | undefined;
   const session = new ConversationSession<RuthUIMessage>();
   session.threadId = threadId;
+  const answers = session.retain(() => new AnswerSessions(), (answers) => answers.clear());
   const timing = { startedAt: null as number | null, turns: new Map<string, TurnTiming>() };
   let width = 350;
   const chat = new Chat<RuthUIMessage>({
@@ -69,7 +71,7 @@ export function createEntry(api: ClientRuntime, threadId: ThreadId) {
         return { body: {
           threadId, message: messages.at(-1),
           ...(scope ? { scope } : {}),
-          page: { surface: "chat", platform: "mobile", contentWidthPx: width, colorScheme: "dark", themeTokens: widgetTokens, fonts: { body: "system-ui", mono: "ui-monospace" } },
+          page: { surface: "chat", platform: "mobile", answerUI: 1, contentWidthPx: width, colorScheme: "dark", themeTokens: widgetTokens, fonts: { body: "system-ui", mono: "ui-monospace" } },
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
         } };
       },
@@ -83,7 +85,7 @@ export function createEntry(api: ClientRuntime, threadId: ThreadId) {
     },
   });
   return {
-    chat, session, timing,
+    chat, session, timing, answers,
     setFolderId: (value: FolderId | null | undefined) => { folderId = value; },
     setWidth: (value: number) => { width = Math.max(1, Math.round(value)); },
     hydrate: (refresh = false) => {
@@ -91,7 +93,7 @@ export function createEntry(api: ClientRuntime, threadId: ThreadId) {
       if (refresh) session.ready = false;
       const before = chat.messages;
       return session.hydrate(async () => {
-      const saved = await call(api, (client) => client["ruth.listMessages"]({ threadId }));
+      const saved = await call(api, (client) => client["ruth.listMessages"]({ threadId, answerUI: 1 }));
       const messages = saved.length ? await validateUIMessages<RuthUIMessage>({ messages: saved.map(({ id, role, parts, metadata }) => ({ id, role, parts, ...(metadata == null ? {} : { metadata }) })) }) : [];
       if (chat.messages === before && chat.status !== "streaming" && chat.status !== "submitted") chat.messages = messages;
       return { threadId, messages };

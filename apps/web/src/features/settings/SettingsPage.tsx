@@ -40,6 +40,7 @@ import { Row, Section, UsageRow } from "./settings-ui";
 const SECTIONS = [
   { id: "account", label: "Account" },
   { id: "plan", label: "Plan and usage" },
+  { id: "answers", label: "Answers" },
   { id: "overnight", label: "Overnight runs" },
   { id: "capture", label: "Capture" },
   { id: "notifications", label: "Notifications" },
@@ -266,6 +267,19 @@ function Content({
             usage.storageLimitBytes > 0 ? (usage.storageBytes / usage.storageLimitBytes) * 100 : 0
           }
         />
+      </Section>
+
+      <Section id="answers" title="Answers">
+        <Row
+          title="Simpler answers"
+          description="Prefer text in new replies and morning reports. You can still ask for a specific visual."
+        >
+          <Toggle
+            label="Simpler answers"
+            checked={settings.simpleAnswers ?? false}
+            onChange={(simpleAnswers) => void save({ simpleAnswers })}
+          />
+        </Row>
       </Section>
 
       <Section id="overnight" title="Overnight runs">

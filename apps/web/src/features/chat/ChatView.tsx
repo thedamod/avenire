@@ -12,6 +12,8 @@ import { errorMessage, useApi, useQuery } from "~/lib/rpc";
 
 import { ChatHeader } from "./ChatHeader.tsx";
 import { draftChat, dropThreadChat, threadChat, type ThreadChat } from "./chatStore.ts";
+import { AnswerActionContext } from "~/features/chat/timeline/AnswerRegion";
+import { useAnswerHost } from "~/features/chat/useAnswerHost";
 import { ChatComposer, type ComposerSubmission } from "./composer/ChatComposer.tsx";
 import { scopeWith } from "./composer/CompactComposer.tsx";
 import { useKeyboardInset } from "./composer/useKeyboardInset.ts";
@@ -62,6 +64,7 @@ export function ChatView({
     threadId ? threadChat(api, threadId) : draftChat(api),
   );
   const chat = useThreadChat(entry);
+  const answerHost = useAnswerHost(entry.answerSessions, threadId);
   const { colorScheme, tokens } = useWidgetTheme();
   const keyboardInset = useKeyboardInset();
   // A thread that was still loading fades in over its skeleton; a cached one is just there.
@@ -169,8 +172,9 @@ export function ChatView({
         setWorkExpanded((current) => new Map(current).set(messageId, expanded)),
       colorScheme,
       themeTokens: tokens,
+      answerSessions: entry.answerSessions,
     }),
-    [colorScheme, tokens],
+    [colorScheme, tokens, entry],
   );
 
   const fail = (cause: unknown) => toast.error(errorMessage(cause));
@@ -260,6 +264,7 @@ export function ChatView({
           if (!threadId) return;
           try {
             await call(api, (client) => client["ruth.deleteThread"]({ threadId }));
+            answerHost.forget();
             dropThreadChat(api, threadId);
             invalidate(api, ["threads"]);
             router.push("/");
@@ -273,12 +278,14 @@ export function ChatView({
           <TimelineContext.Provider value={timeline}>
             {chat.hydrated ? (
               <div className={cn("h-full", hydratedLate && "enter-fade")}>
-                <MessagesTimeline
-                  rows={rows}
-                  threadKey={threadId ?? entry.key}
-                  bottomInset={dockHeight + keyboardInset}
-                  followSignal={followSignal}
-                />
+                <AnswerActionContext.Provider value={question ? null : answerHost.perform}>
+                  <MessagesTimeline
+                    rows={rows}
+                    threadKey={threadId ?? entry.key}
+                    bottomInset={dockHeight + keyboardInset}
+                    followSignal={followSignal}
+                  />
+                </AnswerActionContext.Provider>
               </div>
             ) : (
               <TimelineSkeleton
@@ -308,6 +315,7 @@ export function ChatView({
         >
           <div ref={measureTarget} className="pointer-events-auto mx-auto w-full max-w-[46rem]">
             <ChatComposer
+              appendDraftRef={answerHost.composer}
               draftKey={threadId ?? entry.key}
               placeholder={
                 question?.allowCustom

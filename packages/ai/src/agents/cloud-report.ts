@@ -1,4 +1,5 @@
-import type { HydratedFile } from "@avenire/contracts";
+import { compileAnswerText } from "../answer-ui/stream.ts";
+import type { AnswerUI, HydratedFile } from "@avenire/contracts";
 import type { CloudRunRow, CloudTaskRow } from "@avenire/database/schema";
 import type { RuthUIMessage } from "../message-types.ts";
 
@@ -27,16 +28,17 @@ export const readFiles = (hydrations: ReportInput["hydrations"]): readonly Hydra
 ];
 
 /** The report is derived from audited inputs and published files, never guessed from sandbox files. */
-export const buildReport = (input: ReportInput): string => {
+const reportSections = (input: ReportInput) => {
   const base = input.appUrl.replace(/\/$/, "");
   const reads = readFiles(input.hydrations);
-  return [
+  const before = [
     `# ${label(input.task.title)}`,
     `Status: ${input.run.status} · attempt ${input.run.attempt}`,
     `Scheduled: ${input.run.scheduledFor.toISOString()} · time zone: ${input.task.timeZone}`,
     `Started: ${input.run.startedAt?.toISOString() ?? "Not started"}\nFinished: ${input.run.finishedAt?.toISOString() ?? "Not finished"}`,
     "## Ruth's summary",
-    input.summary,
+  ].join("\n\n");
+  const after = [
     `## Files read (${reads.length})`,
     ...(reads.length
       ? reads.map(
@@ -65,7 +67,42 @@ export const buildReport = (input: ReportInput): string => {
         ]
       : []),
   ].join("\n\n");
+  return { before, after };
 };
+
+export function buildReport(input: ReportInput): string {
+  const { before, after } = reportSections(input);
+  return [before, input.summary, after].join("\n\n");
+}
+
+/** Only the accepted assistant summary can introduce interactive regions. */
+export function richReportMessage(
+  id: string,
+  input: ReportInput,
+  createdAt: string,
+  resolved?: ReadonlyMap<string, AnswerUI>,
+): RuthUIMessage {
+  const runId = input.run.id;
+  const parts = compileAnswerText(input.summary, runId).map((part) => {
+    if (part.type !== "data-answer-ui") return part;
+    const data = resolved?.get(part.data.regionId);
+    return data ? { ...part, data } : part;
+  });
+  if (!parts.some((part) => part.type === "data-answer-ui"))
+    return reportMessage(id, runId, buildReport(input), createdAt);
+  const { before, after } = reportSections(input);
+  return {
+    id,
+    role: "assistant",
+    metadata: { createdAt },
+    parts: [
+      { type: "text", text: before + "\n\n" },
+      ...parts,
+      { type: "text", text: "\n\n" + after },
+      { type: "data-cloud-run", id: runId, data: { runId } },
+    ],
+  };
+}
 
 export const reportMessage = (
   id: string,

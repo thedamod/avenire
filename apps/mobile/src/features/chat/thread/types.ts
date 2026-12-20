@@ -1,3 +1,4 @@
+import type { AnswerUI } from "@avenire/contracts";
 import type { RuthUIMessage } from "@avenire/ai/message-types";
 
 export type RuthPart = RuthUIMessage["parts"][number];
@@ -107,6 +108,12 @@ export type ChatRow =
       readonly messageId: string;
       readonly text: string;
       readonly streaming: boolean;
+    }
+  | {
+      readonly kind: "answer-ui";
+      readonly id: string;
+      readonly messageId: string;
+      readonly data: AnswerUI;
     }
   | {
       readonly kind: "reasoning";

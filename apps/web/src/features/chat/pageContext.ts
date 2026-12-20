@@ -20,6 +20,7 @@ export function measurePage(column: HTMLElement | null): PageContext {
   const phone = window.matchMedia(PHONE).matches;
   return {
     surface: "chat",
+    answerUI: 1,
     platform: phone ? "mobile" : window.avenire ? "desktop" : "web",
     contentWidthPx: Math.max(1, Math.round(column?.clientWidth ?? (phone ? 350 : 736))),
     colorScheme: document.documentElement.classList.contains("light") ? "light" : "dark",

@@ -1662,6 +1662,14 @@ description: Draw correct, restrained hand-written SVG charts for comparisons, t
 
 # Chart
 
+When the system provides native UI tags, prefer a native Plot for a function, BarChart for a short series, and Chart for multiple lines, scatter data or a heatmap. Use a Table for the values and explicit units for each axis. Bind chart selection to a shared local value to explain a chosen point. For example, use a two-number state named selection with this chart.
+
+\`\`\`jsx
+<Chart kind="scatter" label="Observed displacement" series={[[[0,0],[1,4],[2,9]]]} labels={["Trial A"]} xLabel="Time (s)" yLabel="Distance (m)" value={selection} onChange={setSelection} />
+\`\`\`
+
+The SVG and preview workflow below applies to custom HTML widgets.
+
 Use a plain chart for data questions, comparisons, and trends. For how/why concept explanations, use \`explainer\` to choose a direct model, mechanism or analogy. Use hand-written SVG and embedded computed JSON, with no chart library. Call \`get_page_context\`, load \`style\`, preview with \`preview_widget\`, then \`render_widget\`. Start from a question, identify the relevant fields and units, and do not invent observations.
 
 | Question | Marks and scale |
@@ -1740,6 +1748,24 @@ description: Explain concepts with crafted interactive figures: direct physical 
 ---
 
 # Interactive explainer
+
+When the system supplies native UI instructions, put an editable input near the claim it tests. Use a Diagram with a Point for direct manipulation or a Hint for a worked step. Add later calculations after the first control so the student can interact while you continue writing. For example, bind a slider and an equation to the same variable.
+
+\`\`\`jsx
+<UI label="Circle area" fallback="At a radius of 2 cm the area is about 12.57 cm².">
+:::js
+const [r,setR] = useState(2)
+:::
+<Slider label="Radius" unit="cm" min={1} max={8} step={0.1} value={r} onChange={setR} />
+:::js
+const area = Math.PI * r * r
+:::
+<Metric label="Area" value={area.toFixed(2)} unit="cm²" />
+<Hint label="Try doubling the radius"><Text value="The area becomes four times as large." /></Hint>
+</UI>
+\`\`\`
+
+Continue to use the widget workflow for constructions requiring detailed mechanics, browser APIs or large datasets.
 
 Choose the representation that makes the causal relationship easiest to understand. Load \`style\` for tokens, \`mechanism\` for real machines and constructed assemblies, and \`kit-api\` for signatures you need. Keep the explanation in chat and let the widget demonstrate it. Preserve the physical construction and detail of a machine even when its controls and surrounding prose are minimal.
 

@@ -7,6 +7,7 @@
  * Full access.
  */
 import {
+  AnswerUI,
   FolderId,
   type CloudRunId,
   MessageId,
@@ -18,10 +19,11 @@ import {
   type UserId,
 } from "@avenire/contracts";
 import { Database } from "@avenire/database/client";
-import { cloudRun, ruthMessage, ruthThread } from "@avenire/database/schema";
+import { cloudRun, ruthMessage, ruthThread, userSettings } from "@avenire/database/schema";
 import { newId } from "@avenire/shared/id";
 import {
   convertToModelMessages,
+  createUIMessageStream,
   safeValidateUIMessages,
   streamText,
   toUIMessageStream,
@@ -50,6 +52,10 @@ import {
   RuthTitleModel,
   RuthTitleModelLive,
 } from "../models/index.ts";
+import { answerUIModelText } from "../answer-ui/projection.ts";
+import { lookupAnswerSource } from "../answer-ui/source-lookup.ts";
+import { enrichAnswerUISources } from "../answer-ui/source-stream.ts";
+import { createAnswerUIStream } from "../answer-ui/stream.ts";
 import { createAgent } from "./factory.ts";
 import { ruthToolSpecs } from "../tools/index.ts";
 import { findVisuals } from "../tools/page.ts";
@@ -116,13 +122,50 @@ export const appendIncoming = (
   options: { readonly freshId: string; readonly createdAt: string },
 ): Array<RuthUIMessage> => {
   const last = history.at(-1);
-  if (last !== undefined && last.role === "assistant" && last.id === incoming.id) {
+  if (
+    last !== undefined &&
+    last.role === "assistant" &&
+    incoming.role === "assistant" &&
+    last.id === incoming.id
+  ) {
     return [
       ...history.slice(0, -1),
       {
-        ...incoming,
-        role: "assistant",
-        ...(last.metadata === undefined ? {} : { metadata: last.metadata }),
+        ...last,
+        parts: last.parts.map((part) => {
+          if (!("toolCallId" in part)) return part;
+          const response = incoming.parts.find(
+            (candidate) =>
+              candidate.type === part.type &&
+              "toolCallId" in candidate &&
+              candidate.toolCallId === part.toolCallId,
+          );
+          if (!response || !("toolCallId" in response)) return part;
+          if (
+            part.state === "approval-requested" &&
+            response.state === "approval-responded" &&
+            response.approval.id === part.approval.id
+          ) {
+            return {
+              ...part,
+              state: "approval-responded",
+              approval: {
+                ...part.approval,
+                approved: response.approval.approved,
+                reason: response.approval.reason,
+              },
+            } as RuthUIMessage["parts"][number];
+          }
+          if (
+            part.type === "tool-ask_user" &&
+            part.state === "input-available" &&
+            response.type === "tool-ask_user" &&
+            response.state === "output-available"
+          ) {
+            return { ...part, state: "output-available", output: response.output };
+          }
+          return part;
+        }),
       },
     ];
   }
@@ -168,12 +211,16 @@ export const createRuthAgent = (options: {
   readonly turn: RuthTurn;
   readonly fullAccess: boolean;
   readonly fast?: boolean | undefined;
+  readonly allowAnswerUI?: boolean;
+  readonly simpleAnswers?: boolean;
 }) => {
   return createAgent({
     kind: "ruth",
     models: options.models,
     name: options.fast === true ? RUTH_FAST_MODEL : RUTH_DEFAULT_MODEL,
     fullAccess: options.fullAccess,
+    simpleAnswers: options.simpleAnswers === true,
+    answerUI: options.allowAnswerUI !== false && options.turn.page.answerUI === 1,
     bindTools: (images, profile) =>
       createRuthTools(
         options.services,
@@ -196,6 +243,7 @@ const makeRuth = Effect.gen(function* () {
   const threads = yield* ThreadStore;
   const models = yield* RuthModels;
   const titleModel = (yield* RuthTitleModel).model;
+  const allowAnswerUI = yield* Config.Boolean("RUTH_ANSWER_UI").pipe(Config.withDefault(true));
   const approvalSecret = yield* Config.Redacted("RUTH_APPROVAL_SECRET");
   // Tools and stream callbacks run outside Effect; they run their programs with these.
   const services = yield* Effect.context<RuthToolServices>();
@@ -207,9 +255,18 @@ const makeRuth = Effect.gen(function* () {
   const findThread = Effect.fn("Ruth.findThread")(function* (userId: UserId, threadId: ThreadId) {
     const row = yield* database
       .use((db) =>
-        db.query.ruthThread.findFirst({
-          where: and(eq(ruthThread.id, threadId), eq(ruthThread.userId, userId)),
-        }),
+        db
+          .select({
+            kind: ruthThread.kind,
+            title: ruthThread.title,
+            fullAccess: ruthThread.fullAccess,
+            folderId: ruthThread.folderId,
+            preferences: userSettings.preferences,
+          })
+          .from(ruthThread)
+          .leftJoin(userSettings, eq(userSettings.userId, ruthThread.userId))
+          .where(and(eq(ruthThread.id, threadId), eq(ruthThread.userId, userId)))
+          .then((rows) => rows[0]),
       )
       .pipe(Effect.mapError(fail("load the thread")));
     if (row === undefined) return yield* new NotFound({ entity: "Thread", id: threadId });
@@ -307,12 +364,57 @@ const makeRuth = Effect.gen(function* () {
                 : { metadata: row.metadata }),
             })),
           );
-    const [incoming] = yield* validate("read the message", [input.message], incomingMessageSchemas);
+    const raw = input.message;
+    let candidate = raw;
+    if (typeof raw === "object" && raw !== null && "parts" in raw && Array.isArray(raw.parts)) {
+      const parts = raw.parts.filter(
+        (part: unknown) =>
+          !(
+            typeof part === "object" &&
+            part !== null &&
+            "type" in part &&
+            part.type === "data-answer-ui"
+          ),
+      );
+      if (parts.length !== raw.parts.length) {
+        const last = history.at(-1);
+        if (
+          !("role" in raw) ||
+          raw.role !== "assistant" ||
+          !("id" in raw) ||
+          last?.role !== "assistant" ||
+          last.id !== raw.id
+        ) {
+          return yield* new RuthError({
+            operation: "read the message",
+            cause: "answer UI requires server ownership",
+          });
+        }
+        candidate = { ...raw, parts };
+      }
+    }
+    const [incoming] = yield* validate("read the message", [candidate], incomingMessageSchemas);
     if (incoming === undefined) {
       return yield* new RuthError({ operation: "read the message", cause: "it is missing" });
     }
 
-    if (incoming.metadata?.runId !== undefined) {
+    const previous = history.at(-1);
+    const continuing =
+      incoming.role === "assistant" &&
+      previous?.role === "assistant" &&
+      previous.id === incoming.id;
+    if (
+      !continuing &&
+      (incoming.role !== "user" ||
+        incoming.parts.some((part) => part.type !== "text" && part.type !== "file"))
+    ) {
+      return yield* new RuthError({
+        operation: "read the message",
+        cause: "expected a user message or pending assistant response",
+      });
+    }
+
+    if (!continuing && incoming.metadata?.runId !== undefined) {
       yield* validateReportRun(input.userId, incoming.metadata.runId).pipe(
         Effect.provideService(Database, database),
         Effect.catchTag("DatabaseError", (cause) =>
@@ -326,16 +428,19 @@ const makeRuth = Effect.gen(function* () {
     const conversation = appendIncoming(history, incoming, { freshId, createdAt });
     yield* saveMessages(input.userId, input.threadId, conversation.slice(-1));
 
+    const scope =
+      input.scope ??
+      (thread.folderId ? { folderIds: [FolderId.make(thread.folderId)] } : undefined);
     const agent = createRuthAgent({
+      simpleAnswers: thread.preferences?.simpleAnswers === true,
+      allowAnswerUI,
       models,
       services,
       fullAccess: thread.fullAccess,
       fast: input.fast,
       turn: {
         userId: input.userId,
-        scope:
-          input.scope ??
-          (thread.folderId ? { folderIds: [FolderId.make(thread.folderId)] } : undefined),
+        scope,
         threadId: input.threadId,
         page: input.page,
         fullAccess: thread.fullAccess,
@@ -344,7 +449,14 @@ const makeRuth = Effect.gen(function* () {
       },
     });
     const modelMessages = yield* Effect.tryPromise({
-      try: () => convertToModelMessages(conversation, { tools: agent.tools }),
+      try: () =>
+        convertToModelMessages(conversation, {
+          tools: agent.tools,
+          convertDataPart: (part) =>
+            part.type === "data-answer-ui" && Schema.is(AnswerUI)(part.data)
+              ? { type: "text", text: answerUIModelText(part.data) }
+              : undefined,
+        }),
       catch: fail("prepare the conversation"),
     });
     const responseId = yield* makeId(MessageId);
@@ -361,7 +473,11 @@ const makeRuth = Effect.gen(function* () {
       experimental_toolApprovalSecret: Redacted.value(approvalSecret),
     });
 
-    const stream: RuthChatStream = toUIMessageStream<typeof agent.tools, RuthUIMessage>({
+    const onError = (error: unknown) => {
+      Effect.runForkWith(services)(Effect.logError("Ruth chat stream failed", { error }));
+      return ruthStreamError(error);
+    };
+    const rawStream = toUIMessageStream<typeof agent.tools, RuthUIMessage>({
       stream: result.stream,
       tools: agent.tools,
       originalMessages: conversation,
@@ -372,9 +488,28 @@ const makeRuth = Effect.gen(function* () {
           : part.type === "finish"
             ? { ...replyMetadata, finishedAt: new Date().toISOString() }
             : undefined,
-      onError: (error) => {
-        Effect.runForkWith(services)(Effect.logError("Ruth chat stream failed", { error }));
-        return ruthStreamError(error);
+      onError,
+    });
+    return createUIMessageStream<RuthUIMessage>({
+      originalMessages: conversation,
+      generateId: () => responseId,
+      onError,
+      execute: ({ writer }) => {
+        const enabled = allowAnswerUI && input.page.answerUI === 1;
+        const compiled = rawStream.pipeThrough(createAnswerUIStream(responseId, enabled));
+        const enriched = enabled
+          ? enrichAnswerUISources(compiled, (query, signal, kind) =>
+              Effect.runPromiseWith(services)(
+                lookupAnswerSource(input.userId, scope, query, signal, kind).pipe(
+                  Effect.catchTag("DatabaseError", (cause) =>
+                    Effect.as(Effect.logWarning("Answer source lookup failed", cause), undefined),
+                  ),
+                ),
+                { signal },
+              ),
+            )
+          : compiled;
+        writer.merge(enriched as RuthChatStream);
       },
       onEnd: ({ responseMessage, messages, isAborted, isCancelled }) =>
         // A turn that failed before producing anything leaves no reply; the client offers Retry.
@@ -401,7 +536,6 @@ const makeRuth = Effect.gen(function* () {
               ),
             ),
     });
-    return stream;
   });
 
   return Ruth.of({

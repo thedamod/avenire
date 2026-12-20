@@ -5,6 +5,7 @@
  * moves between the thread page, the ⌥ Space overlay and the rest of the app. The thread page
  * and the ephemeral overlay both talk to Ruth through this store (same transport, same hook).
  */
+import { AnswerSessions } from "@avenire/client-runtime/answer-ui";
 import { Chat } from "@ai-sdk/react";
 import type { RuthUIMessage } from "@avenire/ai/message-types";
 import {
@@ -33,6 +34,7 @@ export interface SendOptions {
 }
 
 export class ThreadChat {
+  readonly answerSessions = new AnswerSessions();
   readonly chat: Chat<RuthUIMessage>;
   threadId: ThreadId | undefined;
   scope: ChatScope | undefined;
@@ -154,7 +156,9 @@ export class ThreadChat {
     if (this.hydrated && Date.now() - this.hydratedAt < 30_000) return Promise.resolve();
     const threadId = this.threadId;
     const before = this.chat.messages;
-    this.hydration ??= call(this.api, (client) => client["ruth.listMessages"]({ threadId }))
+    this.hydration ??= call(this.api, (client) =>
+      client["ruth.listMessages"]({ threadId, answerUI: 1 }),
+    )
       .then((saved) =>
         // A brand-new thread has no messages, and validateUIMessages rejects an empty array.
         saved.length === 0
@@ -289,6 +293,9 @@ export function draftChat(api: ClientRuntime): ThreadChat {
 export function dropThreadChat(api: ClientRuntime, threadId: ThreadId) {
   const store = storeFor(api);
   const entry = store.get(threadId);
-  if (entry) void entry.chat.stop();
+  if (entry) {
+    entry.answerSessions.clear();
+    void entry.chat.stop();
+  }
   store.delete(threadId);
 }

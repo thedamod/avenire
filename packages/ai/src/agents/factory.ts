@@ -5,6 +5,7 @@ import type { RuthModels, RuthModelName } from "../models/index.ts";
 import { RUTH_DEFAULT_MODEL } from "../models/index.ts";
 import { createImageTransport } from "../tools/images.ts";
 import { coordinateContract } from "../tools/computer.ts";
+import { ANSWER_UI_PROMPT } from "../answer-ui/projection.ts";
 import { RUTH_PROMPT } from "../prompts/ruth.ts";
 import { RUTH_CLOUD_PROMPT } from "../prompts/cloud.ts";
 import { previewRepairPolicy } from "./preview-repair.ts";
@@ -14,6 +15,8 @@ export const createAgent = (options: {
   models: RuthModels["Service"];
   name?: RuthModelName;
   fullAccess?: boolean;
+  answerUI?: boolean;
+  simpleAnswers?: boolean;
   bindTools: (
     images: ReturnType<typeof createImageTransport>,
     profile: import("@avenire/cloud/screen").ScreenProfile,
@@ -24,7 +27,16 @@ export const createAgent = (options: {
   const profile = capabilities.screenProfile ?? SCREEN_PROFILES[0];
   const images = createImageTransport(capabilities, options.models.maxImages);
   const bound = options.bindTools(images, profile);
-  const system = `${options.kind === "ruth" ? RUTH_PROMPT({ fullAccess: options.fullAccess }) : RUTH_CLOUD_PROMPT()}\n\n${coordinateContract(profile)}`;
+  const base = `${options.kind === "ruth" ? RUTH_PROMPT({ fullAccess: options.fullAccess }) : RUTH_CLOUD_PROMPT(options.answerUI)}\n\n${coordinateContract(profile)}`;
+  const system = [
+    base,
+    options.kind === "ruth" && options.answerUI ? ANSWER_UI_PROMPT : "",
+    options.simpleAnswers
+      ? "The student prefers simple answers. Use concise prose and occasional tables. Omit visual and interactive elements unless the student explicitly asks for them."
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   const repair = previewRepairPolicy({
     tools: bound.tools,
     system,

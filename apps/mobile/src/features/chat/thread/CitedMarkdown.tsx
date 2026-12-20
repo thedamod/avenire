@@ -15,7 +15,7 @@ const sizes = {
   note: { body: 15, line: 23, h1: 24, h2: 19, h3: 16, gap: 12 },
 } as const;
 
-function makeStyles(size: keyof typeof sizes): MarkedStyles {
+export function makeMarkdownStyles(size: keyof typeof sizes): MarkedStyles {
   const s = sizes[size];
   const heading = { color: colors.fg, fontWeight: "600" as const, fontFamily: sans };
   return {
@@ -59,7 +59,7 @@ function makeStyles(size: keyof typeof sizes): MarkedStyles {
   };
 }
 
-const theme = {
+export const markdownTheme = {
   colors: { text: colors.fg, link: colors["accent-text"], code: colors["surface-1"], border: colors.line },
 };
 
@@ -80,9 +80,9 @@ export function CitedMarkdown({
   size?: keyof typeof sizes;
   style?: StyleProp<ViewStyle>;
 }) {
-  const styles = useMemo(() => makeStyles(size), [size]);
+  const styles = useMemo(() => makeMarkdownStyles(size), [size]);
   const renderer = useMemo(() => new CitationRenderer(citations, onCitation), [citations, onCitation]);
-  const nodes = useMarkdown(value, { colorScheme: "dark", theme, styles, renderer });
+  const nodes = useMarkdown(value, { colorScheme: "dark", theme: markdownTheme, styles, renderer });
   return (
     <View style={style}>
       {nodes.map((node, index) => (

@@ -719,6 +719,9 @@ importers:
       '@avenire/contracts':
         specifier: workspace:*
         version: link:../contracts
+      acorn:
+        specifier: 8.18.0
+        version: 8.18.0
       effect:
         specifier: 'catalog:'
         version: 4.0.0

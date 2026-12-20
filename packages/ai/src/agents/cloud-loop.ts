@@ -1,3 +1,4 @@
+import { createAnswerUIStream } from "../answer-ui/stream.ts";
 import {
   APICallError,
   stepCountIs,
@@ -141,6 +142,7 @@ export const eventOutput = (output: unknown): unknown => {
 export const runCloudLoop = Effect.fn("RuthCloud.loop")(function* <E, R>(options: {
   model: LanguageModel;
   system: string;
+  answerUI?: boolean;
   tools: ToolSet;
   images: ImageTransport;
   capabilities: ModelCapabilities;
@@ -210,7 +212,10 @@ export const runCloudLoop = Effect.fn("RuthCloud.loop")(function* <E, R>(options
             onError: () => "The model request failed.",
           });
           yield* Stream.fromReadableStream({
-            evaluate: () => chunks,
+            evaluate: () =>
+              chunks.pipeThrough(
+                createAnswerUIStream("cloud-step-" + state.stepIndex, options.answerUI),
+              ),
             onError: (cause) => modelFailure(streamError ?? cause),
           }).pipe(
             Stream.groupedWithin(64, "250 millis"),

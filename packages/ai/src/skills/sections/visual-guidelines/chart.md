@@ -5,6 +5,14 @@ description: Draw correct, restrained hand-written SVG charts for comparisons, t
 
 # Chart
 
+When the system provides native UI tags, prefer a native Plot for a function, BarChart for a short series, and Chart for multiple lines, scatter data or a heatmap. Use a Table for the values and explicit units for each axis. Bind chart selection to a shared local value to explain a chosen point. For example, use a two-number state named selection with this chart.
+
+```jsx
+<Chart kind="scatter" label="Observed displacement" series={[[[0,0],[1,4],[2,9]]]} labels={["Trial A"]} xLabel="Time (s)" yLabel="Distance (m)" value={selection} onChange={setSelection} />
+```
+
+The SVG and preview workflow below applies to custom HTML widgets.
+
 Use a plain chart for data questions, comparisons, and trends. For how/why concept explanations, use `explainer` to choose a direct model, mechanism or analogy. Use hand-written SVG and embedded computed JSON, with no chart library. Call `get_page_context`, load `style`, preview with `preview_widget`, then `render_widget`. Start from a question, identify the relevant fields and units, and do not invent observations.
 
 | Question | Marks and scale |

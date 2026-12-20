@@ -16,6 +16,8 @@ import {
   SkeletonRow,
   Text,
 } from "../../../ui";
+import type { AnswerSessions } from "@avenire/client-runtime/answer-ui";
+import { AnswerRegion } from "./AnswerRegion";
 import { AssistantMessage } from "./AssistantMessage";
 import { collectCitations, type Citation, type CitationMap } from "./citations";
 import { FigureFrame } from "./FigureFrame";
@@ -51,6 +53,7 @@ export function MessageList({
   timings,
   startedAt,
   report,
+  answers,
   scrollVersion = 0,
   bottomInset = 0,
 }: {
@@ -64,6 +67,7 @@ export function MessageList({
   timings: ReadonlyMap<string, TurnTiming>;
   startedAt: number | null;
   report?: ReportPresentation | undefined;
+  answers?: AnswerSessions;
   scrollVersion?: number;
   /** Height of anything floating over the bottom of the list, so the last row can scroll clear of it. */
   bottomInset?: number;
@@ -189,6 +193,7 @@ export function MessageList({
         {report ? (
           <ReportBody
             report={report}
+            answers={answers}
             expanded={reportExpanded}
             onToggle={() => setReportExpanded(!reportExpanded)}
             citations={citations}
@@ -210,6 +215,7 @@ export function MessageList({
             row={row}
             citations={citations}
             onCitation={onCitation}
+            answers={answers}
             onToggle={toggle}
             onResize={follow}
           />
@@ -252,6 +258,7 @@ export function MessageList({
 
 function ReportBody({
   report,
+  answers,
   expanded,
   onToggle,
   citations,
@@ -260,6 +267,7 @@ function ReportBody({
   onResize,
 }: {
   report: ReportPresentation;
+  answers?: AnswerSessions | undefined;
   expanded: boolean;
   onToggle: () => void;
   citations: CitationMap;
@@ -349,13 +357,14 @@ function ReportBody({
         />
       ) : null}
       {rows
-        .filter((row) => ["media", "error", "subagent", "request", "thinking"].includes(row.kind))
+        .filter((row) => ["answer-ui", "media", "error", "subagent", "request", "thinking"].includes(row.kind))
         .map((row) => (
           <ThreadRow
             key={row.id}
             row={row}
             citations={citations}
             onCitation={onCitation}
+            answers={answers}
             onToggle={() => {}}
             onResize={onResize}
           />
@@ -370,12 +379,14 @@ function ReportBody({
 }
 
 function ThreadRow({
+  answers,
   row,
   citations,
   onCitation,
   onToggle,
   onResize,
 }: {
+  answers?: AnswerSessions | undefined;
   row: ChatRow;
   citations: CitationMap;
   onCitation: (citation: Citation) => void;
@@ -391,6 +402,17 @@ function ThreadRow({
       return <WorkHeader {...row} onToggle={() => onToggle(row.messageId, !row.expanded)} />;
     case "work":
       return <WorkActivity entries={row.entries} />;
+    case "answer-ui":
+      return (
+        <AnswerRegion
+          messageId={row.messageId}
+          id={row.id}
+          data={row.data}
+          sessions={answers}
+          citations={citations}
+          onCitation={onCitation}
+        />
+      );
     case "reasoning":
       return <Reasoning text={row.text} />;
     case "media":

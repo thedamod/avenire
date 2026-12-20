@@ -1,4 +1,5 @@
 "use client";
+import { pdfWorkerUrl } from "../../lib/pdfWorker";
 import "react-pdf/dist/Page/TextLayer.css";
 import "./viewer.css";
 import "react-pdf/dist/Page/AnnotationLayer.css";
@@ -18,10 +19,7 @@ import {
   safePixelRatio,
   stepZoom,
 } from "./viewer-logic";
-pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-  "pdfjs-dist/build/pdf.worker.min.mjs",
-  import.meta.url,
-).toString();
+pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const RANGE = ZOOM_RANGE.pdf;
 /** PDF points → CSS px, so 100% matches PDF.js and the page's printed size. */

@@ -7,6 +7,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ScreenProps } from "../../navigation";
 import { useApi } from "../../state/api";
 import { Composer, EmptyState, ErrorState, errorMessage, GlassHeader, Icon, IconButton, Screen, SkeletonRow } from "../../ui";
+import { answerDraft } from "@avenire/client-runtime/answer-host";
+import { AnswerActionContext } from "./thread/AnswerRegion";
+import { useAnswerProgress } from "./thread/useAnswerProgress";
 import { ApprovalTray } from "./thread/ApprovalTray";
 import type { Citation } from "./thread/citations";
 import { latestRunId, useReport, useThread } from "./thread/data";
@@ -44,6 +47,11 @@ function ThreadScreen({ navigation, route, thread, report, runId }: ScreenProps<
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState<unknown>();
+  useAnswerProgress(thread.entry.answers, route.params.threadId, setSendError);
+  const suggest = useCallback((action: string, value: string) => {
+    const next = answerDraft(action, value);
+    if (next) setDraft((text) => text.trim() ? text + "\n\n" + next : next);
+  }, []);
   const [scrollVersion, setScrollVersion] = useState(0);
   const [trayHeight, setTrayHeight] = useState(0);
   const [sourcesOpen, setSourcesOpen] = useState(false);
@@ -145,7 +153,9 @@ function ThreadScreen({ navigation, route, thread, report, runId }: ScreenProps<
       trailing={outputs.length ? [{ icon: "panel", accessibilityLabel: "Open outputs", onPress: () => onOutput(outputs[0]!) }] : []} />
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top + 52} style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
-        <MessageList messages={followUps} status={thread.status} loading={!thread.ready && !thread.hydrationError || Boolean(report?.run.loading && !report.run.data)} error={error ? errorMessage(error) : undefined} onRetry={retry} onCitation={onCitation} onOutput={onOutput} timings={thread.entry.timing.turns} startedAt={thread.entry.timing.startedAt} report={reportView} scrollVersion={scrollVersion} bottomInset={tray ? Math.max(0, trayHeight - TRAY_TUCK) + 8 : 0} />
+        <AnswerActionContext.Provider value={question ? null : suggest}>
+          <MessageList answers={thread.entry.answers} messages={followUps} status={thread.status} loading={!thread.ready && !thread.hydrationError || Boolean(report?.run.loading && !report.run.data)} error={error ? errorMessage(error) : undefined} onRetry={retry} onCitation={onCitation} onOutput={onOutput} timings={thread.entry.timing.turns} startedAt={thread.entry.timing.startedAt} report={reportView} scrollVersion={scrollVersion} bottomInset={tray ? Math.max(0, trayHeight - TRAY_TUCK) + 8 : 0} />
+        </AnswerActionContext.Provider>
         {/* Floats over the thread so opening it never shifts the messages; its bottom is tucked behind the composer like desktop's ComposerTray. */}
         {tray ? <View pointerEvents="box-none" onLayout={(event) => setTrayHeight(event.nativeEvent.layout.height)} style={{ position: "absolute", left: 12, right: 12, bottom: -TRAY_TUCK }}>{tray}</View> : null}
       </View>
