@@ -86,6 +86,59 @@ it("keeps the focused slider and local state through plot arrival and a list rem
   expect(el.textContent).toContain("15.29 m");
   close();
 });
+it("keeps plot bounds and the slider readout slot stable as tick precision changes", () => {
+  const { el, render, close } = fixture();
+  render({
+    ...partial,
+    js: "const [a, setA] = useState(2)",
+    nodes: [
+      {
+        id: "amplitude",
+        type: "Slider",
+        parent: null,
+        props: {
+          label: "Amplitude",
+          value: { expr: "a" },
+          onChange: { expr: "setA" },
+          min: { expr: "-10" },
+          max: { expr: "10" },
+          step: { expr: "0.01" },
+          unit: "V",
+        },
+      },
+      {
+        id: "wave",
+        type: "Plot",
+        parent: null,
+        props: {
+          xMin: { expr: "0" },
+          xMax: { expr: "1" },
+          yMin: { expr: "-a" },
+          yMax: { expr: "a" },
+          y: { expr: "a*x" },
+        },
+      },
+    ],
+  });
+  const input = el.querySelector("input")!;
+  const plot = el.querySelector("svg")!;
+  const bounds = plot.getAttribute("viewBox");
+  const output = el.querySelector("output")!;
+  const minWidth = output.style.minWidth;
+  expect(minWidth).toContain("8ch");
+  for (const next of ["1.53", "1.5", "2.01", "10"]) {
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, next);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(output.textContent).toBe(next + " V");
+    expect(output.style.minWidth).toBe(minWidth);
+    expect(plot.textContent).toContain("-" + next);
+    expect(plot.getAttribute("viewBox")).toBe(bounds);
+  }
+  close();
+});
+
 it("uses only internal source routes and renders failed regions as inert text", () => {
   const { el, render, close } = fixture();
   render({

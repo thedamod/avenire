@@ -1,4 +1,4 @@
-import type { RenderNode } from "@avenire/client-runtime/answer-ui";
+import { sliderReading, type RenderNode } from "@avenire/client-runtime/answer-ui";
 import { useState } from "react";
 
 export type Dispatch = (id: string, value?: number | boolean | string | number[]) => void;
@@ -7,6 +7,30 @@ export const str = (v: unknown) =>
 export const num = (v: unknown, fallback = 0) =>
   typeof v === "number" && Number.isFinite(v) ? v : fallback;
 export const list = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : []);
+
+/** Reserve the sign, integer digits, fractional precision and unit before the first drag. */
+export function SliderOutput({ value, props }: { value: string; props: RenderNode["props"] }) {
+  const min = num(props.min);
+  const max = num(props.max, 100);
+  const unit = str(props.unit);
+  const decimals = (n: number) => {
+    const [base, exponent] = String(n).split("e");
+    return (base?.split(".")[1]?.length ?? 0) - Number(exponent ?? 0);
+  };
+  const precision = Math.max(0, decimals(min), decimals(num(props.step, 1)));
+  const digits = String(Math.floor(Math.max(Math.abs(min), Math.abs(max)))).length;
+  const width =
+    digits +
+    Number(min < 0) +
+    (precision ? 1 + precision : 0) +
+    sliderReading("0", unit).length -
+    1;
+  return (
+    <output style={{ minWidth: `min(${Math.min(width, 20)}ch, 100%)` }}>
+      {sliderReading(value, unit)}
+    </output>
+  );
+}
 
 export function AnswerControl({
   node: { type, props: p, id },
@@ -59,10 +83,7 @@ export function AnswerControl({
             value={lower}
             onChange={(e) => dispatch(id, [e.currentTarget.valueAsNumber, upper])}
           />
-          <output>
-            {lower}
-            {str(p.unit)}
-          </output>
+          <SliderOutput value={String(lower)} props={p} />
         </label>
         <label className="ar-slider">
           High
@@ -74,10 +95,7 @@ export function AnswerControl({
             value={upper}
             onChange={(e) => dispatch(id, [lower, e.currentTarget.valueAsNumber])}
           />
-          <output>
-            {upper}
-            {str(p.unit)}
-          </output>
+          <SliderOutput value={String(upper)} props={p} />
         </label>
       </fieldset>
     );

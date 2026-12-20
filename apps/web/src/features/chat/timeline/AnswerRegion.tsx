@@ -3,7 +3,6 @@ import {
   AnswerSession,
   startPlayback,
   plotTicks,
-  sliderReading,
   type AnswerSessions,
   type RenderNode,
 } from "@avenire/client-runtime/answer-ui";
@@ -22,7 +21,7 @@ import {
 } from "react";
 import { citationHref, citationLabel } from "../logic/citations";
 import { CitationContext } from "../markdown/Markdown";
-import { AnswerControl, list, num, str, type Dispatch } from "./AnswerControl";
+import { AnswerControl, SliderOutput, list, num, str, type Dispatch } from "./AnswerControl";
 import { Chart, Diagram, Point } from "./AnswerGraphics";
 import { AnswerMedia, AnswerMarkdown, resolvedCitation } from "./AnswerContent";
 import "./answer-region.css";
@@ -178,7 +177,7 @@ const Element = memo(function Element({
             disabled={!p.onChange}
             onChange={(event) => dispatch(id, event.currentTarget.valueAsNumber)}
           />
-          <output>{sliderReading(value, str(p.unit))}</output>
+          <SliderOutput value={value} props={p} />
         </label>
       );
     case "Toggle":
@@ -361,6 +360,12 @@ function Source({ p }: { p: RenderNode["props"] }) {
   );
 }
 
+// Narrow screens use 21-unit type. Fit long exponents inside the fixed tick gutter.
+const tickStyle = (value: number) => {
+  const length = tick(value).length;
+  return length > 6 ? { fontSize: `${6 / length}em` } : undefined;
+};
+
 function Plot({ p }: { p: RenderNode["props"] }) {
   const clip = useId();
   const points = list(p.points).filter(
@@ -387,14 +392,13 @@ function Plot({ p }: { p: RenderNode["props"] }) {
   const xlabel = str(p.xLabel),
     ylabel = str(p.yLabel);
   const verticalTicks = plotTicks(bottom, top);
-  // Leave room for the minus sign on narrow layouts, where the axis text grows.
-  const leftPad = Math.max(0, ...verticalTicks.map((v) => tick(v).length * 13 - 34));
-  const rightPad = Math.max(0, tick(right).length * 7 - 30);
+  // Reserve the same gutters for every sample. Sizing the viewBox from the current
+  // ticks moves both axes and everything below the SVG while a slider is dragged.
   const caption = str(p.label) || [ylabel, xlabel].filter(Boolean).join(" by ") || "Line plot";
   return (
     <svg
       className="ar-plot"
-      viewBox={`${-leftPad} -3 ${640 + leftPad + rightPad} 285`}
+      viewBox="-44 -3 700 285"
       opacity={num(p.opacity, 1)}
       role="img"
       aria-label={caption}
@@ -413,7 +417,7 @@ function Plot({ p }: { p: RenderNode["props"] }) {
       {plotTicks(left, right).map((v) => (
         <g key={v}>
           <line x1={x(v)} x2={x(v)} y1="40" y2="218" />
-          <text x={x(v)} y="244" textAnchor="middle">
+          <text x={x(v)} y="244" textAnchor="middle" style={tickStyle(v)}>
             {tick(v)}
           </text>
         </g>
@@ -421,7 +425,7 @@ function Plot({ p }: { p: RenderNode["props"] }) {
       {verticalTicks.map((v) => (
         <g key={v}>
           <line x1="48" x2="608" y1={y(v)} y2={y(v)} />
-          <text x="37" y={y(v) + 4} textAnchor="end">
+          <text x="37" y={y(v) + 4} textAnchor="end" style={tickStyle(v)}>
             {tick(v)}
           </text>
         </g>
