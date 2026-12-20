@@ -147,7 +147,8 @@
   border-bottom: 1px solid var(--figure-faint);
   padding: 6px;
 }
-.answer-region svg {
+.answer-region .ar-plot,
+.ar-diagram > svg {
   width: 100%;
   max-height: 360px;
   overflow: hidden;
@@ -200,4 +201,103 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+.ar-grid,
+.ar-gallery,
+.ar-overlay {
+  display: grid;
+  gap: 12px;
+}
+.ar-overlay > * {
+  grid-area: 1 / 1;
+}
+.ar-gallery {
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+}
+.ar-box {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--figure-faint);
+}
+.ar-badge,
+.answer-region mark {
+  color: var(--figure-strong);
+  background: var(--figure-lit-top);
+  padding-inline: 0.35em;
+  width: fit-content;
+}
+.ar-field,
+.ar-media,
+.ar-chart,
+.ar-diagram {
+  display: grid;
+  gap: 8px;
+}
+.ar-field :is(input, select) {
+  padding: 6px 9px;
+  min-height: 34px;
+  border: 1px solid var(--figure-lo);
+  background: var(--figure-face);
+}
+.ar-field input {
+  cursor: text;
+}
+.ar-range {
+  border: 0;
+  padding: 0;
+}
+.answer-region :is(summary, .ar-chart-target) {
+  cursor: pointer;
+}
+.answer-region :is(select, summary, a, .ar-drag-point):focus-visible {
+  outline: 2px solid var(--figure-hi);
+  outline-offset: 3px;
+}
+.ar-drag-point {
+  cursor: grab;
+  touch-action: none;
+}
+.ar-drag-point:active {
+  cursor: grabbing;
+}
+.ar-media :is(img, canvas) {
+  display: block;
+  width: auto;
+  max-height: 380px;
+  object-fit: contain;
+}
+.ar-chart-data {
+  display: grid;
+  gap: 4px;
+  margin-block: 8px;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+.ar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ar-legend > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ar-legend > li > span {
+  height: 3px;
+  width: 14px;
+}
+
+.ar-diagram-pan {
+  cursor: grab;
+  touch-action: none;
+}
+.ar-diagram-pan:active {
+  cursor: grabbing;
+}
+.ar-diagram-pan:focus-visible {
+  outline: 2px solid var(--figure-hi);
+  outline-offset: 3px;
 }

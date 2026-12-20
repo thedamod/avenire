@@ -1,5 +1,5 @@
 import { compileAnswerText } from "../answer-ui/stream.ts";
-import type { HydratedFile } from "@avenire/contracts";
+import type { AnswerUI, HydratedFile } from "@avenire/contracts";
 import type { CloudRunRow, CloudTaskRow } from "@avenire/database/schema";
 import type { RuthUIMessage } from "../message-types.ts";
 
@@ -80,9 +80,14 @@ export function richReportMessage(
   id: string,
   input: ReportInput,
   createdAt: string,
+  resolved?: ReadonlyMap<string, AnswerUI>,
 ): RuthUIMessage {
   const runId = input.run.id;
-  const parts = compileAnswerText(input.summary, runId);
+  const parts = compileAnswerText(input.summary, runId).map((part) => {
+    if (part.type !== "data-answer-ui") return part;
+    const data = resolved?.get(part.data.regionId);
+    return data ? { ...part, data } : part;
+  });
   if (!parts.some((part) => part.type === "data-answer-ui"))
     return reportMessage(id, runId, buildReport(input), createdAt);
   const { before, after } = reportSections(input);

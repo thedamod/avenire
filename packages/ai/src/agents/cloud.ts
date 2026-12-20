@@ -6,6 +6,7 @@ import {
   NotFound,
   ThreadId,
   UserId,
+  type AnswerUI,
   type HydrationResult,
 } from "@avenire/contracts";
 import { Database } from "@avenire/database/client";
@@ -22,6 +23,7 @@ import {
   ruthThread,
   sandboxUsage,
   user,
+  userSettings,
   type CloudTaskRow,
 } from "@avenire/database/schema";
 import { hydrate, cloudToolRegistrations, type CloudToolServices } from "../cloud/tools.ts";
@@ -46,6 +48,8 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { makeRunPrompt } from "../prompts/cloud.ts";
 import { projectAnswerText, compileAnswerText } from "../answer-ui/stream.ts";
+import { lookupAnswerSource } from "../answer-ui/source-lookup.ts";
+import { resolveReportFigures } from "../answer-ui/source-stream.ts";
 import { readFiles, richReportMessage } from "./cloud-report.ts";
 import { createAgent } from "./factory.ts";
 import { RuthModels, RuthModelsLive, RUTH_MODEL_NAMES } from "../models/index.ts";
@@ -314,12 +318,56 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
       const reportUrl = `${appUrl}/ruth/${thread.id}?message=${messageId}`;
       const taskForReport = task;
       const plainSummary = projectAnswerText(summary);
+      let resolved: ReadonlyMap<string, AnswerUI> | undefined;
       // Stable data-part IDs reconcile retries from the already committed execution checkpoint.
       if (answerUI && status === "succeeded" && current.usage?.reportText !== undefined) {
         const regions = compileAnswerText(summary, runId).filter(
           (part) => part.type === "data-answer-ui",
         );
-        if (regions.length) yield* emit(regions);
+        if (regions.length) {
+          const fileIds = readFiles(manifests)
+            .filter((f) => !f.skipped)
+            .map((f) => f.fileId);
+          if (
+            regions.some((part) =>
+              part.data.nodes.some((node) => typeof node.props.query === "string"),
+            )
+          ) {
+            // Never widen a Cloud query beyond the files actually hydrated for this run.
+            resolved = yield* bestEffort(
+              "resolve report sources",
+              Effect.tryPromise({
+                try: (signal) =>
+                  resolveReportFigures(
+                    regions,
+                    (text, abort, kind) =>
+                      fileIds.length
+                        ? Effect.runPromiseWith(services)(
+                            lookupAnswerSource(userId, { fileIds }, text, abort, kind).pipe(
+                              Effect.catchTag("DatabaseError", (cause) =>
+                                Effect.as(
+                                  Effect.logWarning("Report source lookup failed", cause),
+                                  undefined,
+                                ),
+                              ),
+                            ),
+                            { signal: abort },
+                          )
+                        : Promise.resolve(undefined),
+                    signal,
+                  ),
+                catch: (cause) =>
+                  new RuthCloudError({ runId, reason: "Could not resolve report sources", cause }),
+              }),
+            );
+          }
+          yield* emit(
+            regions.map((part) => ({
+              ...part,
+              data: resolved?.get(part.data.regionId) ?? part.data,
+            })),
+          );
+        }
       }
       // Report and terminal state commit together; restart cannot post the same report twice.
       // The status comes back only from the attempt that posted, which alone sends the email.
@@ -342,6 +390,7 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
             hydrationFailures,
           },
           now.toISOString(),
+          resolved,
         );
         await tx.insert(ruthMessage).values({
           id: message.id,
@@ -682,8 +731,15 @@ export const makeRuthCloud = Effect.fn("RuthCloud.make")(function* (options: Rut
           ...recordingRegistry,
           publish_asset: sandboxToolRegistry.publish_asset,
         });
+        const [preferences] = yield* database.use((db) =>
+          db
+            .select({ preferences: userSettings.preferences })
+            .from(userSettings)
+            .where(eq(userSettings.userId, userId)),
+        );
         const agent = createAgent({
           kind: "ruth-cloud",
+          simpleAnswers: preferences?.preferences.simpleAnswers === true,
           answerUI,
           models,
           name,

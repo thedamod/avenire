@@ -19,7 +19,7 @@ import {
   type UserId,
 } from "@avenire/contracts";
 import { Database } from "@avenire/database/client";
-import { cloudRun, ruthMessage, ruthThread } from "@avenire/database/schema";
+import { cloudRun, ruthMessage, ruthThread, userSettings } from "@avenire/database/schema";
 import { newId } from "@avenire/shared/id";
 import {
   convertToModelMessages,
@@ -212,12 +212,14 @@ export const createRuthAgent = (options: {
   readonly fullAccess: boolean;
   readonly fast?: boolean | undefined;
   readonly allowAnswerUI?: boolean;
+  readonly simpleAnswers?: boolean;
 }) => {
   return createAgent({
     kind: "ruth",
     models: options.models,
     name: options.fast === true ? RUTH_FAST_MODEL : RUTH_DEFAULT_MODEL,
     fullAccess: options.fullAccess,
+    simpleAnswers: options.simpleAnswers === true,
     answerUI: options.allowAnswerUI !== false && options.turn.page.answerUI === 1,
     bindTools: (images, profile) =>
       createRuthTools(
@@ -253,9 +255,18 @@ const makeRuth = Effect.gen(function* () {
   const findThread = Effect.fn("Ruth.findThread")(function* (userId: UserId, threadId: ThreadId) {
     const row = yield* database
       .use((db) =>
-        db.query.ruthThread.findFirst({
-          where: and(eq(ruthThread.id, threadId), eq(ruthThread.userId, userId)),
-        }),
+        db
+          .select({
+            kind: ruthThread.kind,
+            title: ruthThread.title,
+            fullAccess: ruthThread.fullAccess,
+            folderId: ruthThread.folderId,
+            preferences: userSettings.preferences,
+          })
+          .from(ruthThread)
+          .leftJoin(userSettings, eq(userSettings.userId, ruthThread.userId))
+          .where(and(eq(ruthThread.id, threadId), eq(ruthThread.userId, userId)))
+          .then((rows) => rows[0]),
       )
       .pipe(Effect.mapError(fail("load the thread")));
     if (row === undefined) return yield* new NotFound({ entity: "Thread", id: threadId });
@@ -421,6 +432,7 @@ const makeRuth = Effect.gen(function* () {
       input.scope ??
       (thread.folderId ? { folderIds: [FolderId.make(thread.folderId)] } : undefined);
     const agent = createRuthAgent({
+      simpleAnswers: thread.preferences?.simpleAnswers === true,
       allowAnswerUI,
       models,
       services,
@@ -486,9 +498,9 @@ const makeRuth = Effect.gen(function* () {
         const enabled = allowAnswerUI && input.page.answerUI === 1;
         const compiled = rawStream.pipeThrough(createAnswerUIStream(responseId, enabled));
         const enriched = enabled
-          ? enrichAnswerUISources(compiled, (query, signal) =>
+          ? enrichAnswerUISources(compiled, (query, signal, kind) =>
               Effect.runPromiseWith(services)(
-                lookupAnswerSource(input.userId, scope, query, signal).pipe(
+                lookupAnswerSource(input.userId, scope, query, signal, kind).pipe(
                   Effect.catchTag("DatabaseError", (cause) =>
                     Effect.as(Effect.logWarning("Answer source lookup failed", cause), undefined),
                   ),

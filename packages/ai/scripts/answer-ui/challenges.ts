@@ -8,6 +8,10 @@ import { coordinateContract } from "../../src/tools/computer.ts";
 import { loadSkills, type SkillId } from "../../src/skills/index.ts";
 
 const tasks: Record<string, { skills: SkillId[]; question: string }> = {
+  ecology: {
+    skills: ["chart","explainer"],
+    question: `My wetland transect has four taxa, with counts [12, 6, 3, 3]. Make an inline interactive rarefaction exercise in native controls. Let me edit each taxon count independently, from 0 to 20. Compare expected richness at sample sizes 1 through 10 by drawing without replacement. For an exact sample of size n from N records, a taxon with c individuals is absent with probability product over k from 0 through n-1 of (N-c-k)/(N-k), or zero when n exceeds N-c. Show a graph, let me choose a sample size to inspect, and show the per-taxon detection probabilities. Do not sample more records than exist and handle an empty site. Explain why the curve flattens. No external data.`,
+  },
   dispersion: {
     skills: ["style", "chart", "explainer"],
     question: `I have a synthetic radio burst, not a picture of one. Build an interactive diagnostic to decide whether the pulse is dispersed or a broadband interference stripe. Use 48 equally spaced channels from 400 to 800 MHz and 2 ms samples from -120 to 920 ms. At each frequency f the pulse is a unit Gaussian of sigma 7 ms centered at 80 + 4148808 * 32 * (1/f² - 1/800²) ms. Add a vertical Gaussian stripe at 440 ms, amplitude .55, sigma 5 ms and weak deterministic noise. Let me scrub a trial dispersion measure from 0 to 64, mask the stripe, and compare the observed and corrected waterfalls with the frequency-summed profile on the same time axis. No circular wrapping. Link a channel probe to the expected arrival and residual, mark the profile peak and tell me how to distinguish the two phenomena. Label synthetic units and make it readable on my phone.`,

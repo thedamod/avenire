@@ -16,6 +16,7 @@ export const createAgent = (options: {
   name?: RuthModelName;
   fullAccess?: boolean;
   answerUI?: boolean;
+  simpleAnswers?: boolean;
   bindTools: (
     images: ReturnType<typeof createImageTransport>,
     profile: import("@avenire/cloud/screen").ScreenProfile,
@@ -27,8 +28,15 @@ export const createAgent = (options: {
   const images = createImageTransport(capabilities, options.models.maxImages);
   const bound = options.bindTools(images, profile);
   const base = `${options.kind === "ruth" ? RUTH_PROMPT({ fullAccess: options.fullAccess }) : RUTH_CLOUD_PROMPT(options.answerUI)}\n\n${coordinateContract(profile)}`;
-  const system =
-    options.kind === "ruth" && options.answerUI ? `${base}\n\n${ANSWER_UI_PROMPT}` : base;
+  const system = [
+    base,
+    options.kind === "ruth" && options.answerUI ? ANSWER_UI_PROMPT : "",
+    options.simpleAnswers
+      ? "The student prefers simple answers. Use concise prose and occasional tables. Omit visual and interactive elements unless the student explicitly asks for them."
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   const repair = previewRepairPolicy({
     tools: bound.tools,
     system,

@@ -44,22 +44,32 @@ export function tag(source: string) {
   }
 }
 
+/** Read only complete declaration blocks. A partial script is never treated as markup. */
+export function declarationBlock(source: string, start: number) {
+  const open = /^:::js[ \t]*\r?\n/u.exec(source.slice(start));
+  if (!open) return undefined;
+  const body = start + open[0].length;
+  const end = /(?:^|\n)[ \t]*:::[ \t]*\r?\n/u.exec(source.slice(body));
+  if (!end) return null;
+  return {
+    text: source.slice(body, body + end.index).trim(),
+    next: body + end.index + end[0].length,
+  };
+}
+
 /** Find the outer closing tag, accounting for incomplete attributes and expressions. */
 export function findRegionEnd(source: string): number {
-  const header = tag(source);
-  let index = 0;
-  if (header) {
-    index = header.length;
-    const script = /^\s*:::js[ \t]*\r?\n/u.exec(source.slice(index));
-    if (script) {
-      index += script[0].length;
-      const end = /(?:^|\n):::[ \t]*\r?\n/u.exec(source.slice(index));
-      if (!end) return -1;
-      index += end.index + end[0].length;
-    }
-  }
+  let index = tag(source)?.length ?? 0;
   while (index < source.length) {
     const rest = source.slice(index);
+    if (rest.startsWith(":::js")) {
+      const block = declarationBlock(source, index);
+      if (block === null) return -1;
+      if (block) {
+        index = block.next;
+        continue;
+      }
+    }
     if (rest.startsWith("</UI>")) return index + 5;
     if (/^<[A-Za-z]/u.test(rest)) {
       // A closer inside a quoted attribute must not terminate the region even

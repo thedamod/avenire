@@ -7,8 +7,27 @@ import {
   type RenderNode,
 } from "@avenire/client-runtime/answer-ui";
 import type { AnswerUI } from "@avenire/contracts";
-import { useEffect, useEffectEvent, useId, useSyncExternalStore, useMemo, useState } from "react";
-import { AppState, ScrollView, Switch, View, type GestureResponderEvent } from "react-native";
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  AppState,
+  ScrollView,
+  Switch,
+  TextInput,
+  View,
+  type GestureResponderEvent,
+} from "react-native";
 import Svg, {
   Circle,
   ClipPath,
@@ -21,6 +40,19 @@ import Svg, {
   Text as SvgText,
 } from "react-native-svg";
 import { Pressable, Text } from "../../../ui";
+import {
+  composeDiagramMatrix,
+  diagramDisplacement,
+  diagramIdentity,
+  diagramOpacity,
+  diagramViewport,
+  initialDiagramViewport,
+  diagramTransform,
+  nativeMath,
+  resolvedPosition,
+  type DiagramMatrix,
+} from "./answerPresentation";
+import { AnswerMedia, AnswerRichText } from "./AnswerMedia";
 import { AssistantMessage } from "./AssistantMessage";
 import { citationLabel, type Citation, type CitationMap } from "./citations";
 
@@ -33,8 +65,12 @@ interface RegionProps {
   onCitation: (citation: Citation) => void;
 }
 
+export const AnswerActionContext = createContext<((action: string, value: string) => void) | null>(
+  null,
+);
+
 type AnswerContext = Pick<RegionProps, "citations" | "onCitation"> & {
-  dispatch: (id: string, value?: number | boolean | string) => void;
+  dispatch: (id: string, value?: number | boolean | string | number[]) => void;
 };
 
 const str = (value: unknown, fallback = "") =>
@@ -79,9 +115,16 @@ export function AnswerRegion({
   );
   useSyncExternalStore(session.subscribe, session.getVersion, session.getVersion);
   const nodes = session.render(data);
-  const dispatch: AnswerContext["dispatch"] = (nodeId, value) => {
-    session.dispatch(nodeId, value);
-  };
+  const dispatch = useCallback<AnswerContext["dispatch"]>(
+    (nodeId, value) => {
+      session.dispatch(nodeId, value);
+    },
+    [session],
+  );
+  const context = useMemo(
+    () => ({ citations, onCitation, dispatch }),
+    [citations, onCitation, dispatch],
+  );
   if (!nodes || nodes.length === 0) {
     return (
       <AssistantMessage
@@ -93,7 +136,7 @@ export function AnswerRegion({
   }
   return (
     <View style={{ gap: 16 }} accessibilityLabel={data.label}>
-      <Nodes nodes={nodes} context={{ citations, onCitation, dispatch }} />
+      <Nodes nodes={nodes} context={context} />
     </View>
   );
 }
@@ -102,10 +145,152 @@ function Nodes({ nodes, context }: { nodes: readonly RenderNode[]; context: Answ
   return nodes.map((node) => <NativeNode key={node.id} node={node} context={context} />);
 }
 
-function NativeNode({ node, context }: { node: RenderNode; context: AnswerContext }) {
+const NativeNode = memo(function NativeNode({
+  node,
+  context,
+}: {
+  node: RenderNode;
+  context: AnswerContext;
+}) {
   const { props, id, children, type } = node;
   const label = str(props.label);
   switch (type) {
+    case "Grid": {
+      const columns = Math.max(1, Math.min(6, Math.round(num(props.columns, 2))));
+      return (
+        <View style={{ gap: 8 }}>
+          {Array.from({ length: Math.ceil(children.length / columns) }, (_, row) => (
+            <View key={row} style={{ flexDirection: "row", gap: 8 }}>
+              {Array.from({ length: columns }, (_, column) => {
+                const child = children[row * columns + column];
+                return (
+                  <View key={child?.id ?? column} style={{ flex: 1, minWidth: 0 }}>
+                    {child ? <NativeNode node={child} context={context} /> : null}
+                  </View>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+      );
+    }
+    case "Box":
+      return (
+        <View style={{ ...boundary, padding: 12, gap: 8 }}>
+          <Nodes nodes={children} context={context} />
+        </View>
+      );
+    case "Overlay":
+      return (
+        <View>
+          {children.map((child, index) => (
+            <View
+              key={child.id}
+              pointerEvents={index ? "box-none" : "auto"}
+              style={
+                index ? { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } : undefined
+              }
+            >
+              <NativeNode node={child} context={context} />
+            </View>
+          ))}
+        </View>
+      );
+    case "Hint":
+    case "Disclosure":
+      return <Disclosure node={node} context={context} />;
+    case "RichText":
+      return <AnswerRichText value={str(props.value)} />;
+    case "Math":
+      return (
+        <Text variant="mono" accessibilityLabel={label || str(props.value)}>
+          {nativeMath(str(props.value))}
+        </Text>
+      );
+    case "Badge":
+    case "Highlight":
+      return (
+        <Text
+          color={figureColors.strong}
+          style={{
+            alignSelf: "flex-start",
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+            backgroundColor: figureColors.selected,
+            borderRadius: type === "Badge" ? 16 : 3,
+          }}
+        >
+          {str(props.value)}
+        </Text>
+      );
+    case "Input":
+    case "NumberInput":
+      return <Input node={node} onChange={(value) => context.dispatch(id, value)} />;
+    case "Stepper":
+      return <Stepper props={props} onChange={(value) => context.dispatch(id, value)} />;
+    case "Range": {
+      const [low, high] = items(props.value);
+      const min = num(props.min);
+      const max = Math.max(min, num(props.max, 100));
+      const lower = Math.max(min, Math.min(max, num(low, min)));
+      const upper = Math.max(lower, Math.min(max, num(high, max)));
+      return (
+        <View style={{ gap: 4 }}>
+          <Slider
+            props={{ ...props, value: lower }}
+            label={`${label} minimum`}
+            onChange={(value) => context.dispatch(id, [Math.min(value, upper), upper])}
+          />
+          <Slider
+            props={{ ...props, value: upper }}
+            label={`${label} maximum`}
+            onChange={(value) => context.dispatch(id, [lower, Math.max(value, lower)])}
+          />
+        </View>
+      );
+    }
+    case "Checkbox":
+      return (
+        <Pressable
+          style={control}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: props.value === true }}
+          disabled={props.onChange !== true}
+          onPress={() => context.dispatch(id, props.value !== true)}
+        >
+          <Text color={figureColors.strong}>
+            {props.value === true ? "✓  " : "□  "}
+            {label}
+          </Text>
+        </Pressable>
+      );
+    case "Action":
+      return <Action props={props} />;
+    case "Gallery":
+      return (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <Nodes nodes={children} context={context} />
+        </View>
+      );
+    case "Image":
+    case "Audio":
+      return (
+        <AnswerMedia
+          key={str(props.resolvedFileId)}
+          type={type}
+          props={props}
+          onCitation={context.onCitation}
+        />
+      );
+    case "Map":
+    case "Chart":
+      return (
+        <Chart
+          props={props}
+          map={type === "Map"}
+          onSelect={(value) => context.dispatch(id, value)}
+        />
+      );
     case "Stack":
     case "Row":
       return (
@@ -168,10 +353,11 @@ function NativeNode({ node, context }: { node: RenderNode; context: AnswerContex
           />
         </View>
       );
+    case "Select":
     case "Tabs":
       return (
         <View
-          accessibilityRole="tablist"
+          accessibilityRole={type === "Tabs" ? "tablist" : "radiogroup"}
           accessibilityLabel={label}
           style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}
         >
@@ -183,9 +369,13 @@ function NativeNode({ node, context }: { node: RenderNode; context: AnswerContex
           {items(props.options).map((option, index) => (
             <Pressable
               key={index}
-              accessibilityRole="tab"
+              accessibilityRole={type === "Tabs" ? "tab" : "radio"}
               disabled={props.onChange !== true}
-              accessibilityState={{ selected: props.value === index }}
+              accessibilityState={
+                type === "Tabs"
+                  ? { selected: props.value === index }
+                  : { checked: props.value === index }
+              }
               style={[
                 control,
                 props.value === index && {
@@ -216,7 +406,6 @@ function NativeNode({ node, context }: { node: RenderNode; context: AnswerContex
     case "Source": {
       const chunkId = str(props.chunkId);
       const fileId = str(props.resolvedFileId);
-      const page = Number(str(props.resolvedPage));
       const citation =
         context.citations.get(chunkId) ??
         (props.sourceStatus === "resolved" && chunkId && fileId
@@ -224,8 +413,8 @@ function NativeNode({ node, context }: { node: RenderNode; context: AnswerContex
               chunkId,
               fileId,
               title: str(props.resolvedTitle, "Source"),
-              page: Number.isSafeInteger(page) && page > 0 ? page : null,
-              startSec: null,
+              page: resolvedPosition(props.resolvedPage, "page"),
+              startSec: resolvedPosition(props.resolvedStartSec, "time"),
               slide: null,
             }
           : undefined);
@@ -251,25 +440,14 @@ function NativeNode({ node, context }: { node: RenderNode; context: AnswerContex
       return <Plot props={props} />;
     case "BarChart":
       return <BarChart props={props} onSelect={(index) => context.dispatch(id, index)} />;
-    case "Diagram": {
-      const width = Math.max(1, coordinate(props.width, 600));
-      const height = Math.max(1, coordinate(props.height, 240));
-      return (
-        <View accessible accessibilityRole="image" accessibilityLabel={label || "Diagram"}>
-          <Svg width="100%" height={Math.min(height, 320)} viewBox={`0 0 ${width} ${height}`}>
-            {children.map((child) => (
-              <DiagramShape key={child.id} node={child} />
-            ))}
-          </Svg>
-        </View>
-      );
-    }
+    case "Diagram":
+      return <Diagram node={node} dispatch={context.dispatch} />;
     case "Table":
       return <Table props={props} />;
     default:
       return null;
   }
-}
+});
 
 function Slider({
   props,
@@ -586,11 +764,212 @@ function diagramPath(value: unknown): string | undefined {
   return normalized.join(" ");
 }
 
-function DiagramShape({ node: { type, props } }: { node: RenderNode }) {
+function Diagram({ node, dispatch }: { node: RenderNode; dispatch: AnswerContext["dispatch"] }) {
+  const [viewport, setViewport] = useState(initialDiagramViewport);
+  const { zoom, x, y } = node.props.zoomable === true ? viewport : initialDiagramViewport;
+  const half = 0.5 / zoom;
+  const panControls = [
+    { label: "Pan left", symbol: "←", dx: -1, dy: 0, disabled: x <= half },
+    { label: "Pan right", symbol: "→", dx: 1, dy: 0, disabled: x >= 1 - half },
+    { label: "Pan up", symbol: "↑", dx: 0, dy: -1, disabled: y <= half },
+    { label: "Pan down", symbol: "↓", dx: 0, dy: 1, disabled: y >= 1 - half },
+  ];
+  const [layoutWidth, setLayoutWidth] = useState(0);
+  const width = Math.max(1, coordinate(node.props.width, 600));
+  const height = Math.max(1, coordinate(node.props.height, 240));
+  const displayHeight = Math.min(height, 320);
+  const pixelsPerUnit = zoom * Math.min(layoutWidth / width, displayHeight / height);
+  const points = editablePoints(node.children);
+  return (
+    <View accessibilityLabel={str(node.props.label, "Diagram")} style={{ gap: 8 }}>
+      {node.props.zoomable === true ? (
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Pressable
+            style={control}
+            accessibilityRole="button"
+            accessibilityLabel="Zoom out"
+            disabled={zoom === 1}
+            onPress={() =>
+              setViewport((current) =>
+                diagramViewport(Math.max(1, current.zoom / 1.5), current.x, current.y),
+              )
+            }
+          >
+            <Text>−</Text>
+          </Pressable>
+          <Pressable
+            style={control}
+            accessibilityRole="button"
+            accessibilityLabel="Reset diagram view"
+            disabled={zoom === 1}
+            onPress={() => setViewport(initialDiagramViewport)}
+          >
+            <Text>{Math.round(zoom * 100)}%</Text>
+          </Pressable>
+          <Pressable
+            style={control}
+            accessibilityRole="button"
+            accessibilityLabel="Zoom in"
+            disabled={zoom === 4}
+            onPress={() =>
+              setViewport((current) =>
+                diagramViewport(Math.min(4, current.zoom * 1.5), current.x, current.y),
+              )
+            }
+          >
+            <Text>+</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {zoom > 1 ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {panControls.map(({ label, symbol, dx, dy, disabled }) => (
+            <Pressable
+              key={label}
+              style={[control, { minWidth: 44, alignItems: "center" }]}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              disabled={disabled}
+              onPress={() =>
+                setViewport((current) => {
+                  const step = 0.25 / current.zoom;
+                  return diagramViewport(
+                    current.zoom,
+                    current.x + dx * step,
+                    current.y + dy * step,
+                  );
+                })
+              }
+            >
+              <Text>{symbol}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={str(node.props.label, "Diagram")}
+        onLayout={({ nativeEvent }) => setLayoutWidth(nativeEvent.layout.width)}
+      >
+        <Svg
+          width="100%"
+          height={displayHeight}
+          viewBox={`${width * (x - half)} ${height * (y - half)} ${width / zoom} ${height / zoom}`}
+        >
+          {node.children.map((child) => (
+            <DiagramShape
+              key={child.id}
+              node={child}
+              dispatch={dispatch}
+              pixelsPerUnit={pixelsPerUnit}
+            />
+          ))}
+        </Svg>
+      </View>
+      {points.map((point) => (
+        <PointAccessibility key={point.id} node={point} dispatch={dispatch} />
+      ))}
+    </View>
+  );
+}
+
+function editablePoints(nodes: readonly RenderNode[]): RenderNode[] {
+  return nodes.flatMap((node) =>
+    node.type === "Point" && node.props.onChange === true ? [node] : editablePoints(node.children),
+  );
+}
+
+function PointAccessibility({
+  node,
+  dispatch,
+}: {
+  node: RenderNode;
+  dispatch: AnswerContext["dispatch"];
+}) {
+  const x = coordinate(node.props.x);
+  const y = coordinate(node.props.y);
+  const label = str(node.props.label, "Point");
+  return (
+    <View
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={label}
+      accessibilityValue={{ text: `${tick(x)}, ${tick(y)}` }}
+      accessibilityActions={[
+        { name: "increment", label: "Move right" },
+        { name: "decrement", label: "Move left" },
+        { name: "moveUp", label: "Move up" },
+        { name: "moveDown", label: "Move down" },
+      ]}
+      onAccessibilityAction={({ nativeEvent }) => {
+        switch (nativeEvent.actionName) {
+          case "increment":
+            dispatch(node.id, [x + 1, y]);
+            break;
+          case "decrement":
+            dispatch(node.id, [x - 1, y]);
+            break;
+          case "moveUp":
+            dispatch(node.id, [x, y - 1]);
+            break;
+          case "moveDown":
+            dispatch(node.id, [x, y + 1]);
+            break;
+        }
+      }}
+    >
+      <Text variant="meta">
+        {label} · {tick(x)}, {tick(y)}
+      </Text>
+    </View>
+  );
+}
+
+const DiagramShape = memo(function DiagramShape({
+  node,
+  dispatch,
+  pixelsPerUnit,
+  matrix = diagramIdentity,
+}: {
+  node: RenderNode;
+  dispatch: AnswerContext["dispatch"];
+  pixelsPerUnit: number;
+  matrix?: DiagramMatrix;
+}) {
+  const { type, props, children } = node;
+  const opacity = diagramOpacity(props.opacity);
   switch (type) {
+    case "Group": {
+      const group = diagramTransform(str(props.transform));
+      const combined = composeDiagramMatrix(matrix, group.matrix);
+      return (
+        <G transform={group.transform || undefined} opacity={opacity}>
+          {children.map((child) => (
+            <DiagramShape
+              key={child.id}
+              node={child}
+              dispatch={dispatch}
+              pixelsPerUnit={pixelsPerUnit}
+              matrix={combined}
+            />
+          ))}
+        </G>
+      );
+    }
+    case "Point":
+      return (
+        <DiagramPoint
+          node={node}
+          dispatch={dispatch}
+          pixelsPerUnit={pixelsPerUnit}
+          matrix={matrix}
+        />
+      );
     case "Circle":
       return (
         <Circle
+          opacity={opacity}
           cx={coordinate(props.cx)}
           cy={coordinate(props.cy)}
           r={Math.max(0, coordinate(props.r))}
@@ -601,6 +980,7 @@ function DiagramShape({ node: { type, props } }: { node: RenderNode }) {
     case "Line":
       return (
         <Line
+          opacity={opacity}
           x1={coordinate(props.x1)}
           y1={coordinate(props.y1)}
           x2={coordinate(props.x2)}
@@ -610,17 +990,78 @@ function DiagramShape({ node: { type, props } }: { node: RenderNode }) {
       );
     case "Path": {
       const path = diagramPath(props.d);
-      return path ? <Path d={path} fill="none" stroke={figureColors.strong} /> : null;
+      return path ? (
+        <Path opacity={opacity} d={path} fill="none" stroke={figureColors.strong} />
+      ) : null;
     }
     case "Label":
       return (
-        <SvgText x={coordinate(props.x)} y={coordinate(props.y)} {...axisText}>
+        <SvgText opacity={opacity} x={coordinate(props.x)} y={coordinate(props.y)} {...axisText}>
           {str(props.value)}
         </SvgText>
       );
     default:
       return null;
   }
+});
+
+function DiagramPoint({
+  node,
+  dispatch,
+  pixelsPerUnit,
+  matrix = diagramIdentity,
+}: {
+  node: RenderNode;
+  dispatch: AnswerContext["dispatch"];
+  pixelsPerUnit: number;
+  matrix?: DiagramMatrix;
+}) {
+  const start = useRef<{ pageX: number; pageY: number; x: number; y: number } | null>(null);
+  const x = coordinate(node.props.x);
+  const y = coordinate(node.props.y);
+  const enabled = node.props.onChange === true && pixelsPerUnit > 0;
+  const update = (event: GestureResponderEvent) => {
+    if (!start.current) return;
+    const { pageX, pageY } = event.nativeEvent;
+    const origin = start.current;
+    const delta = diagramDisplacement(
+      matrix,
+      (pageX - origin.pageX) / pixelsPerUnit,
+      (pageY - origin.pageY) / pixelsPerUnit,
+    );
+    if (delta)
+      dispatch(node.id, [coordinate(origin.x + delta[0], x), coordinate(origin.y + delta[1], y)]);
+  };
+  return (
+    <G>
+      <Circle
+        cx={x}
+        cy={y}
+        opacity={diagramOpacity(node.props.opacity)}
+        r={Math.max(3, coordinate(node.props.r, 4))}
+        fill={figureColors.lit}
+      />
+      {enabled ? (
+        <Circle
+          cx={x}
+          cy={y}
+          r={Math.max(6, 22 / pixelsPerUnit)}
+          fill="transparent"
+          onStartShouldSetResponder={() => true}
+          onResponderGrant={({ nativeEvent }) => {
+            start.current = { pageX: nativeEvent.pageX, pageY: nativeEvent.pageY, x, y };
+          }}
+          onResponderMove={update}
+          onResponderRelease={() => {
+            start.current = null;
+          }}
+          onResponderTerminate={() => {
+            start.current = null;
+          }}
+        />
+      ) : null}
+    </G>
+  );
 }
 
 function Table({ props }: { props: RenderNode["props"] }) {
@@ -692,6 +1133,362 @@ function Playback({ node, dispatch }: { node: RenderNode; dispatch: AnswerContex
       >
         <Text color={figureColors.strong}>Step</Text>
       </Pressable>
+    </View>
+  );
+}
+
+function Disclosure({ node, context }: { node: RenderNode; context: AnswerContext }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable
+        style={control}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded(!expanded)}
+      >
+        <Text color={figureColors.strong}>
+          {expanded ? "▾ " : "▸ "}
+          {str(node.props.label, node.type === "Hint" ? "Hint" : "Details")}
+        </Text>
+      </Pressable>
+      {expanded ? <Nodes nodes={node.children} context={context} /> : null}
+    </View>
+  );
+}
+
+function Action({ props }: { props: RenderNode["props"] }) {
+  const invoke = useContext(AnswerActionContext);
+  const action = str(props.action);
+  if (!["ask", "save", "insert", "compare"].includes(action) || typeof props.value !== "string")
+    return null;
+  const value = props.value;
+  return (
+    <Pressable
+      style={control}
+      accessibilityRole="button"
+      disabled={!invoke}
+      onPress={() => invoke?.(action, value)}
+    >
+      <Text color={figureColors.strong}>{str(props.label, action)}</Text>
+    </Pressable>
+  );
+}
+
+function bounds(props: RenderNode["props"], defaults: [number, number] = [0, 100]) {
+  const min = num(props.min, defaults[0]);
+  const max = Math.max(min, num(props.max, defaults[1]));
+  const step = num(props.step, 1) > 0 ? num(props.step, 1) : 1;
+  const clamp = (candidate: number) => Math.min(max, Math.max(min, candidate));
+  return { min, max, step, clamp };
+}
+
+function Input({
+  node,
+  onChange,
+}: {
+  node: RenderNode;
+  onChange: (value: number | string) => void;
+}) {
+  const { props, type } = node;
+  const [draft, setDraft] = useState<string | null>(null);
+  const numeric = type === "NumberInput";
+  const label = str(props.label);
+  const shown = draft ?? str(props.value);
+  return (
+    <View style={{ minWidth: 140, gap: 4 }}>
+      <Text color={figureColors.strong}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        editable={props.onChange === true}
+        inputMode={numeric ? "decimal" : "text"}
+        maxLength={2048}
+        placeholder={str(props.placeholder)}
+        placeholderTextColor={figureColors.text}
+        style={{ ...boundary, color: figureColors.strong, paddingHorizontal: 10, minHeight: 44 }}
+        value={shown}
+        onChangeText={(text) => {
+          if (!numeric) {
+            onChange(text);
+            return;
+          }
+          setDraft(text);
+        }}
+        onBlur={() => {
+          if (draft === null) return;
+          const value = Number(draft);
+          const { min, step, clamp } = bounds(props, [-Infinity, Infinity]);
+          if (draft.trim() && Number.isFinite(value)) {
+            const origin = Number.isFinite(min) ? min : 0;
+            const snapped =
+              typeof props.step === "number" && props.step > 0
+                ? Number((origin + Math.round((value - origin) / step) * step).toPrecision(12))
+                : value;
+            onChange(clamp(snapped));
+          }
+          setDraft(null);
+        }}
+      />
+    </View>
+  );
+}
+
+function Stepper({
+  props,
+  onChange,
+}: {
+  props: RenderNode["props"];
+  onChange: (value: number) => void;
+}) {
+  const { min, max, step, clamp } = bounds(props);
+  const value = clamp(num(props.value, min));
+  const label = str(props.label);
+  return (
+    <View style={{ gap: 4 }}>
+      <Text color={figureColors.strong}>{label}</Text>
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+        <Pressable
+          style={control}
+          accessibilityRole="button"
+          accessibilityLabel={`Decrease ${label}`}
+          disabled={props.onChange !== true || value <= min}
+          onPress={() => onChange(clamp(Number((value - step).toPrecision(12))))}
+        >
+          <Text>−</Text>
+        </Pressable>
+        <Text variant="mono" accessibilityLiveRegion="polite">
+          {sliderReading(String(value), str(props.unit))}
+        </Text>
+        <Pressable
+          style={control}
+          accessibilityRole="button"
+          accessibilityLabel={`Increase ${label}`}
+          disabled={props.onChange !== true || value >= max}
+          onPress={() => onChange(clamp(Number((value + step).toPrecision(12))))}
+        >
+          <Text>+</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const seriesColors = ["#e6e6e6", "#91cfff", "#ffd087", "#a6e6ab", "#eba5e4"] as const;
+const seriesColor = (index: number) => seriesColors[index % seriesColors.length] ?? seriesColors[0];
+
+function Chart({
+  props,
+  map,
+  onSelect,
+}: {
+  props: RenderNode["props"];
+  map: boolean;
+  onSelect: (value: number[]) => void;
+}) {
+  const heatmap = !map && props.kind === "heatmap";
+  const rows = items(props.values).map(items);
+  const rowCount = rows.length;
+  const columnCount = Math.max(1, ...rows.map((row) => row.length));
+  const raw = map ? [items(props.points)] : items(props.series).map(items);
+  const labels = items(props.labels).map((value) => str(value));
+  const series = raw.map((points) =>
+    points.flatMap((point, index) => {
+      const [first, second] = items(point);
+      if (
+        typeof first !== "number" ||
+        typeof second !== "number" ||
+        !Number.isFinite(first) ||
+        !Number.isFinite(second) ||
+        Math.abs(first) > 1e16 ||
+        Math.abs(second) > 1e16
+      )
+        return [];
+      if (map && (Math.abs(first) > 90 || Math.abs(second) > 180)) return [];
+      return [{ x: map ? second : first, y: map ? first : second, index }];
+    }),
+  );
+  const data = series.flat();
+  const minX = map ? -180 : Math.min(...data.map((point) => point.x));
+  const maxX = map ? 180 : Math.max(...data.map((point) => point.x));
+  const minY = map ? -90 : Math.min(...data.map((point) => point.y));
+  const maxY = map ? 90 : Math.max(...data.map((point) => point.y));
+  const x = (value: number) => (minX === maxX ? 174 : 44 + (260 * (value - minX)) / (maxX - minX));
+  const y = (value: number) => (minY === maxY ? 106 : 184 - (154 * (value - minY)) / (maxY - minY));
+  const values = rows.flatMap((row) =>
+    row.filter((value): value is number => typeof value === "number" && Number.isFinite(value)),
+  );
+  const magnitude = Math.max(1, ...values.map(Math.abs));
+  const min = Math.min(...values) / magnitude;
+  const max = Math.max(...values) / magnitude;
+  const entries = heatmap
+    ? rows.flatMap((row, i) =>
+        row.flatMap((value, j) =>
+          typeof value === "number" && Number.isFinite(value)
+            ? [
+                {
+                  key: [i, j],
+                  label: `${labels[i] || `Row ${i + 1}`}, column ${j + 1}: ${tick(value)}`,
+                  value,
+                },
+              ]
+            : [],
+        ),
+      )
+    : series.flatMap((points, i) =>
+        points.map((point) => ({
+          key: [i, point.index],
+          value: point.y,
+          label: `${labels[map ? point.index : i] || (map ? "Location" : `Series ${i + 1}`)}: ${tick(map ? point.y : point.x)}, ${tick(map ? point.x : point.y)}`,
+        })),
+      );
+  const [first, second] = items(props.value);
+  const selected = entries.findIndex(({ key }) => key[0] === first && key[1] === second);
+  const label = str(
+    props.label,
+    map
+      ? "Coordinate map"
+      : heatmap
+        ? "Heatmap"
+        : props.kind === "scatter"
+          ? "Scatter chart"
+          : "Line chart",
+  );
+  const enabled = !map && props.onChange === true && entries.length > 0;
+  const pick = (direction: number) => {
+    const index =
+      selected < 0
+        ? direction > 0
+          ? 0
+          : entries.length - 1
+        : Math.min(entries.length - 1, Math.max(0, selected + direction));
+    const entry = entries[index];
+    if (entry) onSelect(entry.key);
+  };
+  if (!entries.length) return null;
+  const legends = !heatmap && !map ? labels : [];
+  return (
+    <View
+      accessible
+      accessibilityRole={enabled ? "adjustable" : "image"}
+      accessibilityLabel={label}
+      accessibilityValue={{
+        text:
+          entries[selected]?.label ??
+          (map ? entries.map((entry) => entry.label).join("; ") : `${entries.length} values`),
+      }}
+      accessibilityActions={enabled ? [{ name: "increment" }, { name: "decrement" }] : []}
+      onAccessibilityAction={({ nativeEvent }) => {
+        if (enabled) pick(nativeEvent.actionName === "increment" ? 1 : -1);
+      }}
+      style={{ width: "100%", gap: 4 }}
+    >
+      <Svg width="100%" height={228} viewBox="0 0 320 228">
+        <SvgText x={44} y={16} {...axisText}>
+          {str(props.yLabel, map ? "Latitude" : "")}
+        </SvgText>
+        <SvgText x={304} y={220} textAnchor="end" {...axisText}>
+          {str(props.xLabel, map ? "Longitude" : "")}
+        </SvgText>
+        {!heatmap ? (
+          <>
+            {plotTicks(minX, maxX).map((value) => (
+              <G key={value}>
+                <Line x1={x(value)} x2={x(value)} y1={30} y2={184} stroke={figureColors.faint} />
+                <SvgText x={x(value)} y={199} textAnchor="middle" {...axisText}>
+                  {tick(value)}
+                </SvgText>
+              </G>
+            ))}
+            {plotTicks(minY, maxY).map((value) => (
+              <G key={value}>
+                <Line x1={44} x2={304} y1={y(value)} y2={y(value)} stroke={figureColors.faint} />
+                <SvgText x={37} y={y(value) + 3} textAnchor="end" {...axisText}>
+                  {tick(value)}
+                </SvgText>
+              </G>
+            ))}
+            <Path d="M44 30V184H304" fill="none" stroke={figureColors.mid} />
+            {series.map((points, index) => {
+              const color = seriesColor(index);
+              return (
+                <G key={index}>
+                  {!map && props.kind !== "scatter" && points.length > 1 ? (
+                    <Polyline
+                      points={points.map((point) => `${x(point.x)},${y(point.y)}`).join(" ")}
+                      fill="none"
+                      stroke={color}
+                      strokeWidth={1.5}
+                    />
+                  ) : null}
+                  {points.map((point) => {
+                    const active = first === index && second === point.index;
+                    const cx = x(point.x);
+                    const cy = y(point.y);
+                    return (
+                      <G key={point.index}>
+                        <Circle
+                          cx={cx}
+                          cy={cy}
+                          r={active ? 6 : 3}
+                          fill={color}
+                          stroke={active ? "#fff" : "none"}
+                        />
+                        {map && labels[point.index] ? (
+                          <SvgText x={cx + 5} y={cy - 5} {...axisText}>
+                            {labels[point.index]}
+                          </SvgText>
+                        ) : null}
+                        {enabled ? (
+                          <Circle
+                            cx={cx}
+                            cy={cy}
+                            r={15}
+                            fill="transparent"
+                            onPress={() => onSelect([index, point.index])}
+                          />
+                        ) : null}
+                      </G>
+                    );
+                  })}
+                </G>
+              );
+            })}
+          </>
+        ) : (
+          entries.map(({ key: [row = 0, column = 0], value }) => {
+            const width = 260 / columnCount;
+            const height = 154 / rowCount;
+            const active = row === first && column === second;
+            const weight = max === min ? 0.7 : (value / magnitude - min) / (max - min);
+            return (
+              <Rect
+                key={`${row}:${column}`}
+                x={44 + column * width}
+                y={30 + row * height}
+                width={width}
+                height={height}
+                fill={seriesColors[1]}
+                fillOpacity={0.2 + 0.8 * weight}
+                stroke={active ? "#fff" : figureColors.card}
+                strokeWidth={active ? 2 : 1}
+                {...(enabled ? { onPress: () => onSelect([row, column]) } : {})}
+              />
+            );
+          })
+        )}
+      </Svg>
+      {legends.length ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {legends.map((name, index) => (
+            <Text key={index} color={seriesColor(index)}>
+              {name}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {selected >= 0 ? (
+        <Text accessibilityLiveRegion="polite">{entries[selected]?.label}</Text>
+      ) : null}
     </View>
   );
 }

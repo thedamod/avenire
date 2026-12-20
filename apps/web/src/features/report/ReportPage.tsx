@@ -26,6 +26,8 @@ import { toast } from "sonner";
 
 import { PageHeader } from "~/components/app";
 import { draftChat, threadChat, type ThreadChat } from "~/features/chat/chatStore";
+import { AnswerActionContext } from "~/features/chat/timeline/AnswerRegion";
+import { useAnswerHost } from "~/features/chat/useAnswerHost";
 import { ChatComposer, type ComposerSubmission } from "~/features/chat/composer/ChatComposer";
 import { scopeWith } from "~/features/chat/composer/CompactComposer";
 import { useKeyboardInset } from "~/features/chat/composer/useKeyboardInset";
@@ -132,6 +134,7 @@ function ReportWorkspace({
     cloudThreadId ? threadChat(api, cloudThreadId) : draftChat(api),
   );
   const chat = useThreadChat(entry);
+  const answerHost = useAnswerHost(entry.answerSessions, cloudThreadId);
   useEffect(() => {
     entry.hydrate().catch((cause: unknown) => toast.error(errorMessage(cause)));
   }, [entry]);
@@ -601,14 +604,16 @@ function ReportWorkspace({
                 }
               />
               <main className="relative min-h-0 flex-1" onClickCapture={onCiteClick}>
-                <MessagesTimeline
-                  rows={rows}
-                  threadKey={`report:${runId}`}
-                  bottomInset={dockHeight + keyboardInset}
-                  followSignal={followSignal}
-                  header={intro}
-                  startAtTop
-                />
+                <AnswerActionContext.Provider value={question ? null : answerHost.perform}>
+                  <MessagesTimeline
+                    rows={rows}
+                    threadKey={`report:${runId}`}
+                    bottomInset={dockHeight + keyboardInset}
+                    followSignal={followSignal}
+                    header={intro}
+                    startAtTop
+                  />
+                </AnswerActionContext.Provider>
                 <div
                   ref={dock}
                   style={{ bottom: keyboardInset }}
@@ -619,6 +624,7 @@ function ReportWorkspace({
                     className="pointer-events-auto mx-auto w-full max-w-[46rem]"
                   >
                     <ChatComposer
+                      appendDraftRef={answerHost.composer}
                       draftKey={`report:${runId}`}
                       placeholder={
                         question?.allowCustom

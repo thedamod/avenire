@@ -9,6 +9,9 @@ import {
 } from "@avenire/client-runtime/answer-ui";
 import type { AnswerUI } from "@avenire/contracts";
 import {
+  createContext,
+  memo,
+  useCallback,
   useEffect,
   useEffectEvent,
   useState,
@@ -19,14 +22,16 @@ import {
 } from "react";
 import { citationHref, citationLabel } from "../logic/citations";
 import { CitationContext } from "../markdown/Markdown";
+import { AnswerControl, list, num, str, type Dispatch } from "./AnswerControl";
+import { Chart, Diagram, Point } from "./AnswerGraphics";
+import { AnswerMedia, AnswerMarkdown, resolvedCitation } from "./AnswerContent";
 import "./answer-region.css";
 
-const str = (v: unknown) => (typeof v === "number" || typeof v === "string" ? String(v) : "");
-const num = (v: unknown, fallback = 0) =>
-  typeof v === "number" && Number.isFinite(v) ? v : fallback;
-const list = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : []);
+export const AnswerActionContext = createContext<((action: string, value: string) => void) | null>(
+  null,
+);
+
 const tick = (n: number) => Number(n.toPrecision(3)).toString();
-type Dispatch = (id: string, value?: number | boolean | string) => void;
 
 export function AnswerRegion({
   data,
@@ -45,9 +50,12 @@ export function AnswerRegion({
   );
   useSyncExternalStore(session.subscribe, session.getVersion, session.getVersion);
   const nodes = session.render(data);
-  const dispatch: Dispatch = (key, value) => {
-    session.dispatch(key, value);
-  };
+  const dispatch = useCallback<Dispatch>(
+    (key, value) => {
+      session.dispatch(key, value);
+    },
+    [session],
+  );
   if (!nodes?.length)
     return (
       <p className="text-sm text-foreground-soft">
@@ -63,7 +71,13 @@ export function AnswerRegion({
   );
 }
 
-function Element({ node, dispatch }: { node: RenderNode; dispatch: Dispatch }) {
+const Element = memo(function Element({
+  node,
+  dispatch,
+}: {
+  node: RenderNode;
+  dispatch: Dispatch;
+}) {
   const { type, props: p, children, id } = node;
   const label = str(p.label);
   const value = str(p.value);
@@ -74,6 +88,64 @@ function Element({ node, dispatch }: { node: RenderNode; dispatch: Dispatch }) {
     case "Stack":
     case "Row":
       return <div className={type === "Row" ? "ar-row" : "ar-stack"}>{nested}</div>;
+    case "For":
+      return nested;
+    case "Grid":
+      return (
+        <div
+          className="ar-grid"
+          style={{
+            gridTemplateColumns: `repeat(${Math.max(1, Math.min(6, Math.floor(num(p.columns, 2))))}, minmax(0, 1fr))`,
+          }}
+        >
+          {nested}
+        </div>
+      );
+    case "Box":
+      return <div className="ar-box">{nested}</div>;
+    case "Overlay":
+      return <div className="ar-overlay">{nested}</div>;
+    case "Disclosure":
+    case "Hint":
+      return (
+        <details>
+          <summary>{label || (type === "Hint" ? "Hint" : "Details")}</summary>
+          {value}
+          {nested}
+        </details>
+      );
+    case "RichText":
+    case "Math":
+      return <AnswerMarkdown text={value} math={type === "Math"} />;
+    case "Badge":
+      return <span className="ar-badge">{value}</span>;
+    case "Highlight":
+      return (
+        <mark>
+          {value}
+          {nested}
+        </mark>
+      );
+    case "Input":
+    case "NumberInput":
+    case "Stepper":
+    case "Range":
+    case "Select":
+      return <AnswerControl node={node} dispatch={dispatch} />;
+    case "Chart":
+    case "Map":
+      return <Chart node={node} dispatch={dispatch} />;
+    case "Action":
+      return <Action node={node} />;
+    case "Image":
+    case "Audio":
+      return <AnswerMedia node={node} />;
+    case "Gallery":
+      return (
+        <div className="ar-gallery" role="group" aria-label={label || "Gallery"}>
+          {nested}
+        </div>
+      );
     case "Divider":
       return <hr />;
     case "Text":
@@ -110,6 +182,7 @@ function Element({ node, dispatch }: { node: RenderNode; dispatch: Dispatch }) {
         </label>
       );
     case "Toggle":
+    case "Checkbox":
       return (
         <label className="ar-toggle">
           <input
@@ -172,20 +245,19 @@ function Element({ node, dispatch }: { node: RenderNode; dispatch: Dispatch }) {
     case "Plot":
       return <Plot p={p} />;
     case "Diagram":
+      return <Diagram p={p}>{nested}</Diagram>;
+    case "Point":
+      return <Point node={node} dispatch={dispatch} />;
+    case "Group":
       return (
-        <svg
-          role="img"
-          aria-label={label || "Diagram"}
-          viewBox={`0 0 ${Math.max(1, num(p.width, 600))} ${Math.max(1, num(p.height, 240))}`}
-          stroke="currentColor"
-          fill="none"
-        >
+        <g transform={str(p.transform)} opacity={num(p.opacity, 1)}>
           {nested}
-        </svg>
+        </g>
       );
     case "Circle":
       return (
         <circle
+          opacity={num(p.opacity, 1)}
           cx={num(p.cx)}
           cy={num(p.cy)}
           r={Math.max(0, num(p.r))}
@@ -193,15 +265,29 @@ function Element({ node, dispatch }: { node: RenderNode; dispatch: Dispatch }) {
         />
       );
     case "Line":
-      return <line x1={num(p.x1)} y1={num(p.y1)} x2={num(p.x2)} y2={num(p.y2)} />;
+      return (
+        <line
+          opacity={num(p.opacity, 1)}
+          x1={num(p.x1)}
+          y1={num(p.y1)}
+          x2={num(p.x2)}
+          y2={num(p.y2)}
+        />
+      );
     case "Label":
       return (
-        <text x={num(p.x)} y={num(p.y)} stroke="none" fill="currentColor">
+        <text
+          opacity={num(p.opacity, 1)}
+          x={num(p.x)}
+          y={num(p.y)}
+          stroke="none"
+          fill="currentColor"
+        >
           {value}
         </text>
       );
     case "Path":
-      return <path d={str(p.d)} />;
+      return <path opacity={num(p.opacity, 1)} d={str(p.d)} />;
     case "Source":
       return <Source p={p} />;
     case "BarChart": {
@@ -244,25 +330,26 @@ function Element({ node, dispatch }: { node: RenderNode; dispatch: Dispatch }) {
       );
     }
   }
+});
+
+function Action({ node }: { node: RenderNode }) {
+  const perform = useContext(AnswerActionContext);
+  const action = str(node.props.action);
+  const value = node.props.value;
+  if (!["ask", "save", "insert", "compare"].includes(action) || typeof value !== "string")
+    return null;
+  return (
+    <button type="button" disabled={!perform} onClick={() => perform?.(action, value)}>
+      {str(node.props.label) || action}
+    </button>
+  );
 }
 
 function Source({ p }: { p: RenderNode["props"] }) {
-  const chunk = str(p.chunkId),
-    label = str(p.label),
-    fileId = str(p.resolvedFileId);
-  const page = Number(str(p.resolvedPage));
-  const citation =
-    useContext(CitationContext).get(chunk) ??
-    (p.sourceStatus === "resolved" && fileId && chunk
-      ? {
-          chunkId: chunk,
-          fileId,
-          title: str(p.resolvedTitle) || "Source",
-          page: Number.isSafeInteger(page) && page > 0 ? page : null,
-          startSec: null,
-          slide: null,
-        }
-      : null);
+  const chunk = str(p.chunkId);
+  const label = str(p.label);
+  const known = useContext(CitationContext).get(chunk);
+  const citation = resolvedCitation(p) ?? known;
   return citation ? (
     <a className="ruth-cite" href={citationHref(citation)}>
       {label || citationLabel(citation)}
@@ -299,9 +386,19 @@ function Plot({ p }: { p: RenderNode["props"] }) {
   const peak = points.reduce((best, next) => (next[1] > best[1] ? next : best));
   const xlabel = str(p.xLabel),
     ylabel = str(p.yLabel);
+  const verticalTicks = plotTicks(bottom, top);
+  // Leave room for the minus sign on narrow layouts, where the axis text grows.
+  const leftPad = Math.max(0, ...verticalTicks.map((v) => tick(v).length * 13 - 34));
+  const rightPad = Math.max(0, tick(right).length * 7 - 30);
   const caption = str(p.label) || [ylabel, xlabel].filter(Boolean).join(" by ") || "Line plot";
   return (
-    <svg className="ar-plot" viewBox="0 -3 640 285" role="img" aria-label={caption}>
+    <svg
+      className="ar-plot"
+      viewBox={`${-leftPad} -3 ${640 + leftPad + rightPad} 285`}
+      opacity={num(p.opacity, 1)}
+      role="img"
+      aria-label={caption}
+    >
       <defs>
         <clipPath id={clip}>
           <rect x="47" y="36" width="562" height="183" />
@@ -321,7 +418,7 @@ function Plot({ p }: { p: RenderNode["props"] }) {
           </text>
         </g>
       ))}
-      {plotTicks(bottom, top).map((v) => (
+      {verticalTicks.map((v) => (
         <g key={v}>
           <line x1="48" x2="608" y1={y(v)} y2={y(v)} />
           <text x="37" y={y(v) + 4} textAnchor="end">

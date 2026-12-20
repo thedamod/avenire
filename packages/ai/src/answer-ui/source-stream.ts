@@ -1,7 +1,7 @@
-import { AnswerUI } from "@avenire/contracts";
+import { AnswerUI, type AnswerNode } from "@avenire/contracts";
 import type { UIMessageChunk } from "ai";
 import * as Schema from "effect/Schema";
-import type { ResolveAnswerSource, ResolvedAnswerSource } from "./source-lookup.ts";
+import type { ResolveAnswerSource, ResolvedAnswerSource, ResourceKind } from "./source-lookup.ts";
 
 const isAnswerUI = Schema.is(AnswerUI);
 const MAX_QUERIES = 4;
@@ -23,7 +23,14 @@ interface Region {
 const sourceQuery = (value: unknown) =>
   typeof value === "string" ? value.trim().replace(/\s+/gu, " ").slice(0, 256) : "";
 
-/** Resolve Source nodes independently of model output, preserving node and region identity. */
+function requestFor(node: AnswerNode) {
+  const kind = node.type;
+  if (kind !== "Source" && kind !== "Image" && kind !== "Audio") return undefined;
+  const text = sourceQuery(node.props.query);
+  return { kind, text, key: JSON.stringify([kind, text]) };
+}
+
+/** Resolve Source and media nodes independently of model output, preserving node and region identity. */
 export function enrichAnswerUISources(
   stream: ReadableStream<UIMessageChunk>,
   resolve: ResolveAnswerSource,
@@ -41,11 +48,11 @@ export function enrichAnswerUISources(
     start(controller) {
       const emit = (region: Region) => {
         const nodes = region.snapshot.nodes.map((node) => {
-          if (node.type !== "Source") return node;
-          const { query, ...props } = node.props;
-          const text = sourceQuery(query);
-          if (!text) return { ...node, props };
-          const lookup = lookups.get(text);
+          const request = requestFor(node);
+          if (!request) return node;
+          const { query: _query, ...props } = node.props;
+          if (!request.text && request.kind === "Source") return { ...node, props };
+          const lookup = lookups.get(request.key);
           const source = lookup?.source;
           return {
             ...node,
@@ -57,6 +64,10 @@ export function enrichAnswerUISources(
                     chunkId: source.chunkId,
                     resolvedFileId: source.fileId,
                     resolvedTitle: source.title,
+                    ...(source.kind ? { resolvedKind: source.kind } : {}),
+                    ...(source.startSec === undefined
+                      ? {}
+                      : { resolvedStartSec: String(source.startSec) }),
                     ...(source.page === undefined ? {} : { resolvedPage: String(source.page) }),
                   }
                 : {}),
@@ -70,7 +81,7 @@ export function enrichAnswerUISources(
         });
       };
 
-      const startLookup = (query: string) => {
+      const startLookup = (query: string, text: string, kind: ResourceKind) => {
         if (lookups.has(query) || lookups.size >= MAX_QUERIES) return;
         const abort = new AbortController();
         const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
@@ -81,7 +92,11 @@ export function enrichAnswerUISources(
         });
         lookup.settled = Promise.race([
           Promise.resolve().then(() =>
-            abort.signal.aborted ? undefined : resolve(query, abort.signal),
+            abort.signal.aborted
+              ? undefined
+              : kind === "Source"
+                ? resolve(text, abort.signal)
+                : resolve(text, abort.signal, kind),
           ),
           deadline,
         ])
@@ -109,14 +124,13 @@ export function enrichAnswerUISources(
             if (value.type === "data-answer-ui" && isAnswerUI(value.data)) {
               const snapshot = value.data;
               const existing = regions.get(snapshot.regionId);
-              const queries = new Set(
-                snapshot.nodes
-                  .flatMap((node) =>
-                    node.type === "Source" ? [sourceQuery(node.props.query)] : [],
-                  )
-                  .filter(Boolean),
-              );
-              for (const query of queries) startLookup(query);
+              const queries = new Set<string>();
+              for (const node of snapshot.nodes) {
+                const request = requestFor(node);
+                if (!request?.text) continue;
+                queries.add(request.key);
+                startLookup(request.key, request.text, request.kind);
+              }
               const region = {
                 snapshot,
                 revision: existing?.revision ?? snapshot.revision,
@@ -150,4 +164,40 @@ export function enrichAnswerUISources(
       await reader.cancel(reason);
     },
   });
+}
+
+/** Cloud finalization uses the same scoped lookup and freezes only the final revisions. */
+export async function resolveReportFigures(
+  regions: readonly { type: "data-answer-ui"; data: AnswerUI; id?: string }[],
+  resolve: ResolveAnswerSource,
+  signal?: AbortSignal,
+) {
+  const latest = new Map<string, AnswerUI>();
+  const stream = enrichAnswerUISources(
+    new ReadableStream<UIMessageChunk>({
+      start(controller) {
+        for (const region of regions) controller.enqueue(region);
+        controller.close();
+      },
+    }),
+    resolve,
+  );
+  const reader = stream.getReader();
+  const abort = () => {
+    void reader.cancel();
+  };
+  signal?.addEventListener("abort", abort, { once: true });
+  try {
+    if (signal?.aborted) abort();
+    while (!signal?.aborted) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value.type === "data-answer-ui" && isAnswerUI(value.data))
+        latest.set(value.data.regionId, value.data);
+    }
+  } finally {
+    signal?.removeEventListener("abort", abort);
+    reader.releaseLock();
+  }
+  return latest;
 }

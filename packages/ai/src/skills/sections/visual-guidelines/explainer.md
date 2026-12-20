@@ -5,6 +5,24 @@ description: Explain concepts with crafted interactive figures: direct physical 
 
 # Interactive explainer
 
+When the system supplies native UI instructions, put an editable input near the claim it tests. Use a Diagram with a Point for direct manipulation or a Hint for a worked step. Add later calculations after the first control so the student can interact while you continue writing. For example, bind a slider and an equation to the same variable.
+
+```jsx
+<UI label="Circle area" fallback="At a radius of 2 cm the area is about 12.57 cm².">
+:::js
+const [r,setR] = useState(2)
+:::
+<Slider label="Radius" unit="cm" min={1} max={8} step={0.1} value={r} onChange={setR} />
+:::js
+const area = Math.PI * r * r
+:::
+<Metric label="Area" value={area.toFixed(2)} unit="cm²" />
+<Hint label="Try doubling the radius"><Text value="The area becomes four times as large." /></Hint>
+</UI>
+```
+
+Continue to use the widget workflow for constructions requiring detailed mechanics, browser APIs or large datasets.
+
 Choose the representation that makes the causal relationship easiest to understand. Load `style` for tokens, `mechanism` for real machines and constructed assemblies, and `kit-api` for signatures you need. Keep the explanation in chat and let the widget demonstrate it. Preserve the physical construction and detail of a machine even when its controls and surrounding prose are minimal.
 
 ## Choose the explanation before drawing

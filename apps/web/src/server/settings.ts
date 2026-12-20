@@ -231,6 +231,7 @@ export const SettingsLive = Layer.effect(
             onboardingCompletedAt: profile.onboardingCompletedAt?.toISOString() ?? null,
             settings: preferences,
             account: {
+              userId: viewer.id,
               name: profile.name,
               email: profile.email,
               image: profile.image,

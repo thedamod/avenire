@@ -8,6 +8,8 @@ import * as Schema from "effect/Schema";
 export const ClockTime = Schema.String.check(Schema.isPattern(/^([01]\d|2[0-3]):[0-5]\d$/));
 
 export const UserSettings = Schema.Struct({
+  /** Prefer concise text in future turns. Existing interactive answers stay usable. */
+  simpleAnswers: Schema.optionalKey(Schema.Boolean),
   studyDescription: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
   materialSources: Schema.optionalKey(
     Schema.Array(Schema.Literals(["lms", "pdf", "youtube", "notes", "other"])),
@@ -35,6 +37,7 @@ export const UserSettings = Schema.Struct({
 export type UserSettings = typeof UserSettings.Type;
 
 export const UserSettingsPatch = Schema.Struct({
+  simpleAnswers: UserSettings.fields.simpleAnswers,
   studyDescription: UserSettings.fields.studyDescription,
   materialSources: UserSettings.fields.materialSources,
   resultsReadyBy: Schema.optionalKey(ClockTime),
@@ -81,6 +84,7 @@ export const AccountSession = Schema.Struct({
 export type AccountSession = typeof AccountSession.Type;
 
 export const Account = Schema.Struct({
+  userId: Schema.optionalKey(Schema.String),
   name: Schema.String,
   email: Schema.String,
   image: Schema.NullOr(Schema.String),

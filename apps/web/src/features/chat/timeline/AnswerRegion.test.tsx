@@ -4,7 +4,7 @@ import type { AnswerUI } from "@avenire/contracts";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { AnswerRegion } from "./AnswerRegion";
+import { AnswerActionContext, AnswerRegion } from "./AnswerRegion";
 
 const partial: AnswerUI = {
   version: 1,
@@ -33,14 +33,22 @@ const partial: AnswerUI = {
     },
   ],
 };
-function fixture() {
+function fixture(perform: ((action: string, value: string) => void) | null = null) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const el = document.createElement("div");
   document.body.appendChild(el);
   const sessions = new AnswerSessions();
   const root = createRoot(el);
   const render = (data: AnswerUI | null) =>
-    act(() => root.render(data && <AnswerRegion data={data} id="m:a" sessions={sessions} />));
+    act(() =>
+      root.render(
+        data && (
+          <AnswerActionContext.Provider value={perform}>
+            <AnswerRegion data={data} id="m:a" sessions={sessions} />
+          </AnswerActionContext.Provider>
+        ),
+      ),
+    );
   return { el, render, close: () => act(() => root.unmount()) };
 }
 afterEach(() => {
@@ -244,4 +252,274 @@ it("requires a gesture to play, bounds the rate and stops when paused or unmount
     close();
     vi.useRealTimers();
   }
+});
+
+it("updates linked state from range, select, checkbox, and stepper gestures", () => {
+  const { el, render, close } = fixture();
+  render({
+    ...partial,
+    js: "const [range,setRange]=useState([2,8]); const [option,setOption]=useState(0); const [enabled,setEnabled]=useState(false); const [count,setCount]=useState(0)",
+    nodes: [
+      {
+        id: "range",
+        parent: null,
+        type: "Range",
+        props: { label: "Window", value: { expr: "range" }, onChange: { expr: "setRange" } },
+      },
+      {
+        id: "select",
+        parent: null,
+        type: "Select",
+        props: {
+          label: "Series",
+          options: { expr: '["A","B"]' },
+          value: { expr: "option" },
+          onChange: { expr: "setOption" },
+        },
+      },
+      {
+        id: "enabled",
+        parent: null,
+        type: "Checkbox",
+        props: { label: "Include", value: { expr: "enabled" }, onChange: { expr: "setEnabled" } },
+      },
+      {
+        id: "count",
+        parent: null,
+        type: "Stepper",
+        props: { label: "Count", value: { expr: "count" }, onChange: { expr: "setCount" } },
+      },
+      {
+        id: "value",
+        parent: null,
+        type: "Text",
+        props: { value: { expr: 'range[0]+","+range[1]+","+option+","+enabled+","+count' } },
+      },
+    ],
+  });
+  const low = el.querySelector<HTMLInputElement>('input[type="range"]')!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(low, "3");
+    low.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  act(() => {
+    const select = el.querySelector("select")!;
+    select.value = "1";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  act(() => el.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+  act(() => el.querySelector<HTMLButtonElement>('button[aria-label="Increase Count"]')!.click());
+  expect(el.textContent).toContain("3,8,1,true,1");
+  close();
+});
+
+it("selects chart cells with native buttons and moves diagram points with arrow keys", () => {
+  const { el, render, close } = fixture();
+  render({
+    ...partial,
+    js: "const [cell,setCell]=useState([0,0]); const [point,setPoint]=useState([80,40])",
+    nodes: [
+      {
+        id: "chart",
+        parent: null,
+        type: "Chart",
+        props: {
+          kind: "heatmap",
+          values: { expr: "[[3,5],[7,9]]" },
+          value: { expr: "cell" },
+          onChange: { expr: "setCell" },
+        },
+      },
+      { id: "diagram", parent: null, type: "Diagram", props: { zoomable: { expr: "true" } } },
+      {
+        id: "group",
+        parent: "diagram",
+        type: "Group",
+        props: { transform: "translate(10 0)", opacity: { expr: "0.18" } },
+      },
+      {
+        id: "grid",
+        parent: "group",
+        type: "Line",
+        props: { x2: { expr: "100" }, opacity: { expr: "0.18" } },
+      },
+      {
+        id: "point",
+        parent: "group",
+        type: "Point",
+        props: {
+          label: "Center",
+          x: { expr: "point[0]" },
+          y: { expr: "point[1]" },
+          onChange: { expr: "setPoint" },
+        },
+      },
+      {
+        id: "value",
+        parent: null,
+        type: "Text",
+        props: { value: { expr: 'cell[0]+","+cell[1]+","+point[0]+","+point[1]' } },
+      },
+    ],
+  });
+  const chart = el.querySelector(".ar-chart")!;
+  expect(chart.querySelector("rect title")?.textContent).toBe("Row 1, column 1: 3");
+  act(() => chart.querySelector("summary")!.click());
+  const cell = chart.querySelectorAll("button")[3]!;
+  act(() => cell.click());
+  expect(cell.getAttribute("aria-pressed")).toBe("true");
+  const point = el.querySelector<SVGGElement>('[aria-label="Center, x 80, y 40"]')!;
+  act(() =>
+    point.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })),
+  );
+  expect(el.textContent).toContain("1,1,81,40");
+  expect(el.querySelector('[aria-label="Center, x 81, y 40"]')).toBe(point);
+  const capture = vi.fn();
+  Object.assign(point, {
+    setPointerCapture: capture,
+    hasPointerCapture: () => true,
+    getScreenCTM: () => new DOMMatrix().translate(10, 25).scale(2),
+  });
+  act(() => {
+    point.dispatchEvent(
+      new PointerEvent("pointerdown", { pointerId: 1, button: 0, bubbles: true }),
+    );
+    point.dispatchEvent(
+      new PointerEvent("pointermove", { pointerId: 1, clientX: 70, clientY: 105, bubbles: true }),
+    );
+  });
+  expect(capture).toHaveBeenCalledWith(1);
+  expect(el.querySelector('[aria-label="Center, x 30, y 40"]')).toBe(point);
+
+  const diagram = el.querySelector(".ar-diagram svg")!;
+  const bounds = diagram.getAttribute("viewBox");
+  act(() => el.querySelector<HTMLButtonElement>('[aria-label="Zoom in"]')!.click());
+  expect(diagram.getAttribute("viewBox")).not.toBe(bounds);
+  expect(diagram.querySelector('[transform="translate(10 0)"]')?.getAttribute("opacity")).toBe(
+    "0.18",
+  );
+  expect(diagram.querySelector("line")?.getAttribute("opacity")).toBe("0.18");
+  const position = () => diagram.getAttribute("viewBox")!.split(" ").map(Number);
+  const [centerX, centerY] = position();
+  for (let i = 0; i < 10; i++) {
+    act(() =>
+      diagram.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })),
+    );
+  }
+  expect(position()).toEqual([200, centerY, 400, 160]);
+  const panCapture = vi.fn();
+  Object.assign(diagram, { setPointerCapture: panCapture, getScreenCTM: () => new DOMMatrix() });
+  act(() =>
+    point.dispatchEvent(
+      new PointerEvent("pointerdown", { pointerId: 2, button: 0, bubbles: true }),
+    ),
+  );
+  expect(panCapture).not.toHaveBeenCalled();
+  act(() => {
+    diagram.dispatchEvent(
+      new PointerEvent("pointerdown", { pointerId: 3, button: 0, bubbles: true }),
+    );
+    diagram.dispatchEvent(
+      new PointerEvent("pointermove", { pointerId: 3, clientX: 500, clientY: 500, bubbles: true }),
+    );
+  });
+  expect(panCapture).toHaveBeenCalledWith(3);
+  expect(position()).toEqual([0, 0, 400, 160]);
+  act(() =>
+    Array.from(el.querySelectorAll("button"))
+      .find((button) => button.textContent === "Reset zoom")!
+      .click(),
+  );
+  expect(diagram.getAttribute("viewBox")).toBe(bounds);
+  act(() => el.querySelector<HTMLButtonElement>('[aria-label="Zoom in"]')!.click());
+  expect(position()).toEqual([centerX, centerY, 400, 160]);
+
+  close();
+});
+
+it("renders rich text inertly, resolves timestamps, and invokes actions only on explicit clicks", () => {
+  const perform = vi.fn();
+  const { el, render, close } = fixture(perform);
+  render({
+    ...partial,
+    nodes: [
+      {
+        id: "text",
+        parent: null,
+        type: "RichText",
+        props: {
+          value:
+            "**Review** [site](https://example.org) ![example](https://example.org/image) <img src=x>",
+        },
+      },
+      {
+        id: "audio",
+        parent: null,
+        type: "Audio",
+        props: { label: "Talk", query: "https://example.org" },
+      },
+      {
+        id: "source",
+        parent: null,
+        type: "Source",
+        props: { sourceStatus: "resolved", resolvedFileId: "lecture", resolvedStartSec: "71.9" },
+      },
+      {
+        id: "action",
+        parent: null,
+        type: "Action",
+        props: { action: "ask", label: "Explain", value: "Explain the example." },
+      },
+    ],
+  });
+  expect(el.querySelector("strong")?.textContent).toBe("Review");
+  expect(el.querySelector("img, audio")).toBeNull();
+  expect(Array.from(el.querySelectorAll("a"), (a) => a.getAttribute("href"))).toEqual([
+    "/sources/lecture?t=71",
+  ]);
+  expect(perform).not.toHaveBeenCalled();
+  act(() => el.querySelector("button")!.click());
+  expect(perform).toHaveBeenCalledExactlyOnceWith("ask", "Explain the example.");
+  close();
+});
+
+it("keeps text and numeric inputs linked while editing an incomplete number", () => {
+  const { el, render, close } = fixture();
+  render({
+    ...partial,
+    js: 'const [name,setName]=useState("First"); const [mass,setMass]=useState(12)',
+    nodes: [
+      {
+        id: "input",
+        parent: null,
+        type: "Input",
+        props: { label: "Name", value: { expr: "name" }, onChange: { expr: "setName" } },
+      },
+      {
+        id: "number",
+        parent: null,
+        type: "NumberInput",
+        props: {
+          label: "Mass",
+          min: { expr: "10" },
+          value: { expr: "mass" },
+          onChange: { expr: "setMass" },
+        },
+      },
+      { id: "value", parent: null, type: "Text", props: { value: { expr: 'name+": "+mass' } } },
+    ],
+  });
+  const [name, number] = el.querySelectorAll("input");
+  const change = (input: HTMLInputElement, value: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  change(name!, "Second");
+  change(number!, "2");
+  expect(number?.value).toBe("2");
+  expect(el.textContent).toContain("Second: 12");
+  change(number!, "21");
+  expect(el.textContent).toContain("Second: 21");
+  close();
 });
