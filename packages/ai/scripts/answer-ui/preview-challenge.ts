@@ -14,6 +14,7 @@ const width = Number(process.argv[3] ?? 736);
 if (!Number.isInteger(width) || width < 240 || width > 1600)
   throw new Error("Choose a width between 240 and 1600.");
 const appearance = process.argv[4] === "light" ? "light" : "dark";
+const requireWebGL = process.argv.includes("--require-webgl");
 const output = resolve(dir, `${appearance}-${width}`);
 const html = await readFile(resolve(dir, "widget.html"), "utf8");
 const runner = createLocalRunner(
@@ -35,6 +36,7 @@ const report = await runner(
   {
     width,
     appearance,
+    requireWebGL,
     tokens: WIDGET_THEME_TOKENS[appearance],
     document: (origin) =>
       Effect.runPromise(wrapWidget(ctx, { title: "Preview", html }, origin, appearance)),
@@ -57,6 +59,7 @@ process.stdout.write(
     ok: report.ok,
     width,
     appearance,
+    rendering: report.rendering,
     summary: report.summary,
     errors: report.errors.slice(0, 2),
     actions: report.interactions.length,

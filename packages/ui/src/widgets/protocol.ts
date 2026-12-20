@@ -53,7 +53,8 @@ function kitsSource(origin?: string): string {
 }
 
 function contentPolicy(kitsOrigin?: string): string {
-  return `default-src 'none'; script-src 'unsafe-inline'${kitsSource(kitsOrigin)}; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'`;
+  const kits = kitsSource(kitsOrigin);
+  return `default-src 'none'; script-src 'unsafe-inline'${kits}; style-src 'unsafe-inline'${kits ? kits + "iso.css" : ""}; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'`;
 }
 
 export function WIDGET_RESPONSE_CSP(options: {

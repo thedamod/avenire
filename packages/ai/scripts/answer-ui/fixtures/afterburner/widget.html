@@ -1,0 +1,168 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<link rel="stylesheet" href="/kits/iso.css">
+<style>
+body{margin:0;background:var(--figure-page);color:var(--figure-text);font:14px system-ui}
+figure{margin:0;padding:0 4px 12px}.stage{position:relative;aspect-ratio:720/278}
+.stage>*{position:absolute;inset:0;width:100%;height:100%}
+svg{overflow:visible}svg path,svg polygon,svg circle{vector-effect:non-scaling-stroke}
+svg text{font:16px system-ui;fill:var(--figure-strong)}
+@media(max-width:480px){svg text{font-size:22px}}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;justify-content:space-between}
+label{display:flex;align-items:center;gap:8px;color:var(--figure-strong)}input{width:clamp(92px,22vw,160px);accent-color:var(--figure-lit)}
+button{background:var(--figure-card);color:var(--figure-strong);border:1px solid var(--figure-mid);padding:5px 9px}
+:focus-visible{outline:2px solid var(--figure-hi);outline-offset:3px}
+output{font:12px var(--figure-mono);color:var(--figure-strong)}figcaption{margin-top:8px;font-size:12px}
+</style>
+<figure class="iso" aria-label="Working cutaway of an afterburner">
+<div class="stage"><svg id="back" viewBox="0 0 720 278" aria-hidden="true"></svg><canvas id="fire" aria-hidden="true"></canvas><svg id="front" viewBox="0 0 720 278" aria-hidden="true"></svg></div>
+<div class="controls"><label for="fuel">Reheat fuel <input id="fuel" type="range" min="0" max="100" value="72"></label><button id="pause" type="button">Pause</button><output id="status" aria-live="polite"></output></div>
+<figcaption>Drag fuel to zero for dry operation. Warm volume shows the second burn. Nozzle motion and thrust are illustrative.</figcaption>
+</figure>
+<script type="module">
+import {glLayer, GLSL_COMBUSTION} from '/kits/iso-gl.js'
+const back=document.querySelector('#back'), front=document.querySelector('#front')
+const fuel=document.querySelector('#fuel'), pause=document.querySelector('#pause'), status=document.querySelector('#status')
+const phase=level=>({level, throat:32*Math.sqrt(1+.45*level), thrust:100*Math.sqrt(1+.78*level)})
+const rad=Math.PI/180
+const point=(x,r,a)=>[x+.33*r*Math.cos(a*rad),125+.94*r*Math.sin(a*rad)+.30*r*Math.cos(a*rad)]
+const coord=p=>p.map(n=>n.toFixed(2)).join(',')
+const token=name=>'var(--figure-'+name+')'
+function shape(points,fill='none',stroke='mid',close=true){
+ return '<path d="M'+points.map(coord).join('L')+(close?'Z':'')+'" fill="'+(fill==='none'?fill:token(fill))+'" stroke="'+token(stroke)+'" stroke-width=".65"/>'
+}
+function shell(x,r,y,s,a,b,fill,stroke='mid'){
+ const count=Math.max(1,Math.ceil((b-a)/6)), angles=Array.from({length:count+1},(_,i)=>a+(b-a)*i/count)
+ return shape(angles.map(t=>point(x,r,t)).concat(angles.reverse().map(t=>point(y,s,t))),fill,stroke)
+}
+function band(x,y,r,a,b){
+ const tones=['shade-0','shade-1','shade-2','shade-3','lit-shade','top']
+ let html=''
+ for(let t=a;t<b;t+=15){
+  const facing=(Math.cos((t+7.5+130)*rad)+1)/2
+  html+=shell(x,r,y,r,t,Math.min(t+15,b),tones[Math.round(5*facing)],'faint')
+ }
+ return html
+}
+function dot(x,r,a,size=1.4,fill='dot'){
+ const [cx,cy]=point(x,r,a)
+ return '<circle cx="'+cx+'" cy="'+cy+'" r="'+size+'" fill="'+token(fill)+'"/>'
+}
+function callout(label,x,y,part,r,a){
+ const p=point(part,r,a)
+ return shape([[x,y+(y<125?7:-18)],[x,p[1]],[p[0],p[1]]],'none','mid',false)+dot(part,r,a,2,'hi')+'<text x="'+x+'" y="'+y+'" text-anchor="middle">'+label+'</text>'
+}
+function saddle(x){
+ return shape([[x-32,225],[x+33,225],[x+51,235],[x-14,235]],'shade-3')
+ +shape([[x-14,235],[x+51,235],[x+51,242],[x-14,242]],'shade-1')
+ +shape([[x-32,225],[x-14,235],[x-14,242],[x-32,232]],'shade-0')
+ +shape([[x-20,169],[x+10,170],[x+27,226],[x-25,226]],'shade-3')
+ +shape([[x+10,170],[x+21,165],[x+40,227],[x+27,226]],'shade-1')
+}
+let behind='<defs><filter id="shadow"><feGaussianBlur stdDeviation="5"/></filter></defs><ellipse cx="341" cy="238" rx="243" ry="9" fill="var(--figure-halo)" opacity="var(--figure-halo-opacity)" filter="url(#shadow)"/>'
+behind+=saddle(162)+saddle(445)+band(106,505,51,105,270)
+for(let x=242;x<505;x+=28) behind+=band(x,x+3,52,105,270)
+for(let x=247;x<498;x+=12) for(let a=121;a<269;a+=16) behind+=dot(x,50,a,1,'lo')
+behind+=band(196,204,59,107,274)+band(494,508,58,105,275)
+const blade=(x,r,a)=>shape([point(x-5,13,a),point(x+3,r,a+14),point(x+12,r-2,a+21),point(x+6,13,a+8)],'lit-shade','lo')
+let machinery=''
+for(let a=0;a<360;a+=15) machinery+=blade(139,45,a)
+for(let a=0;a<360;a+=20) machinery+=blade(166,46,a)
+machinery+=band(123,183,14,0,360)+band(105,127,54,0,360)+band(103,112,59,0,360)
+for(let a=0;a<360;a+=20) machinery+=dot(108,57,a,1.5)
+for(const a of [140,190,240,293,344,38,84]){
+ machinery+=shell(213,46,219,16,a-3,a+3,'lit-shade','hi')
+ for(const r of [21,27,33,39]) machinery+=dot(218,r,a,1.15,'hi')
+}
+machinery+=band(209,213,49,105,271)
+for(let a=0;a<360;a+=18){
+ machinery+=shell(245,32,254,31,a,a+18,'shade-3','lo')
+ machinery+=shell(245,35,254,36,a,a+18,'lit-shade','mid')
+}
+for(const a of [140,200,260,322,24,84]) machinery+=shell(249,49,253,34,a-3,a+3,'shade-3','mid')
+let foreground=band(128,198,51,37,100)+band(198,505,51,39,105)
+for(let x=258;x<495;x+=28) foreground+=band(x,x+3,52,39,105)
+foreground+=shell(201,51,505,51,39,42,'lit-shade','hi')+shell(201,51,505,51,266,271,'lit-shade','hi')
+for(const x of [126,195,232,489,505]){
+ foreground+=band(x,x+6,56,39,104)
+ for(let a=46;a<104;a+=14) foreground+=dot(x+3,56,a)
+}
+foreground+=callout('Turbine exit',136,35,172,48,274)
+foreground+=callout('Fuel spray',238,67,216,39,241)
+foreground+=callout('Flameholder',296,211,251,34,51)
+foreground+=callout('Variable nozzle',550,34,542,46,270)
+function petals(throat,from,to){
+ let html=''
+ for(let a=from;a<to;a+=15){
+  html+=shell(504,51,560,throat,a,a+15,a%30?'shade-2':'shade-3')
+  html+=shell(560,throat,600,throat+7,a,a+15,a%30?'shade-1':'shade-2')
+  html+=shell(599,throat+7,603,throat+7,a,a+15,'lit-shade')
+  const angle=a+7.5
+  html+=shape([point(510,54,angle),point(545,throat+9,angle)],'none','hi',false)+dot(510,54,angle)+dot(545,throat+9,angle)
+ }
+ return html
+}
+const fragment=`
+uniform float uFuel;
+uniform float uThroat;
+uniform float uLight;
+${GLSL_COMBUSTION}
+void main(){
+ vec2 pixel=viewOf(gl_FragCoord.xy);
+ vec4 sum=vec4(0.);
+ if(pixel.x>246. && pixel.x<684. && abs(pixel.y-125.)<58. && uFuel>.001){
+  float endpoint=604.+72.*uFuel;
+  for(int i=0;i<32;i++){
+   float d=51.-(float(i)+.5)*3.1875;
+   float x=pixel.x-.33*d;
+   float h=(pixel.y-125.-.30*d)/.94;
+   float cavity=x<504.?48.:x<560.?mix(48.,uThroat-1.,(x-504.)/56.):uThroat-1.+.175*(x-560.);
+   if(length(vec2(h,d))>cavity)continue;
+   float spread=38.+7.*uFuel;
+   float flameRadius=min(cavity,spread)*( .68+.32*smoothstep(250.,330.,x));
+   vec4 gas=combustionSample(vec3((x-253.)/(endpoint-253.),h/flameRadius,d/flameRadius),uTime,uFuel);
+   float a=1.-exp(-gas.a*.12);
+   vec3 rgb=mix(gas.rgb,gas.rgb*vec3(.92,.67,.58),uLight);
+   sum+=vec4(rgb*a,a)*(1.-sum.a);
+  }
+ }
+ gl_FragColor=sum;
+}`
+const layer=glLayer({canvas:document.querySelector('#fire'),fragment,view:[720,278],camera:{origin:[0,0],cam:[0,1,0,1],k:1},uniforms:['uFuel','uThroat','uLight']})
+let model, time=.85, last=0, frame=0, visible=true
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+let running=!reduced.matches
+const label=()=>{pause.textContent=running?'Pause':'Play'}
+function draw(){
+ const figure=getComputedStyle(document.querySelector('figure'))
+ const light=figure.getPropertyValue('--figure-page').trim().toLowerCase()==='#f2f2ef'
+ layer?.draw({uFuel:model.level,uThroat:model.throat,uLight:Number(light)},time)
+}
+function update(){
+ model=phase(Number(fuel.value)/100)
+ back.innerHTML=behind+petals(model.throat,105,285)
+ front.innerHTML=machinery+petals(model.throat,-75,105)+foreground+
+ '<text x="676" y="193" text-anchor="end">Exhaust →</text>'
+ status.textContent=(model.level===0?'DRY':'REHEAT')+' · thrust index '+Math.round(model.thrust)
+ draw()
+}
+function tick(now){
+ frame=0
+ if(!visible||!running||document.hidden)return
+ if(last)time+=Math.min(.05,(now-last)/1000)
+ last=now
+ draw()
+ start()
+}
+function start(){
+ if(!frame&&visible&&running&&!document.hidden)frame=requestAnimationFrame(tick)
+}
+function playback(){last=0;label();start()}
+fuel.addEventListener('input',update)
+pause.addEventListener('click',()=>{running=!running;playback()})
+reduced.addEventListener('change',()=>{running=!reduced.matches;playback()})
+window.addEventListener('avenire:themechange',draw)
+window.addEventListener('resize',draw)
+document.addEventListener('visibilitychange',()=>{last=0;start()})
+new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;last=0;start()}).observe(back)
+label();update();start()
+</script></html>

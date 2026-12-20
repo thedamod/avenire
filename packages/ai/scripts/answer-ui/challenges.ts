@@ -1,15 +1,19 @@
 /** Generate self-contained, history-free authoring requests. No credentials or provider calls. */
-import { mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { RUTH_DEFAULT_MODEL, RUTH_MODEL_CAPABILITIES } from "../../src/models/index.ts";
 import { RUTH_PROMPT } from "../../src/prompts/ruth.ts";
 import { ANSWER_UI_PROMPT } from "../../src/answer-ui/projection.ts";
 import { coordinateContract } from "../../src/tools/computer.ts";
-import { loadSkills, type SkillId } from "../../src/skills/index.ts";
+import { AVAILABLE_SKILLS, loadSkills, type SkillId } from "../../src/skills/index.ts";
 
 const tasks: Record<string, { skills: SkillId[]; question: string }> = {
+  afterburner: {
+    skills: [],
+    question: "Can you explain how an afterburner works?",
+  },
   ecology: {
-    skills: ["chart","explainer"],
+    skills: ["chart", "explainer"],
     question: `My wetland transect has four taxa, with counts [12, 6, 3, 3]. Make an inline interactive rarefaction exercise in native controls. Let me edit each taxon count independently, from 0 to 20. Compare expected richness at sample sizes 1 through 10 by drawing without replacement. For an exact sample of size n from N records, a taxon with c individuals is absent with probability product over k from 0 through n-1 of (N-c-k)/(N-k), or zero when n exceeds N-c. Show a graph, let me choose a sample size to inspect, and show the per-taxon detection probabilities. Do not sample more records than exist and handle an empty site. Explain why the curve flattens. No external data.`,
   },
   dispersion: {
@@ -29,11 +33,33 @@ const profile = RUTH_MODEL_CAPABILITIES[RUTH_DEFAULT_MODEL].screenProfile!;
 const system = [RUTH_PROMPT(), coordinateContract(profile), ANSWER_UI_PROMPT].join("\n\n");
 const output = process.argv[2];
 if (!output) throw new Error("Pass an output directory for the isolated requests.");
-for (const [id, task] of Object.entries(tasks)) {
-  const directory = resolve(output, id);
-  await mkdir(directory, { recursive: true });
-  await writeFile(
-    resolve(directory, "request.txt"),
-    [system, loadSkills(task.skills), "User request", task.question].join("\n\n") + "\n",
-  );
-}
+await Promise.all(
+  Object.entries(tasks).map(async ([id, task]) => {
+    const directory = resolve(output, id);
+    await mkdir(directory, { recursive: true });
+    // This is a routing trial. The generator chooses what to load from the catalog.
+    if (id === "afterburner") {
+      await mkdir(resolve(directory, "skills"), { recursive: true });
+      await Promise.all(
+        AVAILABLE_SKILLS.map((skill) =>
+          writeFile(resolve(directory, "skills", skill + ".md"), loadSkills([skill])),
+        ),
+      );
+      await cp(
+        new URL("../../../cloud/assets/figures/", import.meta.url),
+        resolve(directory, "figures"),
+        {
+          recursive: true,
+        },
+      );
+      await cp(
+        new URL("../../../widget-kit/src/iso/combustion.mjs", import.meta.url),
+        resolve(directory, "figures/kit/combustion.mjs"),
+      );
+    }
+    await writeFile(
+      resolve(directory, "request.txt"),
+      [system, loadSkills(task.skills), "User request", task.question].join("\n\n") + "\n",
+    );
+  }),
+);

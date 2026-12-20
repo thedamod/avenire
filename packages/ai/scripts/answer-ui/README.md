@@ -41,3 +41,20 @@ Run the reservoir regression from the repository root with `pnpm exec vp test ru
 Run `pnpm exec vp test run packages/ai/src/answer-ui/compositions.test.ts` for the wetland rarefaction exercise. The [fixture](../../src/answer-ui/fixtures/ecology.md) preserves the first response from a fresh Sol session given the Avenire request packet. The host still supplied its platform instructions. The test independently computes the probability of observing each taxon using binomial coefficients. It checks the table, expected richness and curve across 25 configurations including a single record and an empty site. The harmonic, matrix and synthetic ECG cases in the same file are authored renderer tests. Count them separately from blind trials.
 
 For the radio diagnostic, check the unmasked zero-DM peak at 440 ms, the matched peak at 80 ms with and without masking, and the loss of samples at the boundary. For the loom, compare every crossing to the chosen shaft and treadle, reverse the face, reset and remove all lifts for shaft one. The six corresponding ends should be reported as unbound. Keep these results separate from routing accuracy on unseen prompts. The reservoir question explicitly requests inline figures.
+
+## Afterburner routing and shader check
+
+Ask a fresh generator “Can you explain how an afterburner works?” using the generated `afterburner/request.txt`. Leave the choice of representation and skills to the generator. Supply `skills/<id>.md` on demand for `load_skill`, expose the copied `figures/` directory as the source root and return no matches for material search. Record any host instructions. Keep the expected output and these scoring instructions out of the generation context.
+
+The [first Sol response](./fixtures/afterburner/answer.md) accompanied a [cutaway](./fixtures/afterburner/widget.html) and a [WebGL preview request](./fixtures/afterburner/preview.json). It used the bundled combustion field. The initial preview linked the shader but blocked the kit stylesheet. Replay the original HTML through the production wrapper and preview runner to catch regressions in both resources.
+
+```sh
+pnpm --filter @avenire/widget-kit build
+mkdir -p .t3/afterburner-replay
+cp packages/ai/scripts/answer-ui/fixtures/afterburner/widget.html .t3/afterburner-replay/
+cd apps/web
+node_modules/.bin/tsx ../../packages/ai/scripts/answer-ui/preview-challenge.ts ../../.t3/afterburner-replay 736 dark --require-webgl
+node_modules/.bin/tsx ../../packages/ai/scripts/answer-ui/preview-challenge.ts ../../.t3/afterburner-replay 360 light --require-webgl
+```
+
+Require a linked program, draw calls, no errors or overflow, and a working fuel slider and pause button. Check the pixels for an extinguished flame at zero fuel, turbulent combustion at intermediate fuel, and a wider nozzle at maximum fuel. The thrust index is illustrative. Replaying this fixture checks rendering. Only a fresh generation tests routing.

@@ -92,6 +92,9 @@ describe("widget protocol", () => {
     expect(csp).toContain("sandbox allow-scripts;");
     expect(csp).not.toContain("allow-same-origin");
     expect(csp).toContain("script-src 'unsafe-inline' https://widgets.example.com/kits/");
+    expect(csp).toContain("style-src 'unsafe-inline' https://widgets.example.com/kits/iso.css;");
+    expect(csp).toContain("connect-src 'none';");
+    expect(WIDGET_RESPONSE_CSP({ frameAncestors: [] })).toContain("style-src 'unsafe-inline';");
     expect(csp).toContain("frame-ancestors https://app.example.com");
     expect(WIDGET_RESPONSE_CSP({ frameAncestors: [] })).toContain("frame-ancestors 'none'");
     expect(() =>

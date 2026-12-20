@@ -193,11 +193,13 @@ export function createLocalRunner(
               }),
             })
             .end(document);
-        } else if (/^\/kits\/[a-zA-Z0-9._-]+\.js$/.test(url.pathname)) {
+        } else if (
+          url.pathname === "/kits/iso.css" ||
+          /^\/kits\/[a-zA-Z0-9._-]+\.js$/.test(url.pathname)
+        ) {
+          const type = url.pathname === "/kits/iso.css" ? "text/css" : "text/javascript";
           const bytes = await readFile(join(kitsDir, url.pathname.slice(6)));
-          res
-            .writeHead(200, { ...headers, "Content-Type": "text/javascript; charset=utf-8" })
-            .end(bytes);
+          res.writeHead(200, { ...headers, "Content-Type": type + "; charset=utf-8" }).end(bytes);
         } else res.writeHead(404).end();
       })().catch(() => {
         if (!res.headersSent) res.writeHead(404);
