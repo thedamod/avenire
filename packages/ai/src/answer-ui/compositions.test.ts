@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
 import { AnswerSessions, type RenderNode } from "../../../client-runtime/src/answer-ui.ts";
+import { loadSkills } from "../skills/index.ts";
 import { compileAnswerText } from "./stream.ts";
 
 function* walk(nodes: readonly RenderNode[]): Generator<RenderNode> {
@@ -31,6 +32,36 @@ function load(name: string, sessions = new AnswerSessions()) {
     session.dispatch(get(label).id, value);
   return { nodes, get, dispatch, sessions };
 }
+
+it("keeps a common scale across every gain in the chart skill's harmonic example", () => {
+  // Exercise the exact example Ruth receives, including the generated skill bundle.
+  const example = loadSkills(["chart"]).match(/<UI label="Second harmonic"[\s\S]*?<\/UI>/u)?.[0];
+  expect(example).toBeDefined();
+  const [part] = compileAnswerText(example!, "chart-skill");
+  if (part?.type !== "data-answer-ui") throw new Error("Expected an interactive chart");
+  const session = new AnswerSessions().forRegion("chart-skill", part.data.regionId);
+  const [slider] = session.render(part.data)!;
+  expect(slider).toMatchObject({ type: "Slider", props: { min: -0.5, max: 0.5, step: 0.01 } });
+  for (let step = -50; step <= 50; step++) {
+    const gain = step / 100;
+    session.dispatch(slider!.id, gain);
+    const [control, plot] = session.render(part.data)!;
+    expect(control).toMatchObject({ id: slider!.id, props: { value: gain } });
+    expect(plot).toMatchObject({
+      type: "Plot",
+      props: { xMin: 0, xMax: 1, yMin: -1.5, yMax: 1.5 },
+    });
+    const points = plot!.props.points as [number, number][];
+    expect(points.length).toBeGreaterThan(1);
+    expect(
+      points.every(([x, y]) => {
+        const phase = 2 * Math.PI * x;
+        const expected = Math.sin(phase) + gain * Math.sin(2 * phase);
+        return Math.abs(y) <= 1.5 && Math.abs(y - expected) < 1e-9;
+      }),
+    ).toBe(true);
+  }
+});
 
 it("synthesizes the edited partials and keeps phase independent of RMS", () => {
   const { get, dispatch, sessions } = load("harmonics");

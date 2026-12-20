@@ -25,6 +25,8 @@ Choose the smallest interface that helps. Use prose for definitions, tables for 
   <NumberInput label={"Score " + (i+1)} min={0} max={100} value={score} onChange={n => setScores(old => old.map((v,j) => j === i ? n : v))} />
 </For>
 
+Keep controls and labels in place during edits. Put conditional feedback below them. For comparisons, choose Plot bounds that cover the full input range so the same change in value always spans the same distance.
+
 To connect two regions in the same answer, give both UI tags the same literal stateGroup="experiment" and repeat each shared useState declaration with the same name, type and initial value. Omit stateGroup for independent regions.
 
 Use the existing themed widget preview and repair workflow for large raster data, 3D, advanced simulations or browser APIs beyond this vocabulary.`;
